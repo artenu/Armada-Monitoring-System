@@ -199,7 +199,7 @@ export const PnbpRateModal = ({
               </span>
               <input
                 type="file"
-                accept=".pdf,image/*"
+                accept=".pdf,.jpg,.jpeg,.png,.webp"
                 className="hidden"
                 onChange={(e) => {
                   const file = e.target.files?.[0];

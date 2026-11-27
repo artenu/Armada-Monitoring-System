@@ -195,7 +195,7 @@ export const EditJobDocumentPreview = ({
               <input
                 type="file"
                 className="hidden"
-                accept=".pdf,.png,.jpg,.jpeg"
+                accept=".pdf,.jpg,.jpeg,.png,.webp"
                 onClick={(e) => {
                   e.currentTarget.value = "";
                 }}

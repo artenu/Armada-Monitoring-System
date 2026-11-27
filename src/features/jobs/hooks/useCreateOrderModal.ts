@@ -20,7 +20,6 @@ import {
   isRkbmService,
   isFenderMooringService,
 } from "@/data/service-constants";
-import { addMasterItemDirect } from "@/data/master-storage";
 import { masterService } from "@/features/master/services/master-service";
 import { toast } from "@/stores/toast-store";
 import type {
@@ -119,44 +118,49 @@ export const useCreateOrderModal = ({
     setOnMasterCreatedCallback(null);
   };
 
-  const handleSaveQuickMaster = (e: FormEvent) => {
+  const handleSaveQuickMaster = async (e: FormEvent) => {
     e.preventDefault();
     if (!quickMasterFormData.nama.trim()) {
       toast.error("Nama wajib diisi!");
       return;
     }
-    const createdItem = addMasterItemDirect(
-      quickMasterResource,
-      quickMasterFormData.nama.trim(),
-      {
-        subDetail: quickMasterFormData.subDetail.trim() || undefined,
-        kontak: quickMasterFormData.kontak.trim() || undefined,
-        picName: quickMasterFormData.picName.trim() || undefined,
-        npwpDocName: quickMasterFormData.npwpDocName,
-        npwpDocUrl: quickMasterFormData.npwpDocUrl,
-        status: quickMasterFormData.status,
-      },
-    );
+    try {
+      const createdItem = await masterService.quickAddMasterItem(
+        quickMasterResource,
+        quickMasterFormData.nama.trim(),
+        {
+          subDetail: quickMasterFormData.subDetail.trim() || undefined,
+          kontak: quickMasterFormData.kontak.trim() || undefined,
+          picName: quickMasterFormData.picName.trim() || undefined,
+          npwpDocName: quickMasterFormData.npwpDocName,
+          npwpDocUrl: quickMasterFormData.npwpDocUrl,
+          status: quickMasterFormData.status,
+        },
+      );
 
-    // Refresh master options
-    setMasterOptions(loadJobMasterOptions());
+      // Refresh master options
+      setMasterOptions(loadJobMasterOptions());
 
-    // Eksekusi callback atau update field otomatis
-    if (onMasterCreatedCallback) {
-      onMasterCreatedCallback(createdItem.nama);
-    } else if (quickMasterFieldName) {
-      setValue(quickMasterFieldName as keyof OrderFormData, createdItem.nama, {
-        shouldValidate: true,
-      });
-      if (quickMasterResource === "customer") {
-        setValue("customerPic", createdItem.picName || "", {
-          shouldValidate: Boolean(createdItem.picName),
+      // Eksekusi callback atau update field otomatis
+      if (onMasterCreatedCallback) {
+        onMasterCreatedCallback(createdItem.nama);
+      } else if (quickMasterFieldName) {
+        setValue(quickMasterFieldName as keyof OrderFormData, createdItem.nama, {
+          shouldValidate: true,
         });
+        if (quickMasterResource === "customer") {
+          setValue("customerPic", createdItem.picName || "", {
+            shouldValidate: Boolean(createdItem.picName),
+          });
+        }
       }
-    }
 
-    setIsQuickMasterOpen(false);
-    setOnMasterCreatedCallback(null);
+      setIsQuickMasterOpen(false);
+      setOnMasterCreatedCallback(null);
+    } catch (err) {
+      console.error("Gagal menyimpan data master:", err);
+      toast.error("Gagal menyimpan data master ke server. Silakan coba lagi.");
+    }
   };
 
   const handleAddNewMaster = (

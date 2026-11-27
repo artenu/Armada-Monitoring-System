@@ -177,7 +177,7 @@ export const ProcessInvoiceModal = (props: ProcessInvoiceModalProps) => {
               </span>
               <input
                 type="file"
-                accept=".pdf,image/*"
+                accept=".pdf,.jpg,.jpeg,.png,.webp"
                 className="hidden"
                 onChange={handleFileChange}
               />

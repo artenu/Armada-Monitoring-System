@@ -13,7 +13,7 @@ export const FileUpload = ({
   existingFileUrl,
   previewTitle,
   onFileChange,
-  accept = ".pdf,image/*",
+  accept = ".pdf,.jpg,.jpeg,.png,.webp",
   placeholder = "Unggah File...",
   highlighted,
   showClear,

@@ -52,7 +52,7 @@ export const masterService = {
   // 2. Simpan atau Update Master Item
   async saveMasterItem(
     resource: MasterResourceKey,
-    item: MasterItem,
+    item: Omit<MasterItem, "id" | "kode"> & { id?: string; kode?: string },
   ): Promise<MasterItem> {
     const response = await apiClient.post<ApiResponse<MasterItem>>(
       `/master/${resource}`,
@@ -68,6 +68,26 @@ export const masterService = {
         : [...current, saved],
     );
     return saved;
+  },
+
+  // 2b. Quick Add Master Item ke backend (tanpa id & kode; pakai hasil dari server)
+  async quickAddMasterItem(
+    resource: MasterResourceKey,
+    name: string,
+    extra?: Partial<Omit<MasterItem, "id" | "kode" | "nama">>,
+  ): Promise<MasterItem> {
+    const trimmed = name.trim();
+    const existing = (readMasterStore()[resource] || []).find(
+      (it) => it.nama.trim().toLowerCase() === trimmed.toLowerCase(),
+    );
+    if (existing) {
+      return existing;
+    }
+    return this.saveMasterItem(resource, {
+      nama: trimmed,
+      status: "Aktif",
+      ...extra,
+    });
   },
 
   // 3. Hapus Master Item
