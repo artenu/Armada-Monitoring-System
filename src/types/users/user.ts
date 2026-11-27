@@ -1,4 +1,10 @@
-export type UserRole = "admin" | "sales" | "operasional" | "finance";
+export type UserRole =
+  | "admin"
+  | "direktur"
+  | "sales"
+  | "operasional"
+  | "finance"
+  | "sales_ops";
 
 export interface User {
   id: string;
@@ -24,7 +30,9 @@ export interface ManagedUser {
 export type UserInputPayload = Omit<
   ManagedUser,
   "id" | "createdAt" | "lastLogin"
->;
+> & {
+  password?: string;
+};
 
 export type RoleFilter = "all" | UserRole | "nonaktif";
 

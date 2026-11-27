@@ -1,7 +1,8 @@
-import { DollarSign } from "lucide-react";
+import { DollarSign, Plus, Trash2, MapPin } from "lucide-react";
 import { Modal, Button } from "@/components/ui";
 import { Input, NumberInput, Select } from "@/components/forms";
 import type { ContractRateModalProps } from "@/types/master/master-data";
+import type { ContractLocationRate } from "@/types/finance/financeTypes";
 
 export const ContractRateModal = ({
   isOpen,
@@ -25,13 +26,6 @@ export const ContractRateModal = ({
   const isCustoms =
     contractForm.service?.includes("KEPABEANAN") ||
     contractForm.service?.includes("COO");
-
-  // Opsi Satuan Charge
-  const chargeUnitOptions = [
-    { label: "Per MT (/MT)", value: "/MT" },
-    { label: "Per Dokumen (/Document)", value: "/Document" },
-    { label: "Lumpsum (/Lumpsum)", value: "/Lumpsum" },
-  ];
 
   return (
     <Modal
@@ -88,7 +82,7 @@ export const ContractRateModal = ({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Select
               required
-              label="Customer & End User"
+              label="Customer"
               value={contractForm.customerName}
               onChange={(e) => {
                 const name = e.target.value;
@@ -128,6 +122,27 @@ export const ContractRateModal = ({
             />
           </div>
         )}
+
+        {/* End Customer (End User Default untuk Auto-Fill Job Sales - MOM 25 Nov Poin 9) */}
+        <Select
+          label="End Customer"
+          value={contractForm.endCustomer || ""}
+          onChange={(e) =>
+            onFormChange({ ...contractForm, endCustomer: e.target.value })
+          }
+          options={[
+            {
+              label: "— Tidak ditentukan / Isi manual di Sales —",
+              value: "Pilih End Customer",
+            },
+            ...customers.map((c) => ({
+              label: c.namaLengkap
+                ? `${c.nama} - ${c.namaLengkap} (${c.kode})`
+                : `${c.nama} (${c.kode})`,
+              value: c.nama,
+            })),
+          ]}
+        />
 
         {/* Poin 5 MOM 16 Nov: Masa Berlaku Kontrak */}
         <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-2.5">
@@ -189,13 +204,24 @@ export const ContractRateModal = ({
           </div>
         </div>
 
-        {/* Pemilihan Layanan & Lokasi */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        {/* Pemilihan Layanan & Satuan Tagihan */}
+        <div
+          className={`grid grid-cols-1 ${
+            !isFenderMooring ? "sm:grid-cols-2" : ""
+          } gap-3`}>
           <Select
             label="Layanan"
             value={contractForm.service || "LAYANAN PBM"}
             onChange={(e) =>
-              onFormChange({ ...contractForm, service: e.target.value })
+              onFormChange({
+                ...contractForm,
+                service: e.target.value,
+                locationRates:
+                  contractForm.locationRates &&
+                  contractForm.locationRates.length > 0
+                    ? contractForm.locationRates
+                    : [{ id: `LOC-${Date.now()}`, location: "" }],
+              })
             }
             options={[
               { label: "LAYANAN PBM", value: "LAYANAN PBM" },
@@ -214,134 +240,42 @@ export const ContractRateModal = ({
             ]}
           />
 
-          <Select
-            label="Lokasi Pelabuhan"
-            value={contractForm.location || "Muara Berau"}
-            onChange={(e) =>
-              onFormChange({ ...contractForm, location: e.target.value })
-            }
-            options={[
-              { label: "Muara Berau", value: "Muara Berau" },
-              { label: "Muara Jawa", value: "Muara Jawa" },
-            ]}
-          />
-        </div>
-
-        {/* Seksi Jasa PBM (Poin 1 & 2 MOM 16 Nov) */}
-        {isPbm && (
-          <div className="p-3 bg-emerald-50/50 border border-emerald-200 rounded-xl space-y-3">
-            <span className="font-bold text-emerald-900 block">
-              Tarif Jasa PBM (Stevedoring) & PNBP
-            </span>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div className="sm:col-span-2">
-                <NumberInput
-                  label="Tarif Jasa PBM"
-                  placeholder="Contoh: 11000"
-                  prefix="Rp"
-                  value={contractForm.pbmRatePerTon}
-                  onChange={(val) =>
-                    onFormChange({ ...contractForm, pbmRatePerTon: val })
-                  }
-                />
-              </div>
-
-              {/* Poin 2 MOM 16 Nov: Validasi Satuan Charge */}
-              <Select
-                label="Satuan Charge"
-                value={contractForm.chargeUnit || "/MT"}
-                onChange={(e) =>
-                  onFormChange({ ...contractForm, chargeUnit: e.target.value })
-                }
-                options={chargeUnitOptions}
-              />
-            </div>
-
+          {!isFenderMooring && (
             <Select
-              label="Status PNBP Barang & Pengawasan"
-              value={contractForm.pnbpBarangType || "Gratis"}
+              label="Satuan Tagihan Kontrak (MOM 25 Nov Poin 1)"
+              value={
+                contractForm.chargeUnit || contractForm.contractBasis || "/MT"
+              }
               onChange={(e) =>
                 onFormChange({
                   ...contractForm,
-                  pnbpBarangType: e.target.value,
-                  pnbpPengawasanType: e.target.value,
+                  chargeUnit: e.target.value,
+                  contractBasis: e.target.value as
+                    | "/MT"
+                    | "/Document"
+                    | "/Lumpsum",
                 })
               }
               options={[
-                { label: "GRATIS (BUP PTB dsb)", value: "Gratis" },
-                { label: "Standar Kas Negara", value: "Standar" },
+                { label: "Per Metrik Ton (/MT) - DSR", value: "/MT" },
+                {
+                  label: "Per Dokumen (/Document) - Flat/Berkas",
+                  value: "/Document",
+                },
+                {
+                  label: "Borongan Tetap (/Lumpsum) - Paket",
+                  value: "/Lumpsum",
+                },
               ]}
             />
-          </div>
-        )}
+          )}
+        </div>
 
-        {/* Seksi Pengurusan RKBM (Poin 1 RKBM MOM 16 Nov) */}
-        {isRkbm && (
-          <div className="p-3 bg-amber-50/50 border border-amber-200 rounded-xl space-y-3">
-            <span className="font-bold text-amber-900 block">
-              Fee Dokumen RKBM
-            </span>
-            <div className="space-y-3">
-              {/* RKBM Bongkar */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div className="sm:col-span-2">
-                  <NumberInput
-                    label="RKBM Bongkar (Rp)"
-                    placeholder="Contoh: 500.000"
-                    prefix="Rp"
-                    value={contractForm.rkbmBongkarFee}
-                    onChange={(val) =>
-                      onFormChange({ ...contractForm, rkbmBongkarFee: val })
-                    }
-                  />
-                </div>
-                <Select
-                  label="Satuan Charge Bongkar"
-                  value={contractForm.rkbmBongkarChargeUnit || "/Document"}
-                  onChange={(e) =>
-                    onFormChange({
-                      ...contractForm,
-                      rkbmBongkarChargeUnit: e.target.value,
-                    })
-                  }
-                  options={chargeUnitOptions}
-                />
-              </div>
-
-              {/* RKBM Muat */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div className="sm:col-span-2">
-                  <NumberInput
-                    label="RKBM Muat (Rp)"
-                    placeholder="Contoh: 350.000"
-                    prefix="Rp"
-                    value={contractForm.rkbmMuatPublicFee}
-                    onChange={(val) =>
-                      onFormChange({ ...contractForm, rkbmMuatPublicFee: val })
-                    }
-                  />
-                </div>
-                <Select
-                  label="Satuan Charge Muat"
-                  value={contractForm.rkbmMuatChargeUnit || "/Document"}
-                  onChange={(e) =>
-                    onFormChange({
-                      ...contractForm,
-                      rkbmMuatChargeUnit: e.target.value,
-                    })
-                  }
-                  options={chargeUnitOptions}
-                />
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* Seksi Fender & Mooring (Poin 1 Jasa Fender & Mooring MOM 16 Nov) */}
+        {/* Seksi Fender & Mooring (Tanpa skema per lokasi) */}
         {isFenderMooring && (
           <div className="p-3 bg-cyan-50/50 border border-cyan-200 rounded-xl space-y-3">
             <span className="font-bold text-cyan-900 block">
-              Tarif Layanan Jasa Fender & Mooring
+              Tarif Layanan Jasa Fender &amp; Mooring
             </span>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <NumberInput
@@ -364,71 +298,281 @@ export const ContractRateModal = ({
               />
             </div>
             <span className="text-[11px] text-slate-500 italic block">
-              Catatan: Layanan Fender & Mooring tidak dikenakan satuan charge
-              khusus sesuai MOM 16 Nov.
+              Catatan: Layanan Fender &amp; Mooring tidak menggunakan skema tarif
+              per lokasi maupun satuan charge khusus.
             </span>
           </div>
         )}
 
-        {/* Seksi Kepabeanan & COO (Poin 2 MOM 16 Nov) */}
-        {isCustoms && (
-          <div className="p-3 bg-indigo-50/50 border border-indigo-200 rounded-xl space-y-3">
-            <span className="font-bold text-indigo-900 block">
-              Jasa Pengawasan Kepabeanan & COO
-            </span>
-            <div className="space-y-3">
-              {/* Fee Kepabeanan */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div className="sm:col-span-2">
-                  <NumberInput
-                    label="Fee Kepabeanan (Rp)"
-                    placeholder="Contoh: 12.000.000"
-                    prefix="Rp"
-                    value={contractForm.kepabeananFee}
-                    onChange={(val) =>
-                      onFormChange({ ...contractForm, kepabeananFee: val })
-                    }
-                  />
-                </div>
-                <Select
-                  label="Satuan Charge Kepabeanan"
-                  value={contractForm.kepabeananChargeUnit || "/Document"}
-                  onChange={(e) =>
-                    onFormChange({
-                      ...contractForm,
-                      kepabeananChargeUnit: e.target.value,
-                    })
-                  }
-                  options={chargeUnitOptions}
-                />
+        {/* Skema Tarif Per Lokasi Terpadu untuk PBM, RKBM, dan Kepabeanan & COO */}
+        {!isFenderMooring && (
+          <div
+            className={`p-3 border rounded-xl space-y-3 ${
+              isPbm
+                ? "bg-emerald-50/40 border-emerald-200"
+                : isRkbm
+                  ? "bg-amber-50/40 border-amber-200"
+                  : "bg-indigo-50/40 border-indigo-200"
+            }`}>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <span className="font-bold text-slate-900 flex items-center gap-1.5 text-xs">
+                  <MapPin className="w-3.5 h-3.5 text-red-600" />
+                  {isPbm
+                    ? "Tarif Jasa PBM Berdasarkan Lokasi"
+                    : isRkbm
+                      ? "Tarif Dokumen RKBM Berdasarkan Lokasi"
+                      : "Tarif Kepabeanan & COO Berdasarkan Lokasi"}
+                </span>
+                <span className="text-[11px] text-slate-600 block">
+                  Isi lokasi pelabuhan dan nominal tarifnya (isi 0 jika gratis). Klik Tambah Lokasi bila harga berbeda di lokasi lain.
+                </span>
               </div>
-
-              {/* Fee COO */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div className="sm:col-span-2">
-                  <NumberInput
-                    label="Fee COO (Rp)"
-                    placeholder="Contoh: 2.000.000"
-                    prefix="Rp"
-                    value={contractForm.cooFee}
-                    onChange={(val) =>
-                      onFormChange({ ...contractForm, cooFee: val })
-                    }
-                  />
-                </div>
-                <Select
-                  label="Satuan Charge COO"
-                  value={contractForm.cooChargeUnit || "/Document"}
-                  onChange={(e) =>
-                    onFormChange({
-                      ...contractForm,
-                      cooChargeUnit: e.target.value,
-                    })
-                  }
-                  options={chargeUnitOptions}
-                />
-              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  const nextLoc: ContractLocationRate = {
+                    id: `LOC-${Date.now()}`,
+                    location: "",
+                  };
+                  onFormChange({
+                    ...contractForm,
+                    locationRates: [
+                      ...(contractForm.locationRates || []),
+                      nextLoc,
+                    ],
+                  });
+                }}
+                className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-bold text-slate-800 bg-white hover:bg-slate-100 border border-slate-300 rounded-lg cursor-pointer">
+                <Plus className="w-3 h-3" />
+                Tambah Lokasi
+              </button>
             </div>
+
+            <datalist id="contract-location-options">
+              <option value="Muara Berau" />
+              <option value="Muara Jawa" />
+              <option value="Jetty CEP" />
+              <option value="Jetty ADP" />
+              <option value="Samarinda" />
+              <option value="Balikpapan" />
+              <option value="Semua Lokasi" />
+            </datalist>
+
+            {(contractForm.locationRates &&
+            contractForm.locationRates.length > 0
+              ? contractForm.locationRates
+              : [{ id: "LOC-1", location: contractForm.location || "" }]
+            ).map((locRate, idx, list) => {
+              const updateLoc = (patch: Partial<ContractLocationRate>) => {
+                const updated = list.map((item, i) =>
+                  i === idx ? { ...item, ...patch } : item,
+                );
+                onFormChange({ ...contractForm, locationRates: updated });
+              };
+              return (
+                <div
+                  key={locRate.id || idx}
+                  className="p-3 bg-white border border-slate-200 rounded-xl space-y-2.5">
+                  <div className="flex items-center gap-2">
+                    <span className="text-[11px] font-bold text-slate-500 shrink-0">
+                      Lokasi #{idx + 1}
+                    </span>
+                    <input
+                      type="text"
+                      required
+                      list="contract-location-options"
+                      placeholder="Pilih atau ketik lokasi (cth: Muara Berau, Jambi, Semua Lokasi)"
+                      value={locRate.location}
+                      onChange={(e) => updateLoc({ location: e.target.value })}
+                      className="flex-1 text-xs px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg font-semibold text-slate-800"
+                    />
+                    {list.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onFormChange({
+                            ...contractForm,
+                            locationRates: list.filter((_, i) => i !== idx),
+                          })
+                        }
+                        title="Hapus lokasi"
+                        className="p-1.5 text-slate-400 hover:text-red-600 cursor-pointer">
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+
+                  {isPbm && (
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                      <NumberInput
+                        label="Tarif per MT (Rp)"
+                        placeholder="Contoh: 11000"
+                        prefix="Rp"
+                        value={locRate.pbmRatePerTon}
+                        onChange={(val) => updateLoc({ pbmRatePerTon: val })}
+                      />
+                      <NumberInput
+                        label="Tarif per Dokumen (Rp)"
+                        placeholder="Contoh: 500000"
+                        prefix="Rp"
+                        value={locRate.pbmRatePerDoc}
+                        onChange={(val) => updateLoc({ pbmRatePerDoc: val })}
+                      />
+                      <NumberInput
+                        label="Tarif Lumpsum (Rp)"
+                        placeholder="Contoh: 25000000"
+                        prefix="Rp"
+                        value={locRate.pbmRateLumpsum}
+                        onChange={(val) => updateLoc({ pbmRateLumpsum: val })}
+                      />
+                    </div>
+                  )}
+
+                  {isRkbm && (
+                    <div className="space-y-2.5">
+                      <div className="p-2 bg-amber-50/40 border border-amber-200/80 rounded-lg space-y-1.5">
+                        <span className="text-[11px] font-semibold text-amber-950 block">
+                          Tarif RKBM Bongkar
+                        </span>
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                          <NumberInput
+                            label="Bongkar per MT (Rp)"
+                            placeholder="Contoh: 50 (0 jika gratis)"
+                            prefix="Rp"
+                            value={locRate.rkbmBongkarPerTon}
+                            onChange={(val) =>
+                              updateLoc({ rkbmBongkarPerTon: val })
+                            }
+                          />
+                          <NumberInput
+                            label="Bongkar per Dokumen (Rp)"
+                            placeholder="Contoh: 500000"
+                            prefix="Rp"
+                            value={locRate.rkbmBongkarPerDoc}
+                            onChange={(val) =>
+                              updateLoc({ rkbmBongkarPerDoc: val })
+                            }
+                          />
+                          <NumberInput
+                            label="Bongkar Lumpsum (Rp)"
+                            placeholder="Contoh: 15000000"
+                            prefix="Rp"
+                            value={locRate.rkbmBongkarLumpsum}
+                            onChange={(val) =>
+                              updateLoc({ rkbmBongkarLumpsum: val })
+                            }
+                          />
+                        </div>
+                      </div>
+
+                      <div className="p-2 bg-amber-50/40 border border-amber-200/80 rounded-lg space-y-1.5">
+                        <span className="text-[11px] font-semibold text-amber-950 block">
+                          Tarif RKBM Muat
+                        </span>
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                          <NumberInput
+                            label="Muat per MT (Rp)"
+                            placeholder="Contoh: 250 (0 jika gratis)"
+                            prefix="Rp"
+                            value={locRate.rkbmMuatPerTon}
+                            onChange={(val) =>
+                              updateLoc({ rkbmMuatPerTon: val })
+                            }
+                          />
+                          <NumberInput
+                            label="Muat per Dokumen (Rp)"
+                            placeholder="Contoh: 350000"
+                            prefix="Rp"
+                            value={locRate.rkbmMuatPerDoc}
+                            onChange={(val) =>
+                              updateLoc({ rkbmMuatPerDoc: val })
+                            }
+                          />
+                          <NumberInput
+                            label="Muat Lumpsum (Rp)"
+                            placeholder="Contoh: 15000000"
+                            prefix="Rp"
+                            value={locRate.rkbmMuatLumpsum}
+                            onChange={(val) =>
+                              updateLoc({ rkbmMuatLumpsum: val })
+                            }
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {isCustoms && (
+                    <div className="space-y-2.5">
+                      <div className="p-2 bg-indigo-50/40 border border-indigo-200/80 rounded-lg space-y-1.5">
+                        <span className="text-[11px] font-semibold text-indigo-950 block">
+                          Tarif Pengawasan Kepabeanan
+                        </span>
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                          <NumberInput
+                            label="Kepabeanan per MT (Rp)"
+                            placeholder="Contoh: 100"
+                            prefix="Rp"
+                            value={locRate.kepabeananPerTon}
+                            onChange={(val) =>
+                              updateLoc({ kepabeananPerTon: val })
+                            }
+                          />
+                          <NumberInput
+                            label="Kepabeanan per Dokumen (Rp)"
+                            placeholder="Contoh: 12000000"
+                            prefix="Rp"
+                            value={locRate.kepabeananFee}
+                            onChange={(val) =>
+                              updateLoc({ kepabeananFee: val })
+                            }
+                          />
+                          <NumberInput
+                            label="Kepabeanan Lumpsum (Rp)"
+                            placeholder="Contoh: 20000000"
+                            prefix="Rp"
+                            value={locRate.kepabeananLumpsum}
+                            onChange={(val) =>
+                              updateLoc({ kepabeananLumpsum: val })
+                            }
+                          />
+                        </div>
+                      </div>
+
+                      <div className="p-2 bg-indigo-50/40 border border-indigo-200/80 rounded-lg space-y-1.5">
+                        <span className="text-[11px] font-semibold text-indigo-950 block">
+                          Tarif Penerbitan COO
+                        </span>
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                          <NumberInput
+                            label="COO per MT (Rp)"
+                            placeholder="Contoh: 50"
+                            prefix="Rp"
+                            value={locRate.cooPerTon}
+                            onChange={(val) => updateLoc({ cooPerTon: val })}
+                          />
+                          <NumberInput
+                            label="COO per Dokumen (Rp)"
+                            placeholder="Contoh: 2000000"
+                            prefix="Rp"
+                            value={locRate.cooFee}
+                            onChange={(val) => updateLoc({ cooFee: val })}
+                          />
+                          <NumberInput
+                            label="COO Lumpsum (Rp)"
+                            placeholder="Contoh: 5000000"
+                            prefix="Rp"
+                            value={locRate.cooLumpsum}
+                            onChange={(val) => updateLoc({ cooLumpsum: val })}
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
           </div>
         )}
 

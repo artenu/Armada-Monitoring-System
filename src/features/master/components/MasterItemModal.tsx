@@ -1,5 +1,7 @@
-import type { FormEvent } from "react";
+import type { Dispatch, FormEvent, SetStateAction } from "react";
 import { FileText, Eye, Trash2, Upload } from "lucide-react";
+import { uploadFile } from "@/lib/file-storage";
+import { toast } from "@/stores/toast-store";
 import { Modal, Button } from "@/components/ui";
 import { Input, Select } from "@/components/forms";
 import type {
@@ -16,7 +18,7 @@ interface MasterItemModalProps {
   activeTab: MasterResourceKey;
   currentConfig: MasterConfig;
   formData: MasterFormData;
-  onFormDataChange: (data: MasterFormData) => void;
+  onFormDataChange: Dispatch<SetStateAction<MasterFormData>>;
   onSave: (e: FormEvent) => void;
   onClose: () => void;
   onPreviewNpwp: (data: NpwpPreviewData) => void;
@@ -33,7 +35,9 @@ export const MasterItemModal = ({
   onClose,
   onPreviewNpwp,
 }: MasterItemModalProps) => {
-  if (!isOpen) {return null;}
+  if (!isOpen) {
+    return null;
+  }
 
   return (
     <Modal
@@ -55,6 +59,19 @@ export const MasterItemModal = ({
             onFormDataChange({ ...formData, nama: e.target.value })
           }
         />
+
+        {activeTab === "customer" && (
+          <>
+            <Input
+              label="Nama Lengkap Resmi Perusahaan"
+              placeholder="Contoh: PT Alfara Delta Persada"
+              value={formData.namaLengkap ?? ""}
+              onChange={(e) =>
+                onFormDataChange({ ...formData, namaLengkap: e.target.value })
+              }
+            />
+          </>
+        )}
 
         <Input
           label={currentConfig.subDetailLabel}
@@ -128,12 +145,21 @@ export const MasterItemModal = ({
                   onChange={(e) => {
                     const file = e.target.files?.[0];
                     if (file) {
-                      const url = URL.createObjectURL(file);
-                      onFormDataChange({
-                        ...formData,
-                        npwpDocName: file.name,
-                        npwpDocUrl: url,
-                      });
+                      uploadFile(file)
+                        .then((url) =>
+                          // Updater fungsi agar input lain yang diketik selama unggah tidak tertimpa
+                          onFormDataChange((prev) => ({
+                            ...prev,
+                            npwpDocName: file.name,
+                            npwpDocUrl: url,
+                          })),
+                        )
+                        .catch((err: unknown) => {
+                          console.error("Gagal mengunggah NPWP:", err);
+                          toast.error(
+                            "Gagal mengunggah berkas NPWP. Silakan coba lagi.",
+                          );
+                        });
                     }
                   }}
                 />

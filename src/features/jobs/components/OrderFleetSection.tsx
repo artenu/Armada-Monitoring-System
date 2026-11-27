@@ -1,10 +1,18 @@
+import { useState, useEffect, useMemo } from "react";
 import { Anchor } from "lucide-react";
-import { Input, Select } from "@/components/forms";
+import { Input, Select, SearchableSelect } from "@/components/forms";
+import { CustomsTongkangTugSection } from "./CustomsTongkangTugSection";
+import {
+  parseFleetPairs,
+  sumFleetPairTonnage,
+  type FleetPair,
+} from "@/features/jobs/utils/create-order-modal-utils";
 import {
   SHIPMENT_CATEGORY_OPTIONS,
   isPbmService,
   isCustomsService,
-} from "@/data/mock-data";
+  isFenderMooringService,
+} from "@/data/service-constants";
 import type { UseCreateOrderModalReturn } from "@/features/jobs/hooks/useCreateOrderModal";
 
 export const OrderFleetSection = ({
@@ -14,16 +22,116 @@ export const OrderFleetSection = ({
 }) => {
   const {
     register,
+    setValue,
+    clearErrors,
     errors,
     tugList,
     bargeList,
+    vesselList,
     polList,
     podList,
     selectedService,
+    selectedPol,
+    selectedPod,
+    selectedVessel,
+    selectedTugBoat,
+    selectedBargeNomination,
+    handleAddNewMaster,
   } = form;
 
   const isPbm = isPbmService(selectedService);
   const isCustoms = isCustomsService(selectedService);
+  const isFenderMooring = isFenderMooringService(selectedService);
+
+  // State pasangan multi Tongkang & Tug Boat khusus Kepabeanan & COO By Tongkang
+  const [customsFleetPairs, setCustomsFleetPairs] = useState<FleetPair[]>(() =>
+    parseFleetPairs(
+      selectedBargeNomination,
+      selectedTugBoat,
+      form.control._formValues.estimatedTonnage as string | undefined,
+    ),
+  );
+
+  // State Moda Pengangkutan Kepabeanan & COO (MOM 24 Nov 2026 Poin 10: By Vessel vs By Tongkang)
+  const [transportMode, setTransportMode] = useState<"Tongkang" | "Vessel">(
+    () => {
+      return (
+        (form.control._formValues.customsTransportMode as
+          | "Tongkang"
+          | "Vessel") ||
+        (selectedVessel && !selectedTugBoat ? "Vessel" : "Tongkang")
+      );
+    },
+  );
+
+  // Daftar gabungan POL / POD khusus Kepabeanan (MOM 25 Nov Poin 2)
+  const combinedPolPodOptions = useMemo(
+    () => Array.from(new Set([...polList, ...podList])),
+    [polList, podList],
+  );
+
+  // Sinkronkan perubahan moda kepabeanan & pasangan Tongkang-Tug Boat ke react-hook-form
+  useEffect(() => {
+    if (isCustoms) {
+      setValue("customsTransportMode", transportMode);
+      if (transportMode === "Tongkang") {
+        const joinedBarges = customsFleetPairs
+          .map((p) => p.barge.trim())
+          .filter(Boolean)
+          .join(", ");
+        const joinedTugs = customsFleetPairs
+          .map((p) => p.tugBoat.trim())
+          .filter(Boolean)
+          .join(", ");
+        const totalTonnage = sumFleetPairTonnage(customsFleetPairs);
+        setValue("bargeNomination", joinedBarges, { shouldValidate: false });
+        setValue("tugBoat", joinedTugs, { shouldValidate: false });
+        setValue("estimatedTonnage", totalTonnage, { shouldValidate: false });
+        setValue("pol", "", { shouldValidate: false });
+        setValue("pod", "", { shouldValidate: false });
+        clearErrors(["vessel", "pol", "pod"]);
+      } else {
+        setValue("bargeNomination", "-", { shouldValidate: false });
+        setValue("tugBoat", "-", { shouldValidate: false });
+        clearErrors(["bargeNomination", "tugBoat", "pod"]);
+      }
+    }
+  }, [customsFleetPairs, isCustoms, transportMode, setValue, clearErrors]);
+
+  const handleAddPairRow = () => {
+    setCustomsFleetPairs((prev) => [
+      ...prev,
+      { barge: "", tugBoat: "", tonnage: "" },
+    ]);
+  };
+
+  const handleRemovePairRow = (index: number) => {
+    setCustomsFleetPairs((prev) => {
+      const next = prev.filter((_, i) => i !== index);
+      return next.length > 0 ? next : [{ barge: "", tugBoat: "", tonnage: "" }];
+    });
+  };
+
+  const handlePairChange = (
+    index: number,
+    field: "barge" | "tugBoat" | "tonnage",
+    val: string,
+  ) => {
+    setCustomsFleetPairs((prev) => {
+      const next = [...prev];
+      next[index] = { ...next[index], [field]: val };
+      return next;
+    });
+    if (val.trim()) {
+      clearErrors(
+        field === "barge"
+          ? "bargeNomination"
+          : field === "tugBoat"
+            ? "tugBoat"
+            : "estimatedTonnage",
+      );
+    }
+  };
 
   return (
     <div className="border border-slate-200 rounded-xl bg-white shadow-2xs">
@@ -41,96 +149,224 @@ export const OrderFleetSection = ({
         )}
         {isCustoms && (
           <span className="text-[11px] text-purple-700 font-semibold bg-purple-50 px-2 py-0.5 rounded-md border border-purple-200">
-            Tug & Barge Wajib (Vessel Opsional)
+            {transportMode === "Vessel"
+              ? "By Vessel (Mother Vessel & POL/POD)"
+              : "By Tongkang (Tongkang, Tug Boat & Estimasi Volume)"}
+          </span>
+        )}
+        {isFenderMooring && (
+          <span className="text-[11px] text-amber-700 font-semibold bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200">
+            Lokasi Kerja STS (Tanpa POL & POD)
           </span>
         )}
       </div>
 
-      <div className="p-4 grid grid-cols-1 sm:grid-cols-3 gap-3.5 border-t border-slate-100">
-        {/* Mother Vessel: Opsional untuk Kepabeanan & COO, Wajib untuk PBM & RKBM */}
-        <Input
-          label={
-            isCustoms ? "Nama Vessel (Opsional)" : "Nama Vessel (Mother Vessel)"
-          }
-          required={!isCustoms}
-          placeholder={isCustoms ? "Boleh dikosongkan..." : "Contoh: MV LARUS"}
-          error={errors.vessel?.message}
-          className="font-bold"
-          {...register("vessel")}
-        />
-
-        {/* Tug Boat & Barge: Hanya tampil jika BUKAN Jasa PBM */}
-        {!isPbm && (
-          <>
-            <Select
-              label="Nama Kapal (Tug Boat)"
-              required={isCustoms}
-              placeholder="Pilih Kapal / Tug Boat"
-              error={errors.tugBoat?.message}
-              {...register("tugBoat")}>
-              {tugList.map((tb) => (
-                <option key={tb} value={tb}>
-                  {tb}
-                </option>
-              ))}
-            </Select>
-
-            <Select
-              label="Barge (Tongkang)"
-              required={isCustoms}
-              placeholder="Pilih Tongkang (Barge)"
-              error={errors.bargeNomination?.message}
-              {...register("bargeNomination")}>
-              {bargeList.map((bg) => (
-                <option key={bg} value={bg}>
-                  {bg}
-                </option>
-              ))}
-            </Select>
-          </>
+      <div className="p-4 space-y-3.5 border-t border-slate-100">
+        {/* Validasi By Vessel vs By Tongkang untuk Kepabeanan & COO (MOM 24 Nov Poin 10) */}
+        {isCustoms && (
+          <div className="p-3 bg-purple-50/70 border border-purple-200 rounded-xl space-y-2">
+            <span className="text-xs font-bold text-purple-900 block">
+              Moda Pengangkutan Kepabeanan & COO:
+            </span>
+            <div className="flex items-center gap-4">
+              <label className="flex items-center gap-2 cursor-pointer text-xs font-semibold text-slate-700">
+                <input
+                  type="radio"
+                  name="customsTransportMode"
+                  value="Tongkang"
+                  checked={transportMode === "Tongkang"}
+                  onChange={() => setTransportMode("Tongkang")}
+                  className="text-purple-600 focus:ring-purple-500"
+                />
+                By Tongkang (Barge & Tug Boat)
+              </label>
+              <label className="flex items-center gap-2 cursor-pointer text-xs font-semibold text-slate-700">
+                <input
+                  type="radio"
+                  name="customsTransportMode"
+                  value="Vessel"
+                  checked={transportMode === "Vessel"}
+                  onChange={() => setTransportMode("Vessel")}
+                  className="text-purple-600 focus:ring-purple-500"
+                />
+                By Vessel (Mother Vessel)
+              </label>
+            </div>
+          </div>
         )}
 
-        {/* Shipment: Dropdown Kategori Muatan Resmi (Batu Bara, Batu Split, Alat Berat) */}
-        <Select
-          label="Shipment (Kategori Muatan)"
-          required
-          placeholder="Pilih Kategori Shipment"
-          error={errors.shipmentType?.message}
-          {...register("shipmentType")}>
-          {SHIPMENT_CATEGORY_OPTIONS.map((cat) => (
-            <option key={cat} value={cat}>
-              {cat}
-            </option>
-          ))}
-        </Select>
+        <div
+          className={`grid grid-cols-1 ${
+            isCustoms && transportMode === "Tongkang"
+              ? "sm:grid-cols-1 max-w-md"
+              : "sm:grid-cols-3"
+          } gap-3.5`}>
+          {/* Mother Vessel: Tampil jika BUKAN Kepabeanan ATAU Kepabeanan By Vessel */}
+          {(!isCustoms || (isCustoms && transportMode === "Vessel")) && (
+            <SearchableSelect
+              label={
+                isCustoms ? "Nama Mother Vessel" : "Nama Vessel (Mother Vessel)"
+              }
+              required
+              placeholder="Pilih Mother Vessel..."
+              options={vesselList}
+              value={selectedVessel}
+              onValueChange={(val) =>
+                setValue("vessel", val, { shouldValidate: true })
+              }
+              canAddNew
+              addNewLabel="+ Tambah Mother Vessel Baru"
+              onAddNew={(val) => {
+                handleAddNewMaster("vessel", val, "vessel");
+              }}
+              error={errors.vessel?.message}
+            />
+          )}
 
-        {/* POL */}
-        <Select
-          label="POL (Loading)"
-          required
-          placeholder="Pilih POL"
-          error={errors.pol?.message}
-          {...register("pol")}>
-          {polList.map((p) => (
-            <option key={p} value={p}>
-              {p}
-            </option>
-          ))}
-        </Select>
+          {/* Tug Boat: Tampil untuk layanan non-PBM dan non-Kepabeanan (Kepabeanan pakai pasangan Tongkang & Tug Boat) */}
+          {!isPbm && !isCustoms && (
+            <SearchableSelect
+              label="Nama Kapal"
+              placeholder="Pilih Kapal / Tug Boat"
+              options={tugList}
+              value={selectedTugBoat}
+              onValueChange={(val) =>
+                setValue("tugBoat", val, { shouldValidate: true })
+              }
+              canAddNew
+              addNewLabel="+ Tambah Tug Boat Baru"
+              onAddNew={(val) => {
+                handleAddNewMaster("tug-boat", val, "tugBoat");
+              }}
+              error={errors.tugBoat?.message}
+            />
+          )}
 
-        {/* POD */}
-        <Select
-          label="POD (Discharge)"
-          required
-          placeholder="Pilih POD"
-          error={errors.pod?.message}
-          {...register("pod")}>
-          {podList.map((p) => (
-            <option key={p} value={p}>
-              {p}
-            </option>
-          ))}
-        </Select>
+          {/* Single Barge untuk Layanan Non-Kepabeanan & Non-PBM */}
+          {!isPbm && !isCustoms && (
+            <SearchableSelect
+              label="Barge (Tongkang)"
+              placeholder="Pilih Tongkang (Barge)"
+              options={bargeList}
+              value={selectedBargeNomination}
+              onValueChange={(val) =>
+                setValue("bargeNomination", val, { shouldValidate: true })
+              }
+              canAddNew
+              addNewLabel="+ Tambah Barge Baru"
+              onAddNew={(val) => {
+                handleAddNewMaster("barge", val, "bargeNomination");
+              }}
+              error={errors.bargeNomination?.message}
+            />
+          )}
+
+          {/* Shipment: Dropdown Kategori Muatan Resmi (Batu Bara, Batu Split, Alat Berat) */}
+          <Select
+            label="Shipment (Kategori Muatan)"
+            required
+            placeholder="Pilih Kategori Shipment"
+            error={errors.shipmentType?.message}
+            {...register("shipmentType")}>
+            {SHIPMENT_CATEGORY_OPTIONS.map((cat) => (
+              <option key={cat} value={cat}>
+                {cat}
+              </option>
+            ))}
+          </Select>
+
+          {/* Estimasi Volume Kargo untuk Kepabeanan By Vessel (By Tongkang diinput per baris Tongkang & Tug Boat) */}
+          {isCustoms && transportMode === "Vessel" && (
+            <Input
+              label="Estimasi Volume / Tonase Kargo (MT)"
+              required
+              placeholder="Contoh: 7.500"
+              badgeText="MT"
+              error={errors.estimatedTonnage?.message}
+              className="font-mono font-bold"
+              {...register("estimatedTonnage")}
+            />
+          )}
+
+          {/* POL & POD:
+              - Untuk Kepabeanan By Tongkang: dihapus sesuai MOM 25 Nov Poin 3
+              - Untuk Kepabeanan By Vessel: digabung jadi 1 form field "POL / POD" sesuai MOM 25 Nov Poin 2
+              - Untuk Fender & Mooring: disembunyikan sesuai MOM 24 Nov */}
+          {isCustoms && transportMode === "Vessel" && (
+            <SearchableSelect
+              label="POL / POD"
+              placeholder="Pilih atau cari POL / POD"
+              options={combinedPolPodOptions}
+              value={selectedPol}
+              onValueChange={(val) => {
+                setValue("pol", val, { shouldValidate: true });
+                setValue("pod", val, { shouldValidate: false });
+              }}
+              canAddNew
+              addNewLabel="+ Tambah Lokasi POL / POD"
+              onAddNew={(val) => {
+                handleAddNewMaster("pol", val, "pol");
+              }}
+              error={errors.pol?.message}
+            />
+          )}
+
+          {!isFenderMooring && !isCustoms && (
+            <>
+              {/* POL (Port of Loading) */}
+              <SearchableSelect
+                label="POL (Loading)"
+                required
+                placeholder="Pilih POL"
+                options={polList}
+                value={selectedPol}
+                onValueChange={(val) =>
+                  setValue("pol", val, { shouldValidate: true })
+                }
+                canAddNew
+                addNewLabel="+ Tambah POL Baru"
+                onAddNew={(val) => {
+                  handleAddNewMaster("pol", val, "pol");
+                }}
+                error={errors.pol?.message}
+              />
+
+              {/* POD (Port of Discharge) */}
+              <SearchableSelect
+                label="POD (Discharge)"
+                required
+                placeholder="Pilih POD"
+                options={podList}
+                value={selectedPod}
+                onValueChange={(val) =>
+                  setValue("pod", val, { shouldValidate: true })
+                }
+                canAddNew
+                addNewLabel="+ Tambah POD Baru"
+                onAddNew={(val) => {
+                  handleAddNewMaster("pod", val, "pod");
+                }}
+                error={errors.pod?.message}
+              />
+            </>
+          )}
+        </div>
+
+        {/* Multi Pasangan Tongkang & Tug Boat Khusus Kepabeanan & COO By Tongkang */}
+        {isCustoms && transportMode === "Tongkang" && (
+          <CustomsTongkangTugSection
+            pairs={customsFleetPairs}
+            bargeList={bargeList}
+            tugList={tugList}
+            bargeError={errors.bargeNomination?.message}
+            tugError={errors.tugBoat?.message}
+            tonnageError={errors.estimatedTonnage?.message}
+            onAddPair={handleAddPairRow}
+            onRemovePair={handleRemovePairRow}
+            onChangePair={handlePairChange}
+            onAddNewMaster={handleAddNewMaster}
+          />
+        )}
       </div>
     </div>
   );

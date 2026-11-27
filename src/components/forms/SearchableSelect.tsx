@@ -7,7 +7,7 @@ import React, {
   forwardRef,
 } from "react";
 import { createPortal } from "react-dom";
-import { ChevronDown, Search, Check, X } from "lucide-react";
+import { ChevronDown, Search, Check, X, Plus } from "lucide-react";
 import { cn } from "@/utils/cn";
 import type {
   SearchableOption,
@@ -37,6 +37,9 @@ export const SearchableSelect = forwardRef<
       required,
       disabled,
       className,
+      canAddNew,
+      onAddNew,
+      addNewLabel = "+ Tambah Data Baru",
     },
     ref,
   ) => {
@@ -401,11 +404,25 @@ export const SearchableSelect = forwardRef<
                 role="listbox"
                 className="max-h-56 overflow-y-auto p-1 divide-y divide-slate-50">
                 {filteredOptions.length === 0 ? (
-                  <div className="py-6 text-center text-xs text-slate-400">
+                  <div className="py-5 px-3 text-center text-xs text-slate-400 space-y-2">
                     <p>Tidak ada opsi yang cocok</p>
-                    <span className="text-[10px] text-slate-400 mt-0.5 block">
-                      Coba kata kunci pencarian lain
-                    </span>
+                    {(canAddNew || onAddNew) && searchTerm.trim() ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const val = searchTerm.trim();
+                          setIsOpen(false);
+                          onAddNew?.(val);
+                        }}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-red-600 bg-red-50 hover:bg-red-100 border border-red-200 rounded-lg cursor-pointer transition-colors shadow-2xs">
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>Tambahkan &quot;{searchTerm.trim()}&quot;</span>
+                      </button>
+                    ) : (
+                      <span className="text-[10px] text-slate-400 block mt-0.5">
+                        Coba kata kunci pencarian lain
+                      </span>
+                    )}
                   </div>
                 ) : (
                   filteredOptions.map((opt, idx) => {
@@ -444,6 +461,27 @@ export const SearchableSelect = forwardRef<
                   })
                 )}
               </div>
+
+              {/* Footer Tambah Data Baru jika diaktifkan */}
+              {(canAddNew || onAddNew) && (
+                <div className="p-1.5 border-t border-slate-100 bg-slate-50">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const val = searchTerm.trim();
+                      setIsOpen(false);
+                      onAddNew?.(val);
+                    }}
+                    className="w-full px-3 py-1.5 text-xs text-red-600 font-semibold hover:bg-red-50 hover:text-red-700 rounded-lg flex items-center justify-center gap-1.5 transition-colors cursor-pointer border border-dashed border-red-200">
+                    <Plus className="w-3.5 h-3.5 shrink-0" />
+                    <span className="truncate">
+                      {searchTerm.trim()
+                        ? `Tambahkan "${searchTerm.trim()}" ke Master Data`
+                        : addNewLabel}
+                    </span>
+                  </button>
+                </div>
+              )}
             </div>,
             document.body,
           )}

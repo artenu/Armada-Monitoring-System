@@ -14,10 +14,19 @@ export const ConfirmPaymentModal = ({
     new Date().toISOString().split("T")[0],
   );
   const [paymentNotes, setPaymentNotes] = useState("Transfer Bank Rek Mandiri");
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const handleSubmit = (e: SubmitEvent<HTMLFormElement>) => {
+  const handleSubmit = async (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
-    onConfirm(paymentDate, paymentNotes);
+    if (isSubmitting) {
+      return;
+    }
+    setIsSubmitting(true);
+    try {
+      await onConfirm(paymentDate, paymentNotes);
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -28,7 +37,7 @@ export const ConfirmPaymentModal = ({
       title="Konfirmasi Pelunasan Tagihan"
       description={`Invoice: ${order.invoiceNo} • ${order.customer}`}
       maxWidth="md">
-      <form onSubmit={handleSubmit} className="p-5 space-y-4">
+      <form onSubmit={(e) => void handleSubmit(e)} className="p-5 space-y-4">
         <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-xs text-emerald-900 space-y-1">
           <div className="flex justify-between">
             <span>Customer:</span>
@@ -59,10 +68,18 @@ export const ConfirmPaymentModal = ({
         />
 
         <div className="pt-2 flex items-center justify-end gap-2">
-          <Button variant="outline" type="button" onClick={onClose}>
+          <Button
+            variant="outline"
+            type="button"
+            onClick={onClose}
+            disabled={isSubmitting}>
             Batal
           </Button>
-          <Button variant="success" type="submit" leftIcon={CheckCircle2}>
+          <Button
+            variant="success"
+            type="submit"
+            leftIcon={CheckCircle2}
+            isLoading={isSubmitting}>
             Konfirmasi Lunas
           </Button>
         </div>

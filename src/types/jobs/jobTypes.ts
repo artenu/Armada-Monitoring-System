@@ -34,6 +34,8 @@ export interface SalesOrderFields {
   rkbmBongkarDocUrl?: string;
 
   // Persyaratan KSOP untuk Permohonan RKBM (Tahap Sales)
+  rkbmMuatFee?: number; // Tarif Spot RKBM Muat
+  rkbmBongkarFee?: number; // Tarif Spot RKBM Bongkar
   rkbmSuratPenunjukanDocName?: string;
   rkbmSuratPenunjukanDocUrl?: string;
   rkbmSuratPermohonanDocName?: string;
@@ -44,6 +46,9 @@ export interface SalesOrderFields {
   // --- Khusus Layanan Kepabeanan & COO ---
   includeCoo?: boolean; // Checkbox apakah order termasuk COO
   spotRateAmount?: number; // Nominal jika tarif Spot Rate
+  customsTransportMode?: "Vessel" | "Tongkang"; // Moda Transportasi Kepabeanan (MOM 24 Nov)
+  siDocName?: string; // Dokumen SI (Shipment Instructions) untuk Kepabeanan
+  siDocUrl?: string;
 
   // --- Khusus Layanan Jasa PBM & Dokumen Sales ---
   spDocName?: string; // Surat Penunjukan / SI
@@ -55,7 +60,22 @@ export interface SalesOrderFields {
   rateType?: "Contract" | "Spot";
   customRatePerTon?: number;
   contractNo?: string; // Nomor Kontrak Acuan
-  chargeUnit?: string; // Satuan Charge (/MT, /Document, /Lumpsum)
+  chargeUnit?: string; // Satuan Charge Utama (/MT, /Document, /Lumpsum)
+  rkbmMuatChargeUnit?: string; // Satuan Charge Khusus RKBM Muat (/MT, /Document, /Lumpsum)
+  rkbmBongkarChargeUnit?: string; // Satuan Charge Khusus RKBM Bongkar (/MT, /Document, /Lumpsum)
+  rkbmMuatPerTon?: number;
+  rkbmMuatPerDoc?: number;
+  rkbmMuatDocQty?: number;
+  rkbmMuatLumpsum?: number;
+  rkbmBongkarPerTon?: number;
+  rkbmBongkarPerDoc?: number;
+  rkbmBongkarDocQty?: number;
+  rkbmBongkarLumpsum?: number;
+  spotRatePerTon?: number; // Form Manual Spot Rate (MOM 24 Nov Poin 11)
+  spotRatePerDoc?: number;
+  spotDocQty?: number;
+  spotRateLumpsum?: number;
+  spotLumpsumQty?: number;
   fenderFee?: number; // Biaya Jasa Fender
   mooringFee?: number; // Biaya Jasa Mooring
   fenderMooringFee?: number; // Total Biaya Fender & Mooring
@@ -104,6 +124,8 @@ export interface CreateOrderModalFiles {
   spDocUrl?: string;
   rkbmDocName?: string;
   rkbmDocUrl?: string;
+  siDocName?: string;
+  siDocUrl?: string;
   rkbmBongkarDocName?: string;
   rkbmBongkarDocUrl?: string;
   // 3 Dokumen Persyaratan KSOP untuk RKBM
@@ -118,7 +140,10 @@ export interface CreateOrderModalFiles {
 export interface CreateOrderModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSubmitSuccess: (data: OrderFormData, files: CreateOrderModalFiles) => void;
+  onSubmitSuccess: (
+    data: OrderFormData,
+    files: CreateOrderModalFiles,
+  ) => Promise<boolean> | boolean;
   initialData?: OrderItem | null;
 }
 
@@ -126,6 +151,7 @@ export interface JobMasterOptions {
   customerList: MasterItem[];
   tugList: string[];
   bargeList: string[];
+  vesselList: string[];
   polList: string[];
   podList: string[];
   lokasiList: string[];

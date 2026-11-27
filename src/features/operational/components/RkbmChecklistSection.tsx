@@ -1,6 +1,6 @@
 import { CheckSquare } from "lucide-react";
 import { Badge } from "@/components/ui";
-import { Checkbox } from "@/components/forms";
+import { Checkbox, FileUpload } from "@/components/forms";
 import { buildChecklistItems } from "../utils/operational-utils";
 import type { RkbmChecklistSectionProps } from "@/types";
 
@@ -13,26 +13,56 @@ export const RkbmChecklistSection = (props: RkbmChecklistSectionProps) => {
         <div className="flex items-center gap-2">
           <CheckSquare className="w-3.5 h-3.5 text-emerald-600" />
           <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider">
-            3. Checklist Kelengkapan Dokumen Operasional
+            3. Checklist Kelengkapan Dokumen Operasional RKBM
           </h4>
         </div>
-        <Badge variant="success" size="sm">
-          Cukup centang jika ada
+        <Badge variant="neutral" size="sm">
+          Dapat Diunggah • Tidak Mandatory (Opsional)
         </Badge>
       </div>
 
-      <div className="p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 border-t border-slate-100">
-        {checklistItems.map((item) => (
-          <Checkbox
-            key={item.id}
-            id={item.id}
-            card
-            label={item.label}
-            description={item.description}
-            checked={item.checked}
-            onChange={(e) => item.onChange(e.target.checked)}
-          />
-        ))}
+      <div className="p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 border-t border-slate-100">
+        {checklistItems.map((item) => {
+          const isUploaded = Boolean(
+            item.checked || item.file || item.existingFileName,
+          );
+
+          return (
+            <div
+              key={item.id}
+              className={`p-3 rounded-xl border transition-all shadow-2xs flex flex-col justify-between ${
+                isUploaded
+                  ? "border-emerald-500 bg-emerald-50/25 hover:border-emerald-600"
+                  : "border-slate-200 bg-white hover:border-slate-300"
+              }`}>
+              <Checkbox
+                id={item.id}
+                label={item.label}
+                description={item.description}
+                checked={item.checked}
+                disabled
+                onChange={() => {}}
+              />
+
+              {/* Unggah Berkas Dokumen (Opsional / Tidak Mandatory - MOM 24 Nov Poin 4) */}
+              <div
+                className={`mt-2.5 pt-2 border-t ${
+                  isUploaded ? "border-emerald-200/70" : "border-slate-100"
+                }`}>
+                <FileUpload
+                  size="sm"
+                  file={item.file}
+                  existingFileName={item.existingFileName}
+                  existingFileUrl={item.existingFileUrl}
+                  previewTitle={`${item.label} — ${item.description}`}
+                  highlighted={isUploaded}
+                  placeholder="Unggah File (Opsional)..."
+                  onFileChange={(f) => item.onFileUpload?.(f)}
+                />
+              </div>
+            </div>
+          );
+        })}
       </div>
     </div>
   );

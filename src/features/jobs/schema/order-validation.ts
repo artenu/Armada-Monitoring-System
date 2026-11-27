@@ -1,5 +1,9 @@
 import type { ValidateFilesParams } from "@/types";
-import { isPbmService, isRkbmService } from "@/data/mock-data";
+import {
+  isPbmService,
+  isRkbmService,
+  isCustomsService,
+} from "@/data/service-constants";
 /**
  * Validasi keberadaan berkas wajib (Surat Penunjukan, 3 Dokumen KSOP untuk RKBM)
  */
@@ -36,6 +40,13 @@ export const validateOrderFiles = ({
       return "Surat Pernyataan KSOP wajib diunggah untuk pengajuan RKBM.";
     }
   }
+
+  if (isCustomsService(data.service)) {
+    if (!spFile) {
+      return "Dokumen SI (Shipment Instructions) wajib diunggah untuk layanan Pengurusan Kepabeanan.";
+    }
+  }
+  return null;
 
   // 3. Layanan Pengurusan Kepabeanan dan COO tidak membutuhkan berkas awal di tahap sales
   return null;

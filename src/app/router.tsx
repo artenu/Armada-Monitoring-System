@@ -6,6 +6,7 @@ import {
 } from "react-router-dom";
 import { AppLayout } from "@/components/shared/AppLayout";
 import { ProtectedRoute } from "@/components/shared/ProtectedRoute";
+import { RouteErrorFallback } from "@/components/shared/RouteErrorFallback";
 
 // Route-based Code Splitting (Lazy Loading)
 const LoginPage = lazy(() =>
@@ -23,6 +24,11 @@ const EditJobPage = lazy(() =>
 const OperationalPage = lazy(() =>
   import("@/pages/OperationalPage").then((m) => ({
     default: m.OperationalPage,
+  })),
+);
+const LocationTrackingPage = lazy(() =>
+  import("@/pages/LocationTrackingPage").then((m) => ({
+    default: m.LocationTrackingPage,
   })),
 );
 const UsersPage = lazy(() =>
@@ -48,6 +54,7 @@ const PageLoader = () => (
 const router = createBrowserRouter([
   {
     path: "/login",
+    errorElement: <RouteErrorFallback />,
     element: (
       <Suspense fallback={<PageLoader />}>
         <LoginPage />
@@ -56,12 +63,16 @@ const router = createBrowserRouter([
   },
   {
     path: "/",
+    errorElement: <RouteErrorFallback />,
     element: (
       <ProtectedRoute>
         <AppLayout />
       </ProtectedRoute>
     ),
     children: [
+      {
+        errorElement: <RouteErrorFallback />,
+        children: [
       {
         index: true,
         element: <Navigate to="/dashboard" replace />,
@@ -77,7 +88,8 @@ const router = createBrowserRouter([
       {
         path: "jobs",
         element: (
-          <ProtectedRoute allowedRoles={["admin", "sales"]}>
+          <ProtectedRoute
+            allowedRoles={["admin", "direktur", "sales_ops", "sales", "operasional"]}>
             <Suspense fallback={<PageLoader />}>
               <JobsPage />
             </Suspense>
@@ -87,7 +99,10 @@ const router = createBrowserRouter([
       {
         path: "jobs/:id/edit",
         element: (
-          <ProtectedRoute allowedRoles={["admin", "sales"]}>
+          // Operasional butuh akses baca detail order ("Lihat Berkas & Detail" di Job Operational).
+          // Form tetap terkunci (read-only) untuk order yang sudah bukan Draft Sales.
+          <ProtectedRoute
+            allowedRoles={["admin", "direktur", "sales", "operasional", "sales_ops"]}>
             <Suspense fallback={<PageLoader />}>
               <EditJobPage />
             </Suspense>
@@ -97,7 +112,7 @@ const router = createBrowserRouter([
       {
         path: "operational",
         element: (
-          <ProtectedRoute allowedRoles={["admin", "operasional"]}>
+          <ProtectedRoute allowedRoles={["admin", "direktur", "operasional", "sales_ops"]}>
             <Suspense fallback={<PageLoader />}>
               <OperationalPage />
             </Suspense>
@@ -105,9 +120,20 @@ const router = createBrowserRouter([
         ),
       },
       {
+        path: "tracking-lokasi",
+        element: (
+          <ProtectedRoute
+            allowedRoles={["admin", "direktur", "operasional", "sales_ops", "sales"]}>
+            <Suspense fallback={<PageLoader />}>
+              <LocationTrackingPage />
+            </Suspense>
+          </ProtectedRoute>
+        ),
+      },
+      {
         path: "billing",
         element: (
-          <ProtectedRoute allowedRoles={["admin", "finance"]}>
+          <ProtectedRoute allowedRoles={["admin", "direktur", "finance"]}>
             <Suspense fallback={<PageLoader />}>
               <BillingPage />
             </Suspense>
@@ -117,7 +143,7 @@ const router = createBrowserRouter([
       {
         path: "users",
         element: (
-          <ProtectedRoute allowedRoles={["admin"]}>
+          <ProtectedRoute allowedRoles={["admin", "direktur"]}>
             <Suspense fallback={<PageLoader />}>
               <UsersPage />
             </Suspense>
@@ -127,7 +153,7 @@ const router = createBrowserRouter([
       {
         path: "master-data",
         element: (
-          <ProtectedRoute allowedRoles={["admin"]}>
+          <ProtectedRoute allowedRoles={["admin", "direktur"]}>
             <Suspense fallback={<PageLoader />}>
               <MasterDataPage />
             </Suspense>
@@ -137,12 +163,14 @@ const router = createBrowserRouter([
       {
         path: "master-data/:resource",
         element: (
-          <ProtectedRoute allowedRoles={["admin"]}>
+          <ProtectedRoute allowedRoles={["admin", "direktur"]}>
             <Suspense fallback={<PageLoader />}>
               <MasterDataPage />
             </Suspense>
           </ProtectedRoute>
         ),
+      },
+        ],
       },
     ],
   },

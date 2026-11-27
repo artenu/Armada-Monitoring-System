@@ -1,11 +1,27 @@
 import type {
   OrderItem,
+  OrderStatus,
   OperationalTab,
   OperationalStats,
   RkbmChecklistSectionProps,
 } from "@/types";
 import { OPERATIONAL_DOCUMENTS_CONFIG } from "@/data/operational-data";
 import type { ChecklistItemViewModel } from "@/types/Operational/operationalTypes";
+
+/**
+ * Status yang sudah masuk tahap Finance. Order dengan status ini tidak boleh
+ * dimundurkan statusnya oleh update dari tim Operasional.
+ */
+export const BILLING_STAGE_STATUSES: OrderStatus[] = [
+  "Siap Ditagihkan",
+  "Menunggu Pembayaran",
+  "Terkirim",
+  "Diterima",
+  "Lunas",
+];
+
+export const isInBillingStage = (status: OrderStatus): boolean =>
+  BILLING_STAGE_STATUSES.includes(status);
 
 /**
  * Filter apakah order termasuk order operasional (bukan Draft Sales)
@@ -23,31 +39,24 @@ export const getOperationalOrders = (orders: OrderItem[]): OrderItem[] => {
  */
 export const isOperationalCompleted = (order: OrderItem): boolean => {
   return (
-    Boolean(order.vesselCompleteDate) ||
     order.status === "Selesai Muat" ||
-    order.status === "Siap Ditagihkan" ||
-    order.status === "Menunggu Pembayaran" ||
-    order.status === "Terkirim" ||
-    order.status === "Diterima" ||
-    order.status === "Lunas"
+    isInBillingStage(order.status)
   );
 };
 
 /**
- * Helper: Cek apakah order menunggu izin RKBM (HANYA untuk order yang BELUM selesai)
+ * Helper: Order baru dari Sales yang belum pernah di-update tim Operasional
+ * (status masih "Operational" dan belum selesai)
  */
-export const isOperationalPendingRkbm = (order: OrderItem): boolean => {
-  return (
-    !isOperationalCompleted(order) &&
-    (!order.rkbmNo || order.rkbmNo.trim() === "-" || order.rkbmNo === "")
-  );
+export const isOperationalPending = (order: OrderItem): boolean => {
+  return !isOperationalCompleted(order) && order.status === "Operational";
 };
 
 /**
- * Helper: Cek apakah order sedang aktif muat/bongkar (BELUM selesai & SUDAH ada nomor RKBM)
+ * Helper: Cek apakah order sedang aktif muat/bongkar (BELUM selesai & SUDAH di-update Ops)
  */
 export const isOperationalLoading = (order: OrderItem): boolean => {
-  return !isOperationalCompleted(order) && !isOperationalPendingRkbm(order);
+  return !isOperationalCompleted(order) && !isOperationalPending(order);
 };
 
 /**
@@ -58,10 +67,10 @@ export const computeOperationalStats = (
 ): OperationalStats => {
   const total = operationalOrders.length;
   const completed = operationalOrders.filter(isOperationalCompleted).length;
-  const pendingRkbm = operationalOrders.filter(isOperationalPendingRkbm).length;
+  const pending = operationalOrders.filter(isOperationalPending).length;
   const loading = operationalOrders.filter(isOperationalLoading).length;
 
-  return { total, pendingRkbm, loading, completed };
+  return { total, pending, loading, completed };
 };
 
 /**
@@ -73,11 +82,11 @@ export const filterOperationalOrders = (
   searchQuery: string,
 ): OrderItem[] => {
   return orders.filter((order) => {
-    const isPending = isOperationalPendingRkbm(order);
+    const isPending = isOperationalPending(order);
     const isLoading = isOperationalLoading(order);
     const isCompleted = isOperationalCompleted(order);
 
-    if (activeTab === "pending_rkbm" && !isPending) {return false;}
+    if (activeTab === "pending" && !isPending) {return false;}
     if (activeTab === "loading" && !isLoading) {return false;}
     if (activeTab === "completed" && !isCompleted) {return false;}
 
@@ -89,10 +98,7 @@ export const filterOperationalOrders = (
         .toLowerCase()
         .includes(query);
       const matchCustomer = order.customer.toLowerCase().includes(query);
-      const matchRkbm = (order.rkbmNo || "").toLowerCase().includes(query);
-      return (
-        matchId || matchVessel || matchArmada || matchCustomer || matchRkbm
-      );
+      return matchId || matchVessel || matchArmada || matchCustomer;
     }
 
     return true;
@@ -114,13 +120,22 @@ export const buildChecklistItems = (
     },
     hasLhv: { checked: props.hasLhv, onChange: props.onHasLhvChange },
     hasBo: { checked: props.hasBo, onChange: props.onHasBoChange },
+    hasDsr: {
+      checked: Boolean(props.hasDsr),
+      onChange: (val: boolean) => props.onHasDsrChange?.(val),
+    },
   };
 
   return OPERATIONAL_DOCUMENTS_CONFIG.map((doc) => ({
     id: doc.id,
+    key: doc.key,
     label: doc.label,
     description: doc.description,
-    checked: valueMap[doc.key].checked,
-    onChange: valueMap[doc.key].onChange,
+    checked: valueMap[doc.key]?.checked ?? false,
+    onChange: valueMap[doc.key]?.onChange ?? (() => {}),
+    file: props.docFiles?.[doc.key] || null,
+    existingFileName: props.existingDocNames?.[doc.key],
+    existingFileUrl: props.existingDocUrls?.[doc.key],
+    onFileUpload: (f: File | null) => props.onDocFileChange?.(doc.key, f),
   }));
 };

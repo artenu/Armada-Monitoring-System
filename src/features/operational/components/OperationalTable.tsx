@@ -1,9 +1,7 @@
 import {
   Ship,
-  FileCheck2,
   Calendar,
   CheckCircle2,
-  Clock,
   MapPin,
   Eye,
   Boxes,
@@ -13,6 +11,7 @@ import {
 import {
   Button,
   Badge,
+  ServiceBadge,
   TableCard,
   Table,
   THead,
@@ -23,6 +22,8 @@ import {
   EmptyState,
 } from "@/components/ui";
 import type { OperationalTableProps, OrderItem } from "@/types";
+import { isRkbmService } from "@/data/service-constants";
+import { isOperationalCompleted } from "../utils/operational-utils";
 
 export const OperationalTable = ({
   orders,
@@ -39,7 +40,7 @@ export const OperationalTable = ({
             <TH>Mother Vessel</TH>
             <TH>Tug Boat / Barge</TH>
             <TH>Customer & Rute</TH>
-            <TH>No. RKBM KSOP</TH>
+            <TH>Layanan</TH>
             <TH>Tonase (MT)</TH>
             <TH>Dokumen Ops</TH>
             <TH>Status</TH>
@@ -55,9 +56,11 @@ export const OperationalTable = ({
             />
           ) : (
             orders.map((order: OrderItem) => {
-              const hasRkbm = order.rkbmNo && order.rkbmNo !== "-";
-              const isFinished = Boolean(order.vesselCompleteDate);
-              const isBongkarOnly = order.rkbmType === "Bongkar";
+              // Sudah di-update tim Ops (status bukan lagi "Operational")
+              const isInProgress = order.status !== "Operational";
+              const isFinished = isOperationalCompleted(order);
+              const isBongkarOnly =
+                isRkbmService(order.service) && order.rkbmType === "Bongkar";
 
               return (
                 <TR key={order.id}>
@@ -116,32 +119,9 @@ export const OperationalTable = ({
                     </div>
                   </TD>
 
-                  {/* No. RKBM */}
+                  {/* Layanan */}
                   <TD>
-                    <div className="mb-2">
-                      {order.service === "Jasa PBM" ? (
-                        <Badge variant="success" size="sm" dot>
-                          Jasa PBM
-                        </Badge>
-                      ) : order.service === "Pengurusan RKBM" ? (
-                        <Badge variant="warning" size="sm" dot>
-                          Pengurusan RKBM
-                        </Badge>
-                      ) : (
-                        <Badge variant="purple" size="sm" dot>
-                          {order.service || "Kepabeanan & COO"}
-                        </Badge>
-                      )}
-                    </div>
-                    {hasRkbm ? (
-                      <Badge variant="success" icon={FileCheck2}>
-                        {order.rkbmNo}
-                      </Badge>
-                    ) : (
-                      <Badge variant="warning" icon={Clock}>
-                        Menunggu Izin
-                      </Badge>
-                    )}
+                    <ServiceBadge service={order.service} dot short />
                   </TD>
 
                   {/* Tonase */}
@@ -218,14 +198,18 @@ export const OperationalTable = ({
                   <TD>
                     <Badge
                       variant={
-                        isFinished ? "success" : hasRkbm ? "info" : "warning"
+                        isFinished
+                          ? "success"
+                          : isInProgress
+                            ? "info"
+                            : "warning"
                       }
                       dot>
                       {isFinished
                         ? isBongkarOnly
                           ? "Selesai Bongkar"
                           : "Selesai Muat"
-                        : hasRkbm
+                        : isInProgress
                           ? isBongkarOnly
                             ? "Proses Bongkar"
                             : "Proses Muat"
@@ -245,7 +229,7 @@ export const OperationalTable = ({
                         Update Ops
                       </Button>
 
-                      {hasRkbm && !isFinished && (
+                      {!isFinished && (
                         <Button
                           size="sm"
                           variant="success"

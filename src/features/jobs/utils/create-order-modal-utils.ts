@@ -5,7 +5,96 @@ import type {
 } from "@/types";
 import type { MasterItem } from "@/types/master/master-data";
 import { calculatePnbp } from "@/data/pricing-data";
+import { uploadOrKeep } from "@/lib/file-storage";
 import type { OrderFormData } from "../schema/order-schema";
+
+export interface FleetPair {
+  barge: string;
+  tugBoat: string;
+  tonnage?: string;
+}
+
+/**
+ * Hitung total estimasi tonase dari seluruh pasangan Tongkang & Tug Boat
+ */
+export const sumFleetPairTonnage = (pairs: FleetPair[]): string => {
+  const total = pairs.reduce((acc, pair) => {
+    const num = Number((pair.tonnage || "").replace(/\D/g, "")) || 0;
+    return acc + num;
+  }, 0);
+  return total > 0 ? new Intl.NumberFormat("id-ID").format(total) : "";
+};
+
+/**
+ * Parse kombinasi string tongkang & tug boat (baik format "TB / BG", "TB1 / BG1, TB2 / BG2", atau terpisah koma)
+ */
+export const parseFleetPairs = (
+  bargeStr?: string,
+  tugStr?: string,
+  defaultTonnage?: string | number,
+): FleetPair[] => {
+  const rawBarge = (bargeStr || "").trim();
+  const rawTug = (tugStr || "").trim();
+  const formattedDefaultTonnage = (() => {
+    if (defaultTonnage === undefined || defaultTonnage === null || defaultTonnage === "") {
+      return "";
+    }
+    const num =
+      typeof defaultTonnage === "number"
+        ? defaultTonnage
+        : Number(String(defaultTonnage).replace(/\D/g, "")) || 0;
+    return num > 0 ? new Intl.NumberFormat("id-ID").format(num) : "";
+  })();
+
+  if (rawBarge && rawBarge !== "-") {
+    const segments = rawBarge
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+
+    // Format per pasangan: "TB 1 / BG 1, TB 2 / BG 2"
+    if (segments.some((seg) => seg.includes(" / "))) {
+      const pairs = segments.map((seg, idx) => {
+        if (seg.includes(" / ")) {
+          const [t, b] = seg.split(" / ").map((s) => s.trim());
+          return {
+            tugBoat: t || "",
+            barge: b || "",
+            tonnage: idx === 0 ? formattedDefaultTonnage : "",
+          };
+        }
+        return {
+          tugBoat: "",
+          barge: seg,
+          tonnage: idx === 0 ? formattedDefaultTonnage : "",
+        };
+      });
+      if (pairs.length > 0) {
+        return pairs;
+      }
+    }
+  }
+
+  const barges = rawBarge && rawBarge !== "-"
+    ? rawBarge
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean)
+    : [];
+  const tugs = rawTug && rawTug !== "-"
+    ? rawTug
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean)
+    : [];
+
+  const count = Math.max(barges.length, tugs.length, 1);
+  return Array.from({ length: count }, (_, idx) => ({
+    barge: barges[idx] || "",
+    tugBoat: tugs[idx] || "",
+    tonnage: idx === 0 ? formattedDefaultTonnage : "",
+  }));
+};
 
 /**
  * 1. Mapping nilai default atau nilai awal dari initialData
@@ -17,6 +106,7 @@ export const getDefaultOrderFormValues = (
     return {
       customer: initialData.customer,
       endUser: initialData.endUser || "",
+      chargeUnit: initialData.chargeUnit || "/MT",
       vessel: initialData.vessel || "",
       activityType: initialData.activityType || "Domestik",
       service: initialData.service,
@@ -38,16 +128,49 @@ export const getDefaultOrderFormValues = (
       customRatePerTon: initialData.customRatePerTon
         ? String(initialData.customRatePerTon)
         : "",
+      rkbmMuatFee: initialData.rkbmMuatFee ? String(initialData.rkbmMuatFee) : "",
+      rkbmBongkarFee: initialData.rkbmBongkarFee ? String(initialData.rkbmBongkarFee) : "",
+      rkbmMuatChargeUnit: initialData.rkbmMuatChargeUnit || "/MT",
+      rkbmBongkarChargeUnit: initialData.rkbmBongkarChargeUnit || "/Document",
+      rkbmMuatPerTon: initialData.rkbmMuatPerTon ? String(initialData.rkbmMuatPerTon) : "",
+      rkbmMuatPerDoc: initialData.rkbmMuatPerDoc ? String(initialData.rkbmMuatPerDoc) : "",
+      rkbmMuatDocQty: initialData.rkbmMuatDocQty ? String(initialData.rkbmMuatDocQty) : "1",
+      rkbmMuatLumpsum: initialData.rkbmMuatLumpsum ? String(initialData.rkbmMuatLumpsum) : "",
+      rkbmBongkarPerTon: initialData.rkbmBongkarPerTon ? String(initialData.rkbmBongkarPerTon) : "",
+      rkbmBongkarPerDoc: initialData.rkbmBongkarPerDoc ? String(initialData.rkbmBongkarPerDoc) : "",
+      rkbmBongkarDocQty: initialData.rkbmBongkarDocQty ? String(initialData.rkbmBongkarDocQty) : "1",
+      rkbmBongkarLumpsum: initialData.rkbmBongkarLumpsum ? String(initialData.rkbmBongkarLumpsum) : "",
+      customsTransportMode: initialData.customsTransportMode || "Tongkang",
       includeCoo: initialData.includeCoo ?? false,
       spotRateAmount: initialData.spotRateAmount
         ? String(initialData.spotRateAmount)
         : "",
+      spotRatePerTon: initialData.spotRatePerTon
+        ? String(initialData.spotRatePerTon)
+        : "",
+      spotRatePerDoc: initialData.spotRatePerDoc
+        ? String(initialData.spotRatePerDoc)
+        : "",
+      spotDocQty: initialData.spotDocQty ? String(initialData.spotDocQty) : "",
+      spotRateLumpsum: initialData.spotRateLumpsum
+        ? String(initialData.spotRateLumpsum)
+        : "",
+      spotLumpsumQty: initialData.spotLumpsumQty
+        ? String(initialData.spotLumpsumQty)
+        : "",
+      kepabeananFee: initialData.kepabeananFee
+        ? String(initialData.kepabeananFee)
+        : "",
+      cooFee: initialData.cooFee ? String(initialData.cooFee) : "",
+      fenderFee: initialData.fenderFee ? String(initialData.fenderFee) : "",
+      mooringFee: initialData.mooringFee ? String(initialData.mooringFee) : "",
     };
   }
 
   return {
     customer: "",
     endUser: "",
+    chargeUnit: "/MT",
     vessel: "",
     activityType: "Domestik",
     service: "LAYANAN PBM",
@@ -61,19 +184,41 @@ export const getDefaultOrderFormValues = (
     bargeNomination: "",
     shipmentType: "Batu Bara",
     rkbmType: "Muat",
-    kegiatanLokasi: "Muara Berau",
+    kegiatanLokasi: "",
     polJettyType: "Private",
     rateType: "Contract",
     customRatePerTon: "",
+    rkbmMuatFee: "",
+    rkbmBongkarFee: "",
+    rkbmMuatChargeUnit: "/MT",
+    rkbmBongkarChargeUnit: "/Document",
+    rkbmMuatPerTon: "",
+    rkbmMuatPerDoc: "",
+    rkbmMuatDocQty: "1",
+    rkbmMuatLumpsum: "",
+    rkbmBongkarPerTon: "",
+    rkbmBongkarPerDoc: "",
+    rkbmBongkarDocQty: "1",
+    rkbmBongkarLumpsum: "",
+    customsTransportMode: "Tongkang",
     includeCoo: false,
     spotRateAmount: "",
+    spotRatePerTon: "",
+    spotRatePerDoc: "",
+    spotDocQty: "1",
+    spotRateLumpsum: "",
+    spotLumpsumQty: "1",
+    kepabeananFee: "",
+    cooFee: "",
+    fenderFee: "",
+    mooringFee: "",
   };
 };
 
 /**
- * 2. Rakit payload objek file (nama & URL preview)
+ * 2. Unggah berkas baru (atau pertahankan berkas lama) lalu rakit payload nama & URL
  */
-export const buildOrderFilesPayload = ({
+export const buildOrderFilesPayload = async ({
   spFile,
   rkbmFile,
   rkbmBongkarFile,
@@ -81,39 +226,54 @@ export const buildOrderFilesPayload = ({
   suratPermohonanFile,
   suratPernyataanFile,
   initialData,
-}: BuildFilesParams): CreateOrderModalFiles => {
+}: BuildFilesParams): Promise<CreateOrderModalFiles> => {
+  const [sp, rkbm, rkbmBongkar, penunjukan, permohonan, pernyataan] =
+    await Promise.all([
+      uploadOrKeep(spFile, initialData?.spDocName, initialData?.spDocUrl),
+      uploadOrKeep(rkbmFile, initialData?.rkbmDocName, initialData?.rkbmDocUrl),
+      uploadOrKeep(
+        rkbmBongkarFile,
+        initialData?.rkbmBongkarDocName,
+        initialData?.rkbmBongkarDocUrl,
+      ),
+      // 3 Dokumen Persyaratan KSOP untuk RKBM
+      uploadOrKeep(
+        suratPenunjukanFile,
+        initialData?.rkbmSuratPenunjukanDocName,
+        initialData?.rkbmSuratPenunjukanDocUrl,
+      ),
+      uploadOrKeep(
+        suratPermohonanFile,
+        initialData?.rkbmSuratPermohonanDocName,
+        initialData?.rkbmSuratPermohonanDocUrl,
+      ),
+      uploadOrKeep(
+        suratPernyataanFile,
+        initialData?.rkbmSuratPernyataanDocName,
+        initialData?.rkbmSuratPernyataanDocUrl,
+      ),
+      uploadOrKeep(
+        spFile,
+        initialData?.siDocName || initialData?.spDocName,
+        initialData?.siDocUrl || initialData?.spDocUrl,
+      ),
+    ]);
+
   return {
-    spDocName: spFile ? spFile.name : initialData?.spDocName,
-    spDocUrl: spFile ? URL.createObjectURL(spFile) : initialData?.spDocUrl,
-    rkbmDocName: rkbmFile ? rkbmFile.name : initialData?.rkbmDocName,
-    rkbmDocUrl: rkbmFile
-      ? URL.createObjectURL(rkbmFile)
-      : initialData?.rkbmDocUrl,
-    rkbmBongkarDocName: rkbmBongkarFile
-      ? rkbmBongkarFile.name
-      : initialData?.rkbmBongkarDocName,
-    rkbmBongkarDocUrl: rkbmBongkarFile
-      ? URL.createObjectURL(rkbmBongkarFile)
-      : initialData?.rkbmBongkarDocUrl,
-    // 3 Dokumen Persyaratan KSOP untuk RKBM
-    rkbmSuratPenunjukanDocName: suratPenunjukanFile
-      ? suratPenunjukanFile.name
-      : initialData?.rkbmSuratPenunjukanDocName,
-    rkbmSuratPenunjukanDocUrl: suratPenunjukanFile
-      ? URL.createObjectURL(suratPenunjukanFile)
-      : initialData?.rkbmSuratPenunjukanDocUrl,
-    rkbmSuratPermohonanDocName: suratPermohonanFile
-      ? suratPermohonanFile.name
-      : initialData?.rkbmSuratPermohonanDocName,
-    rkbmSuratPermohonanDocUrl: suratPermohonanFile
-      ? URL.createObjectURL(suratPermohonanFile)
-      : initialData?.rkbmSuratPermohonanDocUrl,
-    rkbmSuratPernyataanDocName: suratPernyataanFile
-      ? suratPernyataanFile.name
-      : initialData?.rkbmSuratPernyataanDocName,
-    rkbmSuratPernyataanDocUrl: suratPernyataanFile
-      ? URL.createObjectURL(suratPernyataanFile)
-      : initialData?.rkbmSuratPernyataanDocUrl,
+    spDocName: sp.name,
+    spDocUrl: sp.url,
+    siDocName: sp.name,
+    siDocUrl: sp.url,
+    rkbmDocName: rkbm.name,
+    rkbmDocUrl: rkbm.url,
+    rkbmBongkarDocName: rkbmBongkar.name,
+    rkbmBongkarDocUrl: rkbmBongkar.url,
+    rkbmSuratPenunjukanDocName: penunjukan.name,
+    rkbmSuratPenunjukanDocUrl: penunjukan.url,
+    rkbmSuratPermohonanDocName: permohonan.name,
+    rkbmSuratPermohonanDocUrl: permohonan.url,
+    rkbmSuratPernyataanDocName: pernyataan.name,
+    rkbmSuratPernyataanDocUrl: pernyataan.url,
   };
 };
 
@@ -123,14 +283,39 @@ export const buildOrderFilesPayload = ({
 export const computePnbpPreview = (
   activityType?: string,
   rawTonnage?: string,
+  location?: string,
+  polJettyType?: string,
+  customerName?: string,
 ) => {
   const numTonnage = Number((rawTonnage || "").replace(/\./g, "")) || 0;
   if (numTonnage <= 0) {
     return null;
   }
+  const isGratis =
+    polJettyType === "Private" ||
+    (customerName || "").toUpperCase().includes("PTB");
+  if (isGratis) {
+    return {
+      rateBarang: 0,
+      pnbpBarang: 0,
+      ratePengawasan: 0,
+      pnbpPengawasan: 0,
+      ratePbm: 0,
+      pnbpJasaPbm: 0,
+      rateAlatBerat: 0,
+      totalPnbp: 0,
+      portName: location || "Muara Berau",
+    };
+  }
+  const isJettyCep = Boolean(
+    location?.toLowerCase().includes("jetty cep") ||
+      (customerName || "").toUpperCase().includes("CEP"),
+  );
   return calculatePnbp(
     (activityType as "Ekspor" | "Domestik" | "Impor") || "Domestik",
     numTonnage,
+    location,
+    { isJettyCep },
   );
 };
 
@@ -140,6 +325,13 @@ export const computePnbpPreview = (
 export const findCustomerPic = (
   customerName: string,
   customerList: MasterItem[],
-): string | undefined => {
-  return customerList.find((c) => c.nama === customerName)?.picName;
+): string => {
+  const normalized = customerName.trim().toLowerCase();
+  const matched = customerList.find(
+    (c) =>
+      c.nama.trim().toLowerCase() === normalized ||
+      c.namaLengkap?.trim().toLowerCase() === normalized ||
+      c.kode?.trim().toLowerCase() === normalized,
+  );
+  return matched?.picName?.trim() || "";
 };

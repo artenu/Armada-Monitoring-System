@@ -32,12 +32,16 @@ const getDefaultDept = (r: UserRole): string => {
   switch (r) {
     case "admin":
       return "Divisi IT & Manajemen Sistem";
+    case "direktur":
+      return "Direksi";
     case "sales":
       return "Divisi Komersial & Sales";
     case "operasional":
       return "Divisi Operasional Lapangan";
     case "finance":
       return "Divisi Keuangan & Billing";
+    case "sales_ops":
+      return "Divisi Sales & Operasional Lapangan";
   }
 };
 
@@ -66,6 +70,11 @@ const UserFormContent = ({ userToEdit, onClose, onSave }: FormContentProps) => {
       department: department || getDefaultDept(role),
       phone: phone || "-",
       status,
+      ...(password?.trim()
+        ? {
+            password: password.trim(),
+          }
+        : {}),
     });
     onClose();
   };
@@ -127,9 +136,11 @@ const UserFormContent = ({ userToEdit, onClose, onSave }: FormContentProps) => {
             }}
             options={[
               { label: "Admin System", value: "admin" },
+              { label: "Direktur", value: "direktur" },
               { label: "Sales & Komersial", value: "sales" },
               { label: "Operasional & RKBM", value: "operasional" },
               { label: "Finance & Billing", value: "finance" },
+              { label: "Sales & Operasional (Dual)", value: "sales_ops" },
             ]}
           />
 
@@ -164,8 +175,9 @@ const UserFormContent = ({ userToEdit, onClose, onSave }: FormContentProps) => {
           }
           type="password"
           required={!isEdit}
+          minLength={!isEdit || password.trim().length > 0 ? 8 : undefined}
           startIcon={KeyRound}
-          placeholder={isEdit ? "••••••••" : "Minimal 6 karakter"}
+          placeholder={isEdit ? "••••••••" : "Minimal 8 karakter"}
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           helperText={
@@ -195,7 +207,9 @@ export const UserFormModal = ({
   onClose,
   onSave,
 }: UserFormModalProps) => {
-  if (!isOpen) {return null;}
+  if (!isOpen) {
+    return null;
+  }
 
   return (
     <UserFormContent

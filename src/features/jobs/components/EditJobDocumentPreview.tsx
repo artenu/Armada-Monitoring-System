@@ -8,20 +8,65 @@ import {
 } from "lucide-react";
 import type { UseEditJobReturn } from "@/features/jobs/hooks/useEditJob";
 import { DocumentViewer } from "@/components/ui";
-import { isRkbmService, isCustomsService } from "@/data/mock-data";
+import { isRkbmService, isCustomsService } from "@/data/service-constants";
+import { useFileUrl } from "@/lib/file-storage";
+
+// Tombol "Buka di Tab Baru" & "Unduh" untuk berkas tersimpan
+const DocumentLinks = ({ url, name }: { url?: string; name: string }) => {
+  const href = useFileUrl(url);
+  if (!href) {
+    return null;
+  }
+  return (
+    <>
+      <a
+        href={href}
+        target="_blank"
+        rel="noreferrer"
+        className="p-1.5 text-slate-500 hover:text-slate-800 hover:bg-slate-200/60 rounded-lg transition-colors cursor-pointer"
+        title="Buka di Tab Baru">
+        <ExternalLink className="w-4 h-4" />
+      </a>
+
+      <a
+        href={href}
+        download={name}
+        className="p-1.5 text-slate-500 hover:text-slate-800 hover:bg-slate-200/60 rounded-lg transition-colors cursor-pointer"
+        title="Unduh Berkas PDF">
+        <Download className="w-4 h-4" />
+      </a>
+    </>
+  );
+};
 
 export const EditJobDocumentPreview = ({
   state,
 }: {
   state: UseEditJobReturn;
 }) => {
-  const { order, previewUrl, previewName, isEditable, handleFileChange } =
-    state;
+  const {
+    order,
+    previewUrl,
+    previewName,
+    replacementDocs,
+    isEditable,
+    handleFileChange,
+  } = state;
 
   // State tab dokumen aktif untuk layanan RKBM
-  const [activeRkbmTab, setActiveRkbmTab] = useState<
-    "penunjukan" | "permohonan" | "pernyataan" | "rkbmMuat" | "rkbmBongkar"
-  >(() => {
+  type RkbmPreviewTab =
+    | "penunjukan"
+    | "permohonan"
+    | "pernyataan"
+    | "rkbmMuat"
+    | "rkbmBongkar"
+    | "skab"
+    | "skb"
+    | "royalty"
+    | "lhv"
+    | "bo"
+    | "dsr";
+  const [activeRkbmTab, setActiveRkbmTab] = useState<RkbmPreviewTab>(() => {
     if (order?.rkbmSuratPenunjukanDocUrl) {
       return "penunjukan";
     }
@@ -48,12 +93,52 @@ export const EditJobDocumentPreview = ({
   const isRkbm = isRkbmService(order.service);
   const isCustoms = isCustomsService(order.service);
 
-  // Tentukan file URL & nama yang aktif untuk dipratinjau
-  let currentUrl = previewUrl;
-  let currentName = previewName;
+  // Tentukan file URL & nama yang aktif untuk dipratinjau (utamakan file pengganti jika baru dipilih)
+  const activeDocKey = isRkbm ? activeRkbmTab : "spDoc";
+  const pendingReplacement = replacementDocs[activeDocKey];
+  let currentUrl = pendingReplacement?.previewUrl || previewUrl;
+  let currentName = pendingReplacement?.previewName || previewName;
 
-  if (isRkbm) {
-    if (activeRkbmTab === "penunjukan") {
+  if (isRkbm && !pendingReplacement) {
+    const opsChecklistTabMap: Partial<
+      Record<RkbmPreviewTab, { url?: string; name?: string; fallback: string }>
+    > = {
+      skab: {
+        url: order.skabFileUrl,
+        name: order.skabFileName,
+        fallback: "SKAB.pdf",
+      },
+      skb: {
+        url: order.skbFileUrl,
+        name: order.skbFileName,
+        fallback: "SKB.pdf",
+      },
+      royalty: {
+        url: order.royaltyFileUrl,
+        name: order.royaltyFileName,
+        fallback: "Royalty_ESDM.pdf",
+      },
+      lhv: {
+        url: order.lhvFileUrl,
+        name: order.lhvFileName,
+        fallback: "LHV.pdf",
+      },
+      bo: {
+        url: order.boFileUrl,
+        name: order.boFileName,
+        fallback: "Booking_Order_BUP.pdf",
+      },
+      dsr: {
+        url: order.dsrFileUrl,
+        name: order.dsrFileName,
+        fallback: "DSR.pdf",
+      },
+    };
+    const opsEntry = opsChecklistTabMap[activeRkbmTab];
+    if (opsEntry) {
+      currentUrl = opsEntry.url || "";
+      currentName = opsEntry.name || opsEntry.fallback;
+    } else if (activeRkbmTab === "penunjukan") {
       currentUrl = order.rkbmSuratPenunjukanDocUrl || previewUrl;
       currentName =
         order.rkbmSuratPenunjukanDocName || "1_Surat_Penunjukan.pdf";
@@ -78,7 +163,7 @@ export const EditJobDocumentPreview = ({
   const headerTitle = isRkbm
     ? "Berkas Persyaratan RKBM (KSOP)"
     : isCustoms
-      ? "Dokumen Kepabeanan / PEB"
+      ? "Dokumen SI (Shipment Instructions)"
       : "Surat Penunjukan (SI / SP)";
 
   return (
@@ -101,36 +186,20 @@ export const EditJobDocumentPreview = ({
 
         {/* Toolbar Aksi Preview */}
         <div className="flex items-center gap-1 shrink-0">
-          {currentUrl && (
-            <>
-              <a
-                href={currentUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="p-1.5 text-slate-500 hover:text-slate-800 hover:bg-slate-200/60 rounded-lg transition-colors cursor-pointer"
-                title="Buka di Tab Baru">
-                <ExternalLink className="w-4 h-4" />
-              </a>
-
-              <a
-                href={currentUrl}
-                download={currentName}
-                className="p-1.5 text-slate-500 hover:text-slate-800 hover:bg-slate-200/60 rounded-lg transition-colors cursor-pointer"
-                title="Unduh Berkas PDF">
-                <Download className="w-4 h-4" />
-              </a>
-            </>
-          )}
+          <DocumentLinks url={currentUrl} name={currentName} />
 
           {isEditable && (
             <label className="px-2.5 py-1.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-semibold rounded-lg cursor-pointer flex items-center gap-1 transition-colors shadow-2xs">
               <Upload className="w-3.5 h-3.5 text-red-600" />
-              <span>Ganti</span>
+              <span>{pendingReplacement ? "Ganti Lagi" : "Ganti"}</span>
               <input
                 type="file"
                 className="hidden"
                 accept=".pdf,.png,.jpg,.jpeg"
-                onChange={handleFileChange}
+                onClick={(e) => {
+                  e.currentTarget.value = "";
+                }}
+                onChange={(e) => handleFileChange(e, activeDocKey)}
               />
             </label>
           )}
@@ -214,6 +283,34 @@ export const EditJobDocumentPreview = ({
               <span className="font-bold">✓</span>
             </button>
           )}
+
+          {[
+            { key: "skab" as const, label: "SKAB", url: order.skabFileUrl },
+            { key: "skb" as const, label: "SKB", url: order.skbFileUrl },
+            {
+              key: "royalty" as const,
+              label: "Royalty",
+              url: order.royaltyFileUrl,
+            },
+            { key: "lhv" as const, label: "LHV", url: order.lhvFileUrl },
+            { key: "bo" as const, label: "BO BUP", url: order.boFileUrl },
+            { key: "dsr" as const, label: "DSR", url: order.dsrFileUrl },
+          ]
+            .filter((doc) => Boolean(doc.url))
+            .map((doc) => (
+              <button
+                key={doc.key}
+                type="button"
+                onClick={() => setActiveRkbmTab(doc.key)}
+                className={`px-2.5 py-1 rounded-lg font-semibold text-[11px] cursor-pointer transition-all whitespace-nowrap flex items-center gap-1 ${
+                  activeRkbmTab === doc.key
+                    ? "bg-emerald-800 text-white shadow-xs"
+                    : "bg-white text-emerald-700 hover:bg-emerald-50 border border-emerald-300"
+                }`}>
+                <span>{doc.label}</span>
+                <span className="font-bold">✓</span>
+              </button>
+            ))}
         </div>
       )}
 

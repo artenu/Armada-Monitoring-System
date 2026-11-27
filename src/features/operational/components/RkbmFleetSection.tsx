@@ -1,12 +1,8 @@
-import { Lock, Phone, Building2 } from "lucide-react";
-import { Badge } from "@/components/ui";
+import { Lock, Phone, Building2, MapPin, UserCheck } from "lucide-react";
+import { Badge, ServiceBadge } from "@/components/ui";
 import { Input, Select } from "@/components/forms";
 import type { RkbmFleetSectionProps } from "@/types";
-import {
-  isRkbmService,
-  isPbmService,
-  isCustomsService,
-} from "@/data/mock-data";
+import { isPbmService, isCustomsService, isFenderMooringService } from "@/data/service-constants";
 
 export const RkbmFleetSection = ({
   order,
@@ -14,11 +10,15 @@ export const RkbmFleetSection = ({
   onCaptainPhoneChange,
   agent,
   onAgentChange,
+  agentPhone,
+  onAgentPhoneChange,
   agentOptions,
+  mooringPic,
+  onMooringPicChange,
 }: RkbmFleetSectionProps) => {
-  const isRkbm = isRkbmService(order.service);
   const isPbm = isPbmService(order.service);
   const isCustoms = isCustomsService(order.service);
+  const isFenderMooring = isFenderMooringService(order.service);
 
   return (
     <div className="border border-slate-200 rounded-xl overflow-hidden bg-white shadow-2xs">
@@ -32,55 +32,48 @@ export const RkbmFleetSection = ({
         <Badge variant="neutral">Terkunci (Read-Only)</Badge>
       </div>
 
-      <div className="p-4 grid grid-cols-4 gap-3 border-t border-slate-100 text-xs text-start">
-        {/* Cirian Jenis Layanan Order */}
+      <div
+        className={`p-4 grid gap-3 border-t border-slate-100 text-xs text-start ${
+          isPbm ? "grid-cols-1 sm:grid-cols-3" : "grid-cols-2 sm:grid-cols-4"
+        }`}>
+        {/* Layanan Order */}
         <div>
           <span className="text-slate-400 block text-[10.5px]">
             Layanan Order:
           </span>
           <span className="mt-1 block">
-            {isPbm ? (
-              <Badge variant="success" size="sm" dot>
-                Jasa PBM
-              </Badge>
-            ) : isRkbm ? (
-              <Badge variant="warning" size="sm" dot>
-                Pengurusan RKBM
-              </Badge>
-            ) : (
-              <Badge variant="purple" size="sm" dot>
-                {order.service || "Kepabeanan & COO"}
-              </Badge>
-            )}
+            <ServiceBadge service={order.service} dot short />
           </span>
         </div>
 
-        <div>
-          <span className="text-slate-400 block text-[10.5px]">
-            Nama Kapal / Tug Boat:
-          </span>
-          <span className="font-bold text-slate-800">
-            {isPbm
-              ? "-"
-              : order.tugBoat ||
-                order.bargeNomination?.split("/")[0]?.trim() ||
-                "-"}
-          </span>
-        </div>
+        {/* Tug Boat & Barge: Dihapus/disembunyikan untuk Layanan PBM dan Fender & Mooring (MOM 23 & 24 Nov 2026) */}
+        {!isPbm && !isFenderMooring && (
+          <>
+            <div>
+              <span className="text-slate-400 block text-[10.5px]">
+                Nama Kapal / Tug Boat:
+              </span>
+              <span className="font-bold text-slate-800">
+                {order.tugBoat ||
+                  order.bargeNomination?.split("/")[0]?.trim() ||
+                  "-"}
+              </span>
+            </div>
 
-        <div>
-          <span className="text-slate-400 block text-[10.5px]">
-            Barge (Tongkang):
-          </span>
-          <span className="font-bold text-slate-800">
-            {isPbm
-              ? "-"
-              : order.bargeNomination?.includes("/")
-                ? order.bargeNomination.split("/")[1]?.trim()
-                : order.bargeNomination || "-"}
-          </span>
-        </div>
+            <div>
+              <span className="text-slate-400 block text-[10.5px]">
+                Barge (Tongkang):
+              </span>
+              <span className="font-bold text-slate-800">
+                {order.bargeNomination?.includes("/")
+                  ? order.bargeNomination.split("/")[1]?.trim()
+                  : order.bargeNomination || "-"}
+              </span>
+            </div>
+          </>
+        )}
 
+        {/* Mother Vessel */}
         <div>
           <span className="text-slate-400 block text-[10.5px]">
             Mother Vessel:
@@ -89,31 +82,69 @@ export const RkbmFleetSection = ({
             {order.vessel || "-"}
           </span>
         </div>
+
+        {/* Rute Muat - Bongkar (POL - POD) */}
+        {isPbm && (
+          <div>
+            <span className="text-slate-400 block text-[10.5px]">
+              Rute (POL → POD):
+            </span>
+            <span className="font-medium text-slate-700 flex items-center gap-1">
+              <MapPin className="w-3 h-3 text-slate-400" />
+              {order.pol || "-"} → {order.pod || "-"}
+            </span>
+          </div>
+        )}
       </div>
 
-      {/* Input Tambahan Koordinasi Lapangan:
-          - Sembunyikan sepenuhnya untuk Kepabeanan & COO
-          - Hapus No. HP Kapten untuk Jasa PBM */}
-      {!isCustoms && (
-        <div className="p-4 pt-1 grid grid-cols-1 sm:grid-cols-2 gap-3 border-t border-slate-100">
-          {!isPbm && (
-            <Input
-              label="No. HP Kapten"
-              startIcon={Phone}
-              placeholder="0812-xxxx-xxxx"
-              value={captainPhone}
-              onChange={(e) => onCaptainPhoneChange(e.target.value)}
-            />
-          )}
-          <Select
-            label="Agen Kapal (Master Data)"
-            startIcon={Building2}
-            value={agent}
-            onChange={(e) => onAgentChange(e.target.value)}
-            options={agentOptions}
+      {/* Input Koordinasi Lapangan:
+          - PIC Kepala Tim Mooring: Tampil khusus Fender & Mooring (MOM 24 Nov 2026)
+          - Agen Kapal & Kontak Agen: Tampil di semua layanan KECUALI Fender & Mooring (MOM 24 Nov Poin 7)
+          - No HP Kapten: Dihapus untuk PBM dan Kepabeanan (MOM 24 & 25 Nov Poin 5) */}
+      <div
+        className={`p-4 pt-2 grid grid-cols-1 gap-3 border-t border-slate-100 ${
+          isFenderMooring
+            ? "sm:grid-cols-1 max-w-sm"
+            : isPbm || isCustoms
+              ? "sm:grid-cols-2"
+              : "sm:grid-cols-3"
+        }`}>
+        {isFenderMooring ? (
+          <Input
+            label="PIC Kepala Tim Mooring"
+            startIcon={UserCheck}
+            placeholder="Contoh: Bpk. Budi / Mooring Gang 1"
+            value={mooringPic || ""}
+            onChange={(e) => onMooringPicChange?.(e.target.value)}
           />
-        </div>
-      )}
+        ) : (
+          <>
+            {!isPbm && !isCustoms && (
+              <Input
+                label="No. HP Kapten"
+                startIcon={Phone}
+                placeholder="0812-xxxx-xxxx"
+                value={captainPhone}
+                onChange={(e) => onCaptainPhoneChange(e.target.value)}
+              />
+            )}
+            <Select
+              label="Agen Kapal (Master Data)"
+              startIcon={Building2}
+              value={agent}
+              onChange={(e) => onAgentChange(e.target.value)}
+              options={agentOptions}
+            />
+            <Input
+              label="Kontak Agen Kapal"
+              startIcon={Phone}
+              placeholder="Contoh: 0812-xxxx-xxxx (PIC Agen)"
+              value={agentPhone}
+              onChange={(e) => onAgentPhoneChange(e.target.value)}
+            />
+          </>
+        )}
+      </div>
     </div>
   );
 };

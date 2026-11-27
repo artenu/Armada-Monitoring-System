@@ -1,11 +1,12 @@
-import { FileCheck2, DollarSign, ShieldAlert } from "lucide-react";
-import { Input, Select } from "@/components/forms";
+import { FileCheck2, DollarSign, ShieldAlert, Calculator } from "lucide-react";
+import { Input, Select, Radio, SearchableSelect } from "@/components/forms";
 import type { UseCreateOrderModalReturn } from "@/features/jobs/hooks/useCreateOrderModal";
 import {
   isPbmService,
   isRkbmService,
   isCustomsService,
-} from "@/data/mock-data";
+  isFenderMooringService,
+} from "@/data/service-constants";
 
 export const OrderServiceDetailsSection = ({
   form,
@@ -19,62 +20,221 @@ export const OrderServiceDetailsSection = ({
     selectedRateType,
     selectedActivity,
     selectedIncludeCoo,
+    selectedRkbmType,
+    selectedPolJettyType,
+    selectedKegiatanLokasi,
+    contractLocations,
+    kegiatanLokasiOptions,
     contractInfo,
     pnbpPreview,
+    setValue,
+    handleAddNewMaster,
   } = form;
 
+  const isPbm = isPbmService(selectedService);
+  const isRkbm = isRkbmService(selectedService);
+  const isCustoms = isCustomsService(selectedService);
+  const isFenderMooring = isFenderMooringService(selectedService);
+
+  const renderContractLocationField = (label: string) => (
+    <SearchableSelect
+      label={label}
+      placeholder={
+        contractLocations.length > 0
+          ? "Pilih lokasi kontrak atau lokasi lain..."
+          : "Pilih atau cari lokasi kegiatan..."
+      }
+      options={kegiatanLokasiOptions}
+      value={selectedKegiatanLokasi || ""}
+      onValueChange={(val) =>
+        setValue("kegiatanLokasi", val, { shouldValidate: true })
+      }
+      canAddNew
+      addNewLabel="+ Tambah Lokasi Baru"
+      onAddNew={(val) => {
+        handleAddNewMaster("lokasi", val, "kegiatanLokasi");
+      }}
+      helperText={
+        contractLocations.length > 0
+          ? `Lokasi di kontrak customer: ${contractLocations.join(", ")}`
+          : undefined
+      }
+    />
+  );
+
+  const renderJettyTypeField = ({
+    colorScheme,
+    borderClass,
+    labelClass,
+    privateDesc,
+    publicDesc,
+    publicDescClass,
+  }: {
+    colorScheme: "amber" | "emerald";
+    borderClass: string;
+    labelClass: string;
+    privateDesc: string;
+    publicDesc: string;
+    publicDescClass: string;
+  }) => (
+    <div className={`space-y-2 pt-2 border-t ${borderClass}`}>
+      <label className={`block text-xs font-semibold ${labelClass}`}>
+        Tipe Jetty Muat (POL) <span className="text-red-500">*</span>
+      </label>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+        <Radio
+          card
+          value="Private"
+          colorScheme={colorScheme}
+          label="Jetty Private (Milik Sendiri)"
+          description={privateDesc}
+          descriptionClassName="text-emerald-700 font-semibold"
+          {...register("polJettyType")}
+        />
+        <Radio
+          card
+          value="Public"
+          colorScheme={colorScheme}
+          label="Jetty Public (Umum)"
+          description={publicDesc}
+          descriptionClassName={publicDescClass}
+          {...register("polJettyType")}
+        />
+      </div>
+    </div>
+  );
+
   // 1. Khusus LAYANAN RKBM MUAT/BONGKAR
-  if (isRkbmService(selectedService)) {
+  if (isRkbm) {
     return (
       <div className="border border-amber-200 rounded-xl bg-white shadow-2xs animate-in fade-in duration-200">
         <div className="border-l-4 border-amber-500 px-4 py-2 bg-amber-50/70 flex items-center justify-between rounded-t-xl">
           <div className="flex items-center gap-2">
             <FileCheck2 className="w-4 h-4 text-amber-600" />
             <h3 className="text-xs sm:text-sm font-bold text-slate-900">
-              3. Detail Lokasi Jetty Pengurusan RKBM
+              3. Detail Layanan Pengurusan RKBM
             </h3>
           </div>
           <span className="text-[11px] text-amber-800 font-semibold bg-amber-100/60 px-2 py-0.5 rounded-md">
-            Validasi Tarif Muat Pelabuhan
+            Penetapan Jenis RKBM & Jetty
           </span>
         </div>
-        <div className="p-4 space-y-2 border-t border-amber-100">
-          <label className="block text-xs font-semibold text-amber-950">
-            Tipe Jetty Muat (POL) <span className="text-red-500">*</span>
-          </label>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            <label className="flex items-center gap-2 p-2.5 border border-amber-300 rounded-lg cursor-pointer bg-white hover:bg-amber-50/50">
-              <input
-                type="radio"
-                value="Private"
-                {...register("polJettyType")}
-                className="text-amber-600 focus:ring-amber-500"
+        <div className="p-4 space-y-4 border-t border-amber-100">
+          {/* Pilihan Jenis RKBM Sesuai MOM 23 Nov 2026 */}
+          <div className="space-y-2">
+            <label className="block text-xs font-semibold text-amber-950">
+              Jenis Pengurusan RKBM <span className="text-red-500">*</span>
+            </label>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <Radio
+                card
+                value="Muat"
+                colorScheme="amber"
+                label="RKBM Muat Saja"
+                description="Hanya dokumen SK Muat di operasional"
+                {...register("rkbmType")}
               />
-              <div>
-                <span className="text-xs font-bold text-slate-800 block">
-                  Jetty Private (Milik Sendiri)
-                </span>
-                <span className="text-[10.5px] text-emerald-700 font-semibold block">
-                  Fee RKBM Muat: Rp 0 (FREE)
+              <Radio
+                card
+                value="Bongkar"
+                colorScheme="amber"
+                label="RKBM Bongkar Saja"
+                description="Hanya dokumen SK Bongkar di operasional"
+                {...register("rkbmType")}
+              />
+              <Radio
+                card
+                value="Muat & Bongkar"
+                colorScheme="amber"
+                label="RKBM Bongkar & Muat"
+                description="Dokumen Muat & Bongkar di operasional"
+                {...register("rkbmType")}
+              />
+            </div>
+          </div>
+
+          {/* Tipe Jetty Muat (POL) - Tampil jika bukan Bongkar saja */}
+          {selectedRkbmType !== "Bongkar" &&
+            renderJettyTypeField({
+              colorScheme: "amber",
+              borderClass: "border-amber-100",
+              labelClass: "text-amber-950",
+              privateDesc: "Fee PNBP: Rp 0 (FREE)",
+              publicDesc: "Fee PNBP: Rp 350.000",
+              publicDescClass: "text-amber-800 font-medium",
+            })}
+
+          {/* Skema Tarif RKBM: Contract Rate vs Spot Rate & Lokasi Kontrak (MOM 24 & 25 Nov) */}
+          <div className="pt-3 border-t border-amber-100 space-y-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <Select
+                label="Skema Tarif RKBM"
+                error={errors.rateType?.message}
+                {...register("rateType")}>
+                <option value="Contract">
+                  Contract Rate (
+                  {contractInfo
+                    ? contractInfo.rkbmMuatPrivateFee ||
+                      contractInfo.rkbmBongkarFee
+                      ? "Sesuai Kontrak Customer"
+                      : "Database Kontrak"
+                    : "Sesuai Database Kontrak"}
+                  )
+                </option>
+                <option value="Spot">Spot Rate (Input Tarif Khusus)</option>
+              </Select>
+
+              {renderContractLocationField(
+                "Lokasi Kegiatan RKBM (Acuan Tarif Kontrak)",
+              )}
+            </div>
+
+            {/* Jika Contract Rate: Tampilkan rincian kontrak atau peringatan jika belum ada kontrak */}
+            {selectedRateType !== "Spot" && (
+              <div className="p-3 bg-amber-50/70 border border-amber-200 rounded-xl text-xs">
+                {contractInfo ? (
+                  <div className="space-y-1">
+                    <span className="font-bold text-amber-950 flex items-center gap-1.5">
+                      <FileCheck2 className="w-3.5 h-3.5 text-amber-600" />
+                      Acuan Kontrak:{" "}
+                      {contractInfo.contractNo || "KONTRAK AKTIF"} (
+                      {contractInfo.customerName})
+                    </span>
+                    <p className="text-[11px] text-amber-800">
+                      Muat Private: Rp {contractInfo.rkbmMuatPrivateFee || 0}/MT
+                      • Muat Public: Rp {contractInfo.rkbmMuatPublicFee || 0} •
+                      Bongkar: Rp {contractInfo.rkbmBongkarFee || 0}
+                    </p>
+                  </div>
+                ) : (
+                  <div className="flex items-start gap-2 text-amber-800">
+                    <ShieldAlert className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                    <span>
+                      Customer belum memiliki master kontrak RKBM di lokasi ini.
+                      Silakan gunakan <strong>Spot Rate</strong> untuk mengisi
+                      tarif khusus pada order ini, atau daftarkan kontrak lokasi
+                      tersebut di menu Master Data.
+                    </span>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Info Skema Spot Rate Aktif (Parameter tarif & satuan tagihan disentralisasi di Seksi 4 agar tidak duplikasi) */}
+            {selectedRateType === "Spot" && (
+              <div className="p-3 bg-amber-50/70 border border-amber-200 rounded-xl text-xs flex items-center gap-2 text-amber-900">
+                <Calculator className="w-4 h-4 text-amber-600 shrink-0" />
+                <span>
+                  <strong>Skema Spot Rate Aktif:</strong> Pilihan satuan tagihan
+                  (/MT, /Document, atau /Lumpsum) dan nominal tarif RKBM{" "}
+                  {selectedRkbmType || "Muat / Bongkar"} diisi pada{" "}
+                  <strong>
+                    Seksi 4 (Parameter Volume Kargo & Satuan Tagihan)
+                  </strong>{" "}
+                  di bawah.
                 </span>
               </div>
-            </label>
-            <label className="flex items-center gap-2 p-2.5 border border-amber-300 rounded-lg cursor-pointer bg-white hover:bg-amber-50/50">
-              <input
-                type="radio"
-                value="Public"
-                {...register("polJettyType")}
-                className="text-amber-600 focus:ring-amber-500"
-              />
-              <div>
-                <span className="text-xs font-bold text-slate-800 block">
-                  Jetty Public (Umum)
-                </span>
-                <span className="text-[10.5px] text-amber-800 font-medium block">
-                  Fee RKBM Muat: Rp 350.000
-                </span>
-              </div>
-            </label>
+            )}
           </div>
         </div>
       </div>
@@ -82,7 +242,7 @@ export const OrderServiceDetailsSection = ({
   }
 
   // 2. Khusus JASA PENGAWASAN KEPABEANAN & COO (Dengan Checkbox Validasi COO)
-  if (isCustomsService(selectedService)) {
+  if (isCustoms) {
     return (
       <div className="border border-purple-200 rounded-xl bg-white shadow-2xs animate-in fade-in duration-200">
         <div className="border-l-4 border-purple-600 px-4 py-2 bg-purple-50/70 flex items-center justify-between rounded-t-xl">
@@ -93,12 +253,12 @@ export const OrderServiceDetailsSection = ({
             </h3>
           </div>
           <span className="text-[11px] text-purple-800 font-semibold bg-purple-100/60 px-2 py-0.5 rounded-md">
-            Skema Tarif & Opsi COO
+            Wajib Upload SI (Shipment Instructions)
           </span>
         </div>
 
         <div className="p-4 space-y-4 border-t border-purple-100">
-          {/* Skema Tarif Contract vs Spot */}
+          {/* Skema Tarif Contract vs Spot & Lokasi Acuan Kontrak */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <Select
               label="Skema Tarif Kepabeanan"
@@ -108,27 +268,65 @@ export const OrderServiceDetailsSection = ({
                 Contract Rate (
                 {contractInfo?.kepabeananFee
                   ? `Rp ${contractInfo.kepabeananFee.toLocaleString("id-ID")}`
-                  : "Sesuai Database Kontrak"}
+                  : contractInfo?.kepabeananPerTon
+                    ? `Rp ${contractInfo.kepabeananPerTon.toLocaleString("id-ID")}/MT`
+                    : "Sesuai Database Kontrak"}
                 )
               </option>
               <option value="Spot">Spot Rate (Input Tarif Khusus)</option>
             </Select>
 
-            {/* Input Nominal Tarif Spot jika dipilih Spot */}
+            {renderContractLocationField(
+              "Lokasi Kegiatan Kepabeanan (Acuan Tarif Kontrak)",
+            )}
+
+            {/* Input Nominal Tarif Spot jika dipilih Spot Sesuai MOM 23 Nov: Input Kepabeanan & COO Terpisah */}
             {selectedRateType === "Spot" && (
               <Input
                 type="number"
-                label="Nominal Tarif Spot (Rp)"
+                label="Tarif Pengawasan Kepabeanan (Rp)"
                 required
-                placeholder="Contoh: 15000000"
-                error={errors.spotRateAmount?.message}
-                {...register("spotRateAmount")}
+                placeholder="Contoh: 12000000"
+                error={errors.kepabeananFee?.message}
+                {...register("kepabeananFee")}
               />
             )}
           </div>
 
+          {/* Jika Contract Rate: Tampilkan rincian kontrak atau peringatan jika belum ada kontrak */}
+          {selectedRateType !== "Spot" && (
+            <div className="p-3 bg-purple-50/70 border border-purple-200 rounded-xl text-xs">
+              {contractInfo ? (
+                <div className="space-y-1">
+                  <span className="font-bold text-purple-950 flex items-center gap-1.5">
+                    <FileCheck2 className="w-3.5 h-3.5 text-purple-600" />
+                    Acuan Kontrak: {contractInfo.contractNo ||
+                      "KONTRAK AKTIF"}{" "}
+                    ({contractInfo.customerName})
+                  </span>
+                  <p className="text-[11px] text-purple-800">
+                    Tarif PPJK: Rp{" "}
+                    {(contractInfo.kepabeananFee || 0).toLocaleString("id-ID")}
+                    /dokumen • Tarif COO: Rp{" "}
+                    {(contractInfo.cooFee || 0).toLocaleString("id-ID")}/dokumen
+                  </p>
+                </div>
+              ) : (
+                <div className="flex items-start gap-2 text-purple-800">
+                  <ShieldAlert className="w-4 h-4 text-purple-600 shrink-0 mt-0.5" />
+                  <span>
+                    Customer belum memiliki master kontrak Kepabeanan. Anda
+                    dapat memilih <strong>Spot Rate</strong> untuk mengisi tarif
+                    khusus pada order ini, atau daftarkan kontrak di menu Master
+                    Data.
+                  </span>
+                </div>
+              )}
+            </div>
+          )}
+
           {/* Checkbox Validasi: Termasuk Layanan COO */}
-          <div className="p-3 bg-purple-50/50 border border-purple-200 rounded-xl">
+          <div className="p-3 bg-purple-50/50 border border-purple-200 rounded-xl space-y-3">
             <label className="flex items-start gap-3 cursor-pointer">
               <input
                 type="checkbox"
@@ -146,6 +344,19 @@ export const OrderServiceDetailsSection = ({
                 </p>
               </div>
             </label>
+
+            {/* Jika Spot Rate & Layanan COO dicentang, input tarif COO manual */}
+            {selectedRateType === "Spot" && selectedIncludeCoo && (
+              <div className="pt-2 border-t border-purple-200">
+                <Input
+                  type="number"
+                  label="Tarif Penerbitan Dokumen COO (Rp)"
+                  placeholder="Contoh: 2000000"
+                  error={errors.cooFee?.message}
+                  {...register("cooFee")}
+                />
+              </div>
+            )}
           </div>
         </div>
       </div>
@@ -153,7 +364,7 @@ export const OrderServiceDetailsSection = ({
   }
 
   // 3. Khusus LAYANAN PBM & PNBP (Bersih Tanpa Input COO)
-  if (isPbmService(selectedService)) {
+  if (isPbm) {
     return (
       <div className="border border-emerald-200 rounded-xl bg-white shadow-2xs animate-in fade-in duration-200">
         <div className="border-l-4 border-emerald-600 px-4 py-2 bg-emerald-50/70 flex items-center justify-between rounded-t-xl">
@@ -168,8 +379,8 @@ export const OrderServiceDetailsSection = ({
           </span>
         </div>
         <div className="p-4 space-y-4 border-t border-emerald-100">
-          {/* Skema Tarif Contract / Spot */}
-          <div className="max-w-xs">
+          {/* Skema Tarif Contract / Spot & Lokasi Acuan Kontrak */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <Select
               label="Skema Tarif PBM"
               error={errors.rateType?.message}
@@ -177,34 +388,91 @@ export const OrderServiceDetailsSection = ({
               <option value="Contract">
                 Contract Rate (
                 {contractInfo?.pbmRatePerTon
-                  ? `Rp ${contractInfo.pbmRatePerTon} / MT`
+                  ? `Rp ${contractInfo.pbmRatePerTon.toLocaleString("id-ID")} / MT`
                   : "Sesuai Database Kontrak"}
                 )
               </option>
               <option value="Spot">Spot Rate (Input Tarif Khusus)</option>
             </Select>
+
+            {renderContractLocationField(
+              "Lokasi Kegiatan PBM (Acuan Tarif Kontrak)",
+            )}
           </div>
 
-          {/* Input Spot Rate jika dipilih Spot */}
+          {renderJettyTypeField({
+            colorScheme: "emerald",
+            borderClass: "border-emerald-100",
+            labelClass: "text-emerald-950",
+            privateDesc: "PNBP Otomatis Gratis (Rp 0)",
+            publicDesc: "PNBP Berbayar (Sesuai Lokasi Pelabuhan)",
+            publicDescClass: "text-slate-600 font-medium",
+          })}
+
+          {/* Info Skema Spot Rate Aktif (Parameter tarif & satuan tagihan disentralisasi di Seksi 4 sesuai MOM 24 Nov Poin 11) */}
           {selectedRateType === "Spot" && (
-            <div className="p-3 bg-amber-50/70 border border-amber-200 rounded-lg max-w-sm">
-              <Input
-                type="number"
-                label="Tarif Spot Jasa PBM (Rp / MT)"
-                required
-                placeholder="Contoh: 300"
-                error={errors.customRatePerTon?.message}
-                {...register("customRatePerTon")}
-              />
+            <div className="p-3 bg-amber-50/70 border border-amber-200 rounded-xl text-xs flex items-center gap-2 text-amber-900">
+              <Calculator className="w-4 h-4 text-amber-600 shrink-0" />
+              <span>
+                <strong>Skema Spot Rate Aktif:</strong> Pilihan satuan tagihan
+                (/MT, /Document, atau /Lumpsum) dan nominal tarif diisi pada{" "}
+                <strong>Seksi 4 (Volume Kargo & Dokumen Persyaratan)</strong> di
+                bawah.
+              </span>
+            </div>
+          )}
+
+          {/* Jika Contract Rate: Tampilkan rincian kontrak atau peringatan jika belum ada kontrak */}
+          {selectedRateType !== "Spot" && (
+            <div className="p-3 bg-emerald-50/70 border border-emerald-200 rounded-xl text-xs">
+              {contractInfo ? (
+                <div className="space-y-1">
+                  <span className="font-bold text-emerald-950 flex items-center gap-1.5">
+                    <FileCheck2 className="w-3.5 h-3.5 text-emerald-600" />
+                    Acuan Kontrak: {contractInfo.contractNo ||
+                      "KONTRAK AKTIF"}{" "}
+                    ({contractInfo.customerName})
+                  </span>
+                  <p className="text-[11px] text-emerald-800">
+                    Tarif PBM: Rp{" "}
+                    {(contractInfo.pbmRatePerTon || 0).toLocaleString("id-ID")}
+                    /MT • Fender: Rp{" "}
+                    {(contractInfo.fenderFee || 0).toLocaleString("id-ID")} •
+                    Mooring: Rp{" "}
+                    {(contractInfo.mooringFee || 0).toLocaleString("id-ID")}
+                  </p>
+                </div>
+              ) : (
+                <div className="flex items-start gap-2 text-amber-800 bg-amber-50 p-2.5 rounded-lg border border-amber-200">
+                  <ShieldAlert className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                  <span>
+                    Customer belum memiliki master kontrak PBM di lokasi ini.
+                    Anda dapat memilih <strong>Spot Rate</strong> untuk mengisi
+                    tarif khusus pada order ini, atau daftarkan kontrak di menu
+                    Master Data.
+                  </span>
+                </div>
+              )}
             </div>
           )}
 
           {/* Estimasi Reimbursement PNBP */}
           {pnbpPreview && (
             <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-1 text-xs">
-              <span className="font-bold text-slate-700 block mb-1">
-                Estimasi Reimbursement PNBP (Kas Negara):
-              </span>
+              <div className="flex items-center justify-between mb-1">
+                <span className="font-bold text-slate-700">
+                  Estimasi Reimbursement PNBP (Kas Negara):
+                </span>
+                {selectedPolJettyType === "Private" || pnbpPreview.totalPnbp === 0 ? (
+                  <span className="text-[10.5px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
+                    GRATIS (Jetty Private / Bebas PNBP)
+                  </span>
+                ) : (
+                  <span className="text-[10.5px] font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">
+                    Jetty Public ({pnbpPreview.portName})
+                  </span>
+                )}
+              </div>
               <div className="flex justify-between text-slate-600">
                 <span>
                   PNBP Barang ({selectedActivity} @ Rp {pnbpPreview.rateBarang}
@@ -215,7 +483,10 @@ export const OrderServiceDetailsSection = ({
                 </span>
               </div>
               <div className="flex justify-between text-slate-600">
-                <span>PNBP Pengawasan Bongkar Muat (@ Rp 54/MT):</span>
+                <span>
+                  PNBP Pengawasan Bongkar Muat (@ Rp{" "}
+                  {pnbpPreview.ratePengawasan.toLocaleString("id-ID")}/MT):
+                </span>
                 <span className="font-mono font-medium">
                   Rp {pnbpPreview.pnbpPengawasan.toLocaleString("id-ID")}
                 </span>
@@ -226,6 +497,95 @@ export const OrderServiceDetailsSection = ({
                   Rp {pnbpPreview.totalPnbp.toLocaleString("id-ID")}
                 </span>
               </div>
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  // 4. Khusus LAYANAN JASA FENDER & MOORING (Sama dengan Flow PBM sesuai MOM 23 Nov)
+  if (isFenderMooring) {
+    return (
+      <div className="border border-cyan-200 rounded-xl bg-white shadow-2xs animate-in fade-in duration-200">
+        <div className="border-l-4 border-cyan-600 px-4 py-2 bg-cyan-50/70 flex items-center justify-between rounded-t-xl">
+          <div className="flex items-center gap-2">
+            <DollarSign className="w-4 h-4 text-cyan-600" />
+            <h3 className="text-xs sm:text-sm font-bold text-slate-900">
+              3. Detail Layanan Fender & Mooring & Skema Tarif
+            </h3>
+          </div>
+          <span className="text-[11px] text-cyan-800 font-semibold bg-cyan-100/60 px-2 py-0.5 rounded-md">
+            Biaya Flat Fender / Mooring
+          </span>
+        </div>
+        <div className="p-4 space-y-4 border-t border-cyan-100">
+          {/* Skema Tarif Contract / Spot */}
+          <div className="max-w-xs">
+            <Select
+              label="Skema Tarif Fender & Mooring"
+              error={errors.rateType?.message}
+              {...register("rateType")}>
+              <option value="Contract">
+                Contract Rate (
+                {contractInfo
+                  ? `Fender: Rp ${(contractInfo.fenderFee || 0).toLocaleString("id-ID")} | Mooring: Rp ${(contractInfo.mooringFee || 0).toLocaleString("id-ID")}`
+                  : "Sesuai Database Kontrak"}
+                )
+              </option>
+              <option value="Spot">Spot Rate (Input Tarif Khusus)</option>
+            </Select>
+          </div>
+
+          {/* Jika Contract Rate: Tampilkan rincian kontrak atau peringatan jika belum ada kontrak */}
+          {selectedRateType !== "Spot" && (
+            <div className="p-3 bg-cyan-50/70 border border-cyan-200 rounded-xl text-xs">
+              {contractInfo ? (
+                <div className="space-y-1">
+                  <span className="font-bold text-cyan-950 flex items-center gap-1.5">
+                    <FileCheck2 className="w-3.5 h-3.5 text-cyan-600" />
+                    Acuan Kontrak: {contractInfo.contractNo ||
+                      "KONTRAK AKTIF"}{" "}
+                    ({contractInfo.customerName})
+                  </span>
+                  <p className="text-[11px] text-cyan-800">
+                    Tarif Fender: Rp{" "}
+                    {(contractInfo.fenderFee || 0).toLocaleString("id-ID")} •
+                    Tarif Mooring: Rp{" "}
+                    {(contractInfo.mooringFee || 0).toLocaleString("id-ID")}
+                  </p>
+                </div>
+              ) : (
+                <div className="flex items-start gap-2 text-amber-800 bg-amber-50 p-2.5 rounded-lg border border-amber-200">
+                  <ShieldAlert className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                  <span>
+                    Customer belum memiliki master kontrak Fender & Mooring.
+                    Anda dapat memilih <strong>Spot Rate</strong> untuk mengisi
+                    tarif khusus pada order ini, atau daftarkan kontrak di menu
+                    Master Data.
+                  </span>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Input Spot Rate jika dipilih Spot Sesuai MOM 23 Nov */}
+          {selectedRateType === "Spot" && (
+            <div className="p-3 bg-cyan-50/60 border border-cyan-200 rounded-xl grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <Input
+                type="number"
+                label="Tarif Jasa Fender (Rp)"
+                placeholder="Contoh: 5000000"
+                error={errors.fenderFee?.message}
+                {...register("fenderFee")}
+              />
+              <Input
+                type="number"
+                label="Tarif Jasa Mooring (Rp)"
+                placeholder="Contoh: 3000000"
+                error={errors.mooringFee?.message}
+                {...register("mooringFee")}
+              />
             </div>
           )}
         </div>

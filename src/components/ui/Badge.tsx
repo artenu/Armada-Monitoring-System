@@ -2,6 +2,11 @@ import type { ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 import { cn } from "@/utils/cn";
 import type { OrderStatus } from "@/types/jobs/jobTypes";
+import {
+  getServiceCategory,
+  SERVICE_SHORT_LABELS,
+  type ServiceCategory,
+} from "@/data/service-constants";
 
 export type BadgeVariant =
   | "neutral"
@@ -77,18 +82,16 @@ export const Badge = ({
 // REUSABLE BADGE DOMAIN: SERVICE BADGE & STATUS BADGE
 // =========================================================================
 
-const getServiceBadgeVariant = (service?: string): BadgeVariant => {
-  switch (service) {
-    case "Jasa PBM":
-      return "purple";
-    case "Pengurusan RKBM":
-      return "warning";
-    case "Pengurusan Kepabeanan dan COO":
-      return "success";
-    default:
-      return "neutral";
-  }
+const SERVICE_BADGE_VARIANTS: Record<ServiceCategory, BadgeVariant> = {
+  pbm: "success",
+  rkbm: "warning",
+  fender: "info",
+  customs: "purple",
+  other: "neutral",
 };
+
+const getServiceBadgeVariant = (service?: string): BadgeVariant =>
+  SERVICE_BADGE_VARIANTS[getServiceCategory(service)];
 
 const getStatusBadgeVariant = (status: OrderStatus | string): BadgeVariant => {
   switch (status) {
@@ -114,21 +117,32 @@ export const ServiceBadge = ({
   service,
   size = "sm",
   dot = false,
+  short = false,
   className,
 }: {
   service?: string;
   size?: "sm" | "md";
   dot?: boolean;
+  /** Tampilkan label ringkas (mis. "Jasa PBM") alih-alih nama layanan lengkap */
+  short?: boolean;
   className?: string;
-}) => (
-  <Badge
-    variant={getServiceBadgeVariant(service)}
-    size={size}
-    dot={dot}
-    className={className}>
-    {service || "Layanan Belum Ditentukan"}
-  </Badge>
-);
+}) => {
+  const category = getServiceCategory(service);
+  const label =
+    short && category !== "other"
+      ? SERVICE_SHORT_LABELS[category]
+      : service || "Layanan Belum Ditentukan";
+
+  return (
+    <Badge
+      variant={getServiceBadgeVariant(service)}
+      size={size}
+      dot={dot}
+      className={className}>
+      {label}
+    </Badge>
+  );
+};
 
 /**
  * Reusable Badge untuk Status Order (Lunas, Siap Ditagihkan, Proses Muat, dll)

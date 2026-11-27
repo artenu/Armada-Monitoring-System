@@ -1,5 +1,8 @@
 import * as yup from "yup";
-import { isCustomsService } from "@/data/mock-data";
+import {
+  isCustomsService,
+  isFenderMooringService,
+} from "@/data/service-constants";
 
 export const orderSchema = yup.object({
   customer: yup.string().required("Customer wajib dipilih"),
@@ -9,9 +12,10 @@ export const orderSchema = yup.object({
     then: (schema) => schema.optional(),
     otherwise: (schema) => schema.required("End User wajib dipilih"),
   }),
-  // Mother Vessel: Wajib untuk PBM & RKBM, opsional untuk Kepabeanan & COO
-  vessel: yup.string().when("service", {
-    is: (svc: string) => isCustomsService(svc),
+  // Mother Vessel: Wajib untuk PBM & RKBM, serta Kepabeanan By Vessel (MOM 25 Nov Poin 3)
+  vessel: yup.string().when(["service", "customsTransportMode"], {
+    is: (svc: string, mode?: string) =>
+      isCustomsService(svc) && mode !== "Vessel",
     then: (schema) => schema.optional(),
     otherwise: (schema) => schema.required("Nama Vessel wajib diisi"),
   }),
@@ -22,33 +26,54 @@ export const orderSchema = yup.object({
     otherwise: (schema) => schema.required("Jenis kegiatan wajib dipilih"),
   }),
   service: yup.string().required("Layanan order wajib dipilih"),
-  pol: yup.string().required("POL (Port of Loading) wajib dipilih"),
-  pod: yup.string().required("POD (Port of Discharge) wajib dipilih"),
+  // POL & POD: Opsional untuk Fender & Mooring serta Kepabeanan By Tongkang/Vessel (MOM 24 & 25 Nov)
+  pol: yup.string().when("service", {
+    is: (svc: string) => isFenderMooringService(svc) || isCustomsService(svc),
+    then: (schema) => schema.optional(),
+    otherwise: (schema) =>
+      schema.required("POL (Port of Loading) wajib dipilih"),
+  }),
+  pod: yup.string().when("service", {
+    is: (svc: string) => isFenderMooringService(svc) || isCustomsService(svc),
+    then: (schema) => schema.optional(),
+    otherwise: (schema) =>
+      schema.required("POD (Port of Discharge) wajib dipilih"),
+  }),
   startDate: yup.string().required("Tanggal pekerjaan wajib diisi"),
-  estimatedTonnage: yup
-    .string()
-    .required("Estimasi tonase wajib diisi")
-    .test("min-tonnage", "Estimasi tonase harus lebih dari 0 MT", (val) => {
-      if (!val) {
-        return false;
-      }
-      const num = Number(val.replace(/\./g, ""));
-      return !isNaN(num) && num > 0;
-    }),
+
+  // Satuan Charge Tagihan: /MT, /Document, /Lumpsum (ditentukan dari Tarif Kontrak Customer)
+  chargeUnit: yup.string().default("/MT"),
+
+  // Estimasi Tonase: Wajib > 0 MT jika /MT atau Kepabeanan & COO (MOM 25 Nov Poin 3)
+  estimatedTonnage: yup.string().when(["service", "chargeUnit"], {
+    is: (svc: string, unit: string) =>
+      !isCustomsService(svc) && (unit === "/Document" || unit === "/Lumpsum"),
+    then: (schema) => schema.optional(),
+    otherwise: (schema) =>
+      schema
+        .required("Estimasi volume / tonase wajib diisi")
+        .test("min-tonnage", "Estimasi volume harus lebih dari 0 MT", (val) => {
+          if (!val) {
+            return false;
+          }
+          const num = Number(val.replace(/\./g, ""));
+          return !isNaN(num) && num > 0;
+        }),
+  }),
   customerPic: yup.string().required("PIC Customer wajib diisi"),
   notes: yup.string().optional(),
 
-  // Field Armada: Tug Boat & Barge Mandatory untuk Kepabeanan & COO
-  tugBoat: yup.string().when("service", {
-    is: (svc: string) => isCustomsService(svc),
+  // Field Armada: Tug Boat & Barge Mandatory hanya untuk Kepabeanan & COO By Tongkang (Bugfix MOM 25 Nov)
+  tugBoat: yup.string().when(["service", "customsTransportMode"], {
+    is: (svc: string, mode?: string) =>
+      isCustomsService(svc) && mode !== "Vessel",
     then: (schema) =>
-      schema.required(
-        "Nama Kapal (Tug Boat) wajib diisi untuk Kepabeanan & COO",
-      ),
+      schema.required("Nama Tug Boat wajib diisi untuk Kepabeanan & COO"),
     otherwise: (schema) => schema.optional(),
   }),
-  bargeNomination: yup.string().when("service", {
-    is: (svc: string) => isCustomsService(svc),
+  bargeNomination: yup.string().when(["service", "customsTransportMode"], {
+    is: (svc: string, mode?: string) =>
+      isCustomsService(svc) && mode !== "Vessel",
     then: (schema) =>
       schema.required("Barge (Tongkang) wajib diisi untuk Kepabeanan & COO"),
     otherwise: (schema) => schema.optional(),
@@ -59,6 +84,18 @@ export const orderSchema = yup.object({
 
   // Khusus Layanan Pengurusan RKBM
   rkbmType: yup.string().optional(),
+  rkbmMuatFee: yup.string().optional(),
+  rkbmBongkarFee: yup.string().optional(),
+  rkbmMuatChargeUnit: yup.string().optional(),
+  rkbmBongkarChargeUnit: yup.string().optional(),
+  rkbmMuatPerTon: yup.string().optional(),
+  rkbmMuatPerDoc: yup.string().optional(),
+  rkbmMuatDocQty: yup.string().optional(),
+  rkbmMuatLumpsum: yup.string().optional(),
+  rkbmBongkarPerTon: yup.string().optional(),
+  rkbmBongkarPerDoc: yup.string().optional(),
+  rkbmBongkarDocQty: yup.string().optional(),
+  rkbmBongkarLumpsum: yup.string().optional(),
 
   // Khusus Layanan Jasa PBM & Kepabeanan
   kegiatanLokasi: yup.string().optional(),
@@ -69,6 +106,21 @@ export const orderSchema = yup.object({
   // Khusus Layanan Kepabeanan & COO
   includeCoo: yup.boolean().optional(),
   spotRateAmount: yup.string().optional(),
+  customsTransportMode: yup.string().oneOf(["Tongkang", "Vessel"]).optional(),
+  kepabeananFee: yup.string().optional(),
+  cooFee: yup.string().optional(),
+
+  // Spot Rate Fields Manual (MOM 24 Nov 2026 Poin 11)
+  spotRatePerTon: yup.string().optional(),
+  spotRatePerDoc: yup.string().optional(),
+  spotDocQty: yup.string().optional(),
+  spotRateLumpsum: yup.string().optional(),
+  spotLumpsumQty: yup.string().optional(),
+
+  // Khusus Layanan Fender & Mooring
+  fenderMooringType: yup.string().optional(),
+  fenderFee: yup.string().optional(),
+  mooringFee: yup.string().optional(),
 });
 
 export type OrderFormData = yup.InferType<typeof orderSchema>;

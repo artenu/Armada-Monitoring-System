@@ -21,12 +21,14 @@ export interface NumberInputProps {
 //////////////////////////////////////////////////////////////////////////
 
 export interface CheckboxProps extends Omit<
-  InputHTMLAttributes<HTMLInputElement>,
+  React.InputHTMLAttributes<HTMLInputElement>,
   "type"
 > {
-  label?: string;
-  description?: string;
+  label?: React.ReactNode;
+  description?: React.ReactNode;
+  descriptionClassName?: string;
   card?: boolean;
+  colorScheme?: "emerald" | "purple" | "amber" | "red" | "blue";
 }
 
 //////////////////////////////////////////////////////////////////////////
@@ -77,6 +79,9 @@ export interface SearchableSelectProps {
   required?: boolean;
   disabled?: boolean;
   className?: string;
+  canAddNew?: boolean;
+  onAddNew?: (newValue: string) => void;
+  addNewLabel?: string;
 }
 
 //////////////////////////////////////////////////////////////////////////
@@ -87,3 +92,37 @@ export interface SearchInputProps extends React.InputHTMLAttributes<HTMLInputEle
 }
 
 //////////////////////////////////////////////////////////////////////////
+
+export interface RadioProps extends Omit<
+  React.InputHTMLAttributes<HTMLInputElement>,
+  "type"
+> {
+  label?: React.ReactNode;
+  description?: React.ReactNode;
+  descriptionClassName?: string;
+  card?: boolean;
+  colorScheme?: "amber" | "emerald" | "red" | "blue" | "purple";
+}
+
+//////////////////////////////////////////////////////////////////////////
+
+export interface FileUploadProps {
+  label?: string;
+  required?: boolean;
+  file?: File | null;
+  existingFileName?: string;
+  existingFileUrl?: string;
+  previewTitle?: string;
+  onFileChange: (file: File | null) => void;
+  accept?: string;
+  placeholder?: string;
+  highlighted?: boolean;
+  showClear?: boolean;
+  size?: "sm" | "md";
+  disabled?: boolean;
+  error?: string;
+  className?: string;
+  id?: string;
+}
+
+/////////////////////////////////////////////////////////////////////////

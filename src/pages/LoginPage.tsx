@@ -1,8 +1,16 @@
+import { Navigate } from "react-router-dom";
 import { ShieldCheck, FileCheck2, Ship } from "lucide-react";
 import { LoginForm } from "@/features/auth/components/LoginForm";
+import { useAuthStore } from "@/stores/auth-store";
 import armadaLogo from "@/assets/logo/armadaLogo.png";
 
 export const LoginPage = () => {
+  const { isAuthenticated, isAuthInitialized } = useAuthStore();
+
+  if (isAuthInitialized && isAuthenticated) {
+    return <Navigate to="/dashboard" replace />;
+  }
+
   return (
     <div className="min-h-screen w-full grid grid-cols-1 lg:grid-cols-12 bg-white">
       {/* ========================================================= */}

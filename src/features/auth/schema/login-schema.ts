@@ -8,7 +8,7 @@ export const loginSchema = yup.object({
   password: yup
     .string()
     .required("Kata sandi wajib diisi")
-    .min(6, "Kata sandi minimal 6 karakter"),
+    .min(8, "Kata sandi minimal 8 karakter"),
 });
 
 export type LoginFormData = yup.InferType<typeof loginSchema>;

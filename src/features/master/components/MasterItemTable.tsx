@@ -60,16 +60,32 @@ export const MasterItemTable = ({
                 </TD>
                 <TD>
                   <div className="space-y-0.5">
-                    {item.namaLengkap && (
-                      <span className="font-bold text-slate-900 block">
-                        {item.namaLengkap}
-                      </span>
-                    )}
+                    {/* Tampilkan namaLengkap (jika ada, misal Customer), atau fallback ke nama biasa (Tugboat, Barge, Agen, dll) */}
+                    <span className="font-bold text-slate-900 block">
+                      {item.namaLengkap || item.nama}
+                    </span>
+
+                    {/* Jika ada nama resmi dan singkatan berbeda (khusus Customer) */}
+                    {item.namaLengkap &&
+                      item.nama &&
+                      item.namaLengkap !== item.nama && (
+                        <span className="text-[11px] text-slate-500 font-mono block">
+                          Singkatan: {item.nama}
+                        </span>
+                      )}
+
                     {item.bidangUsaha && (
                       <span
                         className="text-[10px] text-slate-400 block line-clamp-1 italic"
                         title={item.bidangUsaha}>
                         {item.bidangUsaha}
+                      </span>
+                    )}
+                    {activeTab === "customer" && item.alamat && (
+                      <span
+                        className="text-[10.5px] text-slate-500 block line-clamp-1"
+                        title={item.alamat}>
+                        Alamat: {item.alamat}
                       </span>
                     )}
                   </div>

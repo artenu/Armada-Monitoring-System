@@ -7,6 +7,7 @@ import type {
 interface MasterTabBarProps {
   tabItems: TabItem[];
   isTarifTab: boolean;
+  isPnbpTab?: boolean;
   activeTab: MasterResourceKey;
   onSelectTab: (tabKey: TabKey) => void;
   getTabCount: (tabKey: TabKey) => number;
@@ -15,6 +16,7 @@ interface MasterTabBarProps {
 export const MasterTabBar = ({
   tabItems,
   isTarifTab,
+  isPnbpTab,
   activeTab,
   onSelectTab,
   getTabCount,
@@ -23,9 +25,11 @@ export const MasterTabBar = ({
     <div className="flex items-center gap-2 overflow-x-auto pb-1 border-b border-slate-200">
       {tabItems.map((tab) => {
         const Icon = tab.icon;
-        const isActive = isTarifTab
-          ? tab.key === "tarif"
-          : activeTab === tab.key;
+        const isActive = isPnbpTab
+          ? tab.key === "pnbp"
+          : isTarifTab
+            ? tab.key === "tarif"
+            : activeTab === tab.key;
 
         return (
           <button

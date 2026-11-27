@@ -1,10 +1,12 @@
-import { FileText, Upload, X, CheckCircle2, ShieldCheck } from "lucide-react";
+import { FileText, CheckCircle2, ShieldCheck } from "lucide-react";
+import { FileUpload } from "@/components/forms";
 import type { OrderItem } from "@/types";
 import {
   isPbmService,
   isRkbmService,
   isCustomsService,
-} from "@/data/mock-data";
+  isFenderMooringService,
+} from "@/data/service-constants";
 
 export interface OperationalFinanceTriggerSectionProps {
   order: OrderItem;
@@ -16,8 +18,6 @@ export interface OperationalFinanceTriggerSectionProps {
   // Berkas PBM (5 Dokumen Wajib)
   sofFile: File | null;
   setSofFile: (f: File | null) => void;
-  fenderFile: File | null;
-  setFenderFile: (f: File | null) => void;
   staleweightFile: File | null;
   setStaleweightFile: (f: File | null) => void;
   finalDsrFile: File | null;
@@ -29,6 +29,12 @@ export interface OperationalFinanceTriggerSectionProps {
   setPebFile: (f: File | null) => void;
   cooFile: File | null;
   setCooFile: (f: File | null) => void;
+  fenderFile: File | null;
+  setFenderFile: (f: File | null) => void;
+  mooringReportFile: File | null;
+  setMooringReportFile: (f: File | null) => void;
+  mooringJobOrderFile: File | null;
+  setMooringJobOrderFile: (f: File | null) => void;
 }
 
 export const OperationalFinanceTriggerSection = ({
@@ -41,7 +47,6 @@ export const OperationalFinanceTriggerSection = ({
   setSofFile,
   fenderFile,
   setFenderFile,
-  staleweightFile,
   setStaleweightFile,
   finalDsrFile,
   setFinalDsrFile,
@@ -51,10 +56,16 @@ export const OperationalFinanceTriggerSection = ({
   setPebFile,
   cooFile,
   setCooFile,
+  mooringReportFile,
+  setMooringReportFile,
+  mooringJobOrderFile,
+  setMooringJobOrderFile,
+  staleweightFile,
 }: OperationalFinanceTriggerSectionProps) => {
   const isRkbm = isRkbmService(order.service);
   const isPbm = isPbmService(order.service);
   const isCustoms = isCustomsService(order.service);
+  const isFenderMooring = isFenderMooringService(order.service);
 
   const renderFileInput = (
     label: string,
@@ -62,39 +73,19 @@ export const OperationalFinanceTriggerSection = ({
     setFile: (f: File | null) => void,
     existingDocName?: string,
     required = true,
-  ) => {
-    const activeName = file ? file.name : existingDocName;
-
-    return (
-      <div>
-        <label className="block text-xs font-semibold text-slate-700 mb-1">
-          {label} {required && <span className="text-red-500">*</span>}
-        </label>
-        <div className="flex items-center gap-2">
-          <label className="flex-1 flex items-center gap-2 px-3 py-2 border border-dashed border-slate-300 hover:border-emerald-500 rounded-lg cursor-pointer bg-slate-50/50 hover:bg-emerald-50/30 transition-colors">
-            <Upload className="w-3.5 h-3.5 text-slate-500 shrink-0" />
-            <span className="text-[11.5px] text-slate-700 truncate">
-              {activeName || "Unggah dokumen PDF..."}
-            </span>
-            <input
-              type="file"
-              accept=".pdf,image/*"
-              className="hidden"
-              onChange={(e) => setFile(e.target.files?.[0] || null)}
-            />
-          </label>
-          {(file || existingDocName) && (
-            <button
-              type="button"
-              onClick={() => setFile(null)}
-              className="text-slate-400 hover:text-red-600 cursor-pointer p-1">
-              <X className="w-4 h-4" />
-            </button>
-          )}
-        </div>
-      </div>
-    );
-  };
+    existingDocUrl?: string,
+  ) => (
+    <FileUpload
+      label={label}
+      required={required}
+      file={file}
+      existingFileName={existingDocName}
+      existingFileUrl={existingDocUrl}
+      placeholder="Unggah dokumen PDF..."
+      showClear={Boolean(file || existingDocName)}
+      onFileChange={setFile}
+    />
+  );
 
   return (
     <div className="border border-emerald-200 rounded-xl overflow-hidden bg-white shadow-2xs">
@@ -118,6 +109,8 @@ export const OperationalFinanceTriggerSection = ({
           <p className="leading-relaxed">
             {isRkbm &&
               "Begitu berkas SK RKBM Muat dan/atau Bongkar resmi dari KSOP diunggah di bawah ini, status order otomatis berubah menjadi 'Siap Ditagihkan' dan diteruskan ke antrean Finance."}
+            {isFenderMooring &&
+              "Begitu berkas BAST Penggunaan Fender dan/atau Mooring diunggah di bawah ini, status order otomatis berubah menjadi 'Siap Ditagihkan' dan diteruskan ke antrean Finance."}
             {isPbm &&
               "Layanan Jasa PBM mensyaratkan 5 dokumen pendukung lengkap (SOF, Fender, Staleweight, Final DSR, No Damage) agar order otomatis berstatus 'Siap Ditagihkan'."}
             {isCustoms &&
@@ -125,54 +118,142 @@ export const OperationalFinanceTriggerSection = ({
           </p>
         </div>
 
-        {/* 1. LAYANAN RKBM: Sediakan Form Upload Muat & Bongkar Sekaligus */}
+        {/* 1. LAYANAN RKBM: Tampilkan Input Berkas Sesuai Pilihan Sales Order (MOM 23 Nov 2026) */}
         {isRkbm && (
           <div className="space-y-3">
-            {/* Banner Indikator Deteksi Berkas Live */}
-            <div className="flex items-center justify-between p-2.5 bg-amber-50/80 border border-amber-200 rounded-lg text-xs">
-              <span className="text-amber-900 font-medium">
-                Tipe RKBM Terdeteksi:{" "}
-                <strong className="text-slate-900">
-                  {(rkbmMuatFile ||
-                    order.rkbmMuatDocName ||
-                    order.rkbmDocName) &&
-                  (rkbmBongkarFile || order.rkbmBongkarDocName)
-                    ? "RKBM Muat & Bongkar (2 Dokumen)"
-                    : rkbmBongkarFile || order.rkbmBongkarDocName
-                      ? "RKBM Bongkar Saja (1 Dokumen)"
-                      : rkbmMuatFile ||
-                          order.rkbmMuatDocName ||
-                          order.rkbmDocName
-                        ? "RKBM Muat Saja (1 Dokumen)"
-                        : "Menunggu Unggah Dokumen SK"}
-                </strong>
-              </span>
-              <span className="text-[10.5px] px-2 py-0.5 rounded font-bold font-mono bg-white text-slate-700 border border-slate-200">
-                {(rkbmMuatFile || order.rkbmMuatDocName || order.rkbmDocName) &&
-                (rkbmBongkarFile || order.rkbmBongkarDocName)
-                  ? "Muat & Bongkar"
-                  : rkbmBongkarFile || order.rkbmBongkarDocName
-                    ? "Bongkar"
-                    : "Muat"}
-              </span>
-            </div>
+            {/* Banner Indikator Jenis RKBM dari Sales Order */}
+            {(() => {
+              const rkbmType = order.rkbmType || "Muat";
+              const showMuatDoc =
+                rkbmType === "Muat" || rkbmType === "Muat & Bongkar";
+              const showBongkarDoc =
+                rkbmType === "Bongkar" || rkbmType === "Muat & Bongkar";
 
-            {/* Dua Kolom Form Upload: Muat & Bongkar */}
+              return (
+                <>
+                  <div className="flex items-center justify-between p-2.5 bg-amber-50/80 border border-amber-200 rounded-lg text-xs">
+                    <span className="text-amber-900 font-medium">
+                      Jenis RKBM (Ditetapkan Sales):{" "}
+                      <strong className="text-slate-900">
+                        {rkbmType === "Muat & Bongkar"
+                          ? "RKBM Muat & Bongkar (Wajib 2 Dokumen)"
+                          : rkbmType === "Bongkar"
+                            ? "RKBM Bongkar Saja (Wajib 1 Dokumen)"
+                            : "RKBM Muat Saja (Wajib 1 Dokumen)"}
+                      </strong>
+                    </span>
+                    <span className="text-[10.5px] px-2 py-0.5 rounded font-bold font-mono bg-white text-slate-700 border border-slate-200">
+                      {rkbmType}
+                    </span>
+                  </div>
+
+                  {/* Form Upload Sesuai Penentuan Sales */}
+                  <div
+                    className={`grid gap-3.5 ${
+                      showMuatDoc && showBongkarDoc
+                        ? "grid-cols-1 sm:grid-cols-2"
+                        : "grid-cols-1 max-w-md"
+                    }`}>
+                    {showMuatDoc &&
+                      renderFileInput(
+                        "Dokumen SK RKBM Muat (KSOP)",
+                        rkbmMuatFile,
+                        setRkbmMuatFile,
+                        order.rkbmMuatDocName || order.rkbmDocName,
+                        true,
+                        order.rkbmMuatDocUrl || order.rkbmDocUrl,
+                      )}
+                    {showBongkarDoc &&
+                      renderFileInput(
+                        "Dokumen SK RKBM Bongkar (KSOP)",
+                        rkbmBongkarFile,
+                        setRkbmBongkarFile,
+                        order.rkbmBongkarDocName,
+                        true,
+                        order.rkbmBongkarDocUrl,
+                      )}
+                  </div>
+                </>
+              );
+            })()}
+          </div>
+        )}
+
+        {/* LAYANAN JASA FENDER & MOORING: 3 Dokumen Trigger Finance (MOM 21 Nov 2026) */}
+        {isFenderMooring && (
+          <div className="space-y-3">
+            {/* Banner Indikator Deteksi Live */}
+            {(() => {
+              const hasFenderDoc = Boolean(fenderFile || order.fenderDocName);
+              const hasMooringReport = Boolean(
+                mooringReportFile ||
+                order.mooringReportDocName ||
+                order.mooringDocName,
+              );
+              const hasMooringJobOrder = Boolean(
+                mooringJobOrderFile || order.mooringJobOrderDocName,
+              );
+              const hasMooringDoc = hasMooringReport || hasMooringJobOrder;
+
+              const detectedText =
+                hasFenderDoc && hasMooringDoc
+                  ? "Jasa Fender & Mooring (Lengkap)"
+                  : hasMooringDoc
+                    ? "Jasa Mooring Saja"
+                    : hasFenderDoc
+                      ? "Jasa Fender Saja"
+                      : "Menunggu Unggah Dokumen Lapangan";
+
+              const badgeText =
+                hasFenderDoc && hasMooringDoc
+                  ? "Fender & Mooring"
+                  : hasMooringDoc
+                    ? "Mooring"
+                    : hasFenderDoc
+                      ? "Fender"
+                      : "Belum Ada";
+
+              return (
+                <div className="flex items-center justify-between p-2.5 bg-cyan-50/80 border border-cyan-200 rounded-lg text-xs">
+                  <span className="text-cyan-900 font-medium">
+                    Tipe Layanan Terdeteksi:{" "}
+                    <strong className="text-slate-900">{detectedText}</strong>
+                  </span>
+                  <span className="text-[10.5px] px-2 py-0.5 rounded font-bold font-mono bg-white text-slate-700 border border-slate-200">
+                    {badgeText}
+                  </span>
+                </div>
+              );
+            })()}
+
+            {/* 3 Form Dokumen Terpisah Sesuai Arahan Lapangan */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               {renderFileInput(
-                "Dokumen SK RKBM Muat (KSOP)",
-                rkbmMuatFile,
-                setRkbmMuatFile,
-                order.rkbmMuatDocName || order.rkbmDocName,
+                "1. Form Mooring Report",
+                mooringReportFile,
+                setMooringReportFile,
+                order.mooringReportDocName || order.mooringDocName,
                 false,
+                order.mooringReportDocUrl || order.mooringDocUrl,
               )}
               {renderFileInput(
-                "Dokumen SK RKBM Bongkar (KSOP)",
-                rkbmBongkarFile,
-                setRkbmBongkarFile,
-                order.rkbmBongkarDocName,
+                "2. Form Mooring Job Order",
+                mooringJobOrderFile,
+                setMooringJobOrderFile,
+                order.mooringJobOrderDocName,
                 false,
+                order.mooringJobOrderDocUrl,
               )}
+              <div className="sm:col-span-2">
+                {renderFileInput(
+                  "3. Form Proof of Service for Fender Usage",
+                  fenderFile,
+                  setFenderFile,
+                  order.fenderDocName,
+                  false,
+                  order.fenderDocUrl,
+                )}
+              </div>
             </div>
           </div>
         )}
@@ -185,30 +266,32 @@ export const OperationalFinanceTriggerSection = ({
               sofFile,
               setSofFile,
               order.sofDocName,
+              true,
+              order.sofDocUrl,
             )}
             {renderFileInput(
-              "2. Surat Penggunaan Fender (Ban)",
-              fenderFile,
-              setFenderFile,
-              order.fenderDocName,
-            )}
-            {renderFileInput(
-              "3. Staleweight Plan",
+              "2. Stowage Plan",
               staleweightFile,
               setStaleweightFile,
               order.staleweightDocName,
+              true,
+              order.staleweightDocUrl,
             )}
             {renderFileInput(
-              "4. Final DSR (Dokumen Fisik)",
+              "3. Final DSR (Dokumen Fisik)",
               finalDsrFile,
               setFinalDsrFile,
               order.finalDsrDocName,
+              true,
+              order.finalDsrDocUrl,
             )}
             {renderFileInput(
-              "5. No Damage Report",
+              "4. No Damage Report",
               noDamageFile,
               setNoDamageFile,
               order.noDamageDocName,
+              true,
+              order.noDamageDocUrl,
             )}
           </div>
         )}
@@ -221,6 +304,8 @@ export const OperationalFinanceTriggerSection = ({
               pebFile,
               setPebFile,
               order.pebDocName,
+              true,
+              order.pebDocUrl,
             )}
             {order.includeCoo &&
               renderFileInput(
@@ -228,6 +313,8 @@ export const OperationalFinanceTriggerSection = ({
                 cooFile,
                 setCooFile,
                 order.cooDocName,
+                true,
+                order.cooDocUrl,
               )}
           </div>
         )}

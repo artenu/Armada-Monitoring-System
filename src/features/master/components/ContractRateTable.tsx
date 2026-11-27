@@ -38,7 +38,13 @@ export const ContractRateTable = ({
       const matchService =
         selectedService === "ALL" || cr.service === selectedService;
       const matchLocation =
-        selectedLocation === "ALL" || cr.location === selectedLocation;
+        selectedLocation === "ALL" ||
+        cr.location === selectedLocation ||
+        Boolean(
+          cr.locationRates?.some(
+            (lr) => lr.location.toLowerCase() === selectedLocation.toLowerCase(),
+          ),
+        );
       return matchService && matchLocation;
     });
 
@@ -105,9 +111,11 @@ export const ContractRateTable = ({
               value={selectedLocation}
               onChange={(e) => setSelectedLocation(e.target.value)}
               className="text-xs font-medium bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-slate-800 focus:outline-none focus:ring-1 focus:ring-red-500">
-              <option value="ALL">Semua Lokasi Jetty</option>
+              <option value="ALL">Semua Lokasi</option>
               <option value="Muara Berau">Muara Berau</option>
               <option value="Muara Jawa">Muara Jawa</option>
+              <option value="Jetty CEP">Jetty CEP</option>
+              <option value="Jetty ADP">Jetty ADP</option>
             </select>
           </div>
         </div>
@@ -122,8 +130,6 @@ export const ContractRateTable = ({
               <TH>Layanan</TH>
               <TH>Lokasi</TH>
               <TH>Tarif Jasa</TH>
-              <TH>PNBP Jasa Barang</TH>
-              <TH>PNBP Jasa Pengawasan</TH>
               <TH>Status</TH>
               <TH className="text-right">Aksi</TH>
             </tr>
@@ -133,14 +139,14 @@ export const ContractRateTable = ({
               <EmptyState
                 message="Tidak ada tarif kontrak yang cocok dengan filter kategori."
                 icon={DollarSign}
-                colSpan={8}
+                colSpan={6}
               />
             ) : (
               groupedContracts.map((group) => (
                 <Fragment key={`${group.service}-${group.location}`}>
                   {/* Header Grup Kategori Layanan & Lokasi */}
                   <tr className="bg-slate-100/90 border-y border-slate-200">
-                    <td colSpan={8} className="px-4 py-2">
+                    <td colSpan={6} className="px-4 py-2">
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-2">
                           <Layers className="w-3.5 h-3.5 text-slate-600" />
@@ -182,6 +188,15 @@ export const ContractRateTable = ({
                                 No: {cr.contractNo}
                               </span>
                             )}
+                            {cr.endCustomer && (
+                              <span className="inline-block px-1.5 py-0.5 rounded text-[10px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200 ml-1">
+                                End User: {cr.endCustomer}
+                              </span>
+                            )}
+                            <span className="inline-block px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold bg-amber-50 text-amber-800 border border-amber-200 ml-1">
+                              Basis:{" "}
+                              {cr.chargeUnit || cr.contractBasis || "/MT"}
+                            </span>
                             <div className="text-[10px] text-slate-500">
                               Masa Berlaku:{" "}
                               <span className="font-medium text-slate-700">
@@ -213,9 +228,109 @@ export const ContractRateTable = ({
                           </Badge>
                         </TD>
                         <TD>
-                          <div className="flex items-center gap-1 text-slate-700 font-medium text-xs">
-                            <MapPin className="w-3.5 h-3.5 text-slate-400" />
-                            <span>{cr.location || "Muara Berau"}</span>
+                          <div className="space-y-1">
+                            <div className="flex items-center gap-1 text-slate-700 font-medium text-xs">
+                              <MapPin className="w-3.5 h-3.5 text-slate-400" />
+                              <span>{cr.location || "Muara Berau"}</span>
+                            </div>
+                            {Boolean(cr.locationRates?.length) && (
+                              <div className="flex flex-wrap gap-1">
+                                {cr.locationRates?.map((lr) => {
+                                  const parts: string[] = [];
+                                  if (isPbm) {
+                                    if (lr.pbmRatePerTon !== undefined) {
+                                      parts.push(
+                                        `${formatRupiah(lr.pbmRatePerTon)}/MT`,
+                                      );
+                                    }
+                                    if (lr.pbmRatePerDoc !== undefined) {
+                                      parts.push(
+                                        `${formatRupiah(lr.pbmRatePerDoc)}/Doc`,
+                                      );
+                                    }
+                                    if (lr.pbmRateLumpsum !== undefined) {
+                                      parts.push(
+                                        `${formatRupiah(lr.pbmRateLumpsum)} LS`,
+                                      );
+                                    }
+                                  } else if (isRkbm) {
+                                    if (lr.rkbmMuatPerTon !== undefined) {
+                                      parts.push(
+                                        `M ${formatRupiah(lr.rkbmMuatPerTon)}/MT`,
+                                      );
+                                    } else if (
+                                      lr.rkbmMuatPerDoc !== undefined
+                                    ) {
+                                      parts.push(
+                                        `M ${formatRupiah(lr.rkbmMuatPerDoc)}/Doc`,
+                                      );
+                                    } else if (
+                                      lr.rkbmMuatLumpsum !== undefined
+                                    ) {
+                                      parts.push(
+                                        `M ${formatRupiah(lr.rkbmMuatLumpsum)} LS`,
+                                      );
+                                    }
+                                    if (lr.rkbmBongkarPerTon !== undefined) {
+                                      parts.push(
+                                        `B ${formatRupiah(lr.rkbmBongkarPerTon)}/MT`,
+                                      );
+                                    } else if (
+                                      lr.rkbmBongkarPerDoc !== undefined
+                                    ) {
+                                      parts.push(
+                                        `B ${formatRupiah(lr.rkbmBongkarPerDoc)}/Doc`,
+                                      );
+                                    } else if (
+                                      lr.rkbmBongkarLumpsum !== undefined
+                                    ) {
+                                      parts.push(
+                                        `B ${formatRupiah(lr.rkbmBongkarLumpsum)} LS`,
+                                      );
+                                    }
+                                  } else if (isCustoms) {
+                                    if (lr.kepabeananPerTon !== undefined) {
+                                      parts.push(
+                                        `PPJK ${formatRupiah(lr.kepabeananPerTon)}/MT`,
+                                      );
+                                    } else if (lr.kepabeananFee !== undefined) {
+                                      parts.push(
+                                        `PPJK ${formatRupiah(lr.kepabeananFee)}/Doc`,
+                                      );
+                                    } else if (
+                                      lr.kepabeananLumpsum !== undefined
+                                    ) {
+                                      parts.push(
+                                        `PPJK ${formatRupiah(lr.kepabeananLumpsum)} LS`,
+                                      );
+                                    }
+                                    if (lr.cooPerTon !== undefined) {
+                                      parts.push(
+                                        `COO ${formatRupiah(lr.cooPerTon)}/MT`,
+                                      );
+                                    } else if (lr.cooFee !== undefined) {
+                                      parts.push(
+                                        `COO ${formatRupiah(lr.cooFee)}/Doc`,
+                                      );
+                                    } else if (lr.cooLumpsum !== undefined) {
+                                      parts.push(
+                                        `COO ${formatRupiah(lr.cooLumpsum)} LS`,
+                                      );
+                                    }
+                                  }
+                                  return (
+                                    <span
+                                      key={lr.id}
+                                      className="text-[10px] px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200 font-mono">
+                                      {lr.location}
+                                      {parts.length > 0
+                                        ? `: ${parts.join(" • ")}`
+                                        : ""}
+                                    </span>
+                                  );
+                                })}
+                              </div>
+                            )}
                           </div>
                         </TD>
                         <TD className="font-mono text-xs">
@@ -241,9 +356,17 @@ export const ContractRateTable = ({
                               <div>
                                 Bongkar:{" "}
                                 <span className="font-semibold text-slate-900">
-                                  {cr.rkbmBongkarFee
-                                    ? formatRupiah(cr.rkbmBongkarFee)
-                                    : "-"}
+                                  {(() => {
+                                    const val =
+                                      cr.rkbmBongkarChargeUnit === "/MT"
+                                        ? cr.rkbmBongkarPerTon
+                                        : cr.rkbmBongkarChargeUnit === "/Lumpsum"
+                                          ? cr.rkbmBongkarLumpsum
+                                          : cr.rkbmBongkarPerDoc ?? cr.rkbmBongkarFee;
+                                    return val !== undefined
+                                      ? formatRupiah(val)
+                                      : "-";
+                                  })()}
                                 </span>{" "}
                                 <span className="text-slate-500 font-sans text-[10px]">
                                   {cr.rkbmBongkarChargeUnit || "/Document"}
@@ -252,9 +375,17 @@ export const ContractRateTable = ({
                               <div>
                                 Muat:{" "}
                                 <span className="font-semibold text-slate-900">
-                                  {cr.rkbmMuatPublicFee
-                                    ? formatRupiah(cr.rkbmMuatPublicFee)
-                                    : "-"}
+                                  {(() => {
+                                    const val =
+                                      cr.rkbmMuatChargeUnit === "/MT"
+                                        ? cr.rkbmMuatPerTon
+                                        : cr.rkbmMuatChargeUnit === "/Lumpsum"
+                                          ? cr.rkbmMuatLumpsum
+                                          : cr.rkbmMuatPerDoc ?? cr.rkbmMuatPublicFee;
+                                    return val !== undefined
+                                      ? formatRupiah(val)
+                                      : "-";
+                                  })()}
                                 </span>{" "}
                                 <span className="text-slate-500 font-sans text-[10px]">
                                   {cr.rkbmMuatChargeUnit || "/Document"}
@@ -315,50 +446,6 @@ export const ContractRateTable = ({
                             !isCustoms && (
                               <span className="text-slate-400">-</span>
                             )}
-                        </TD>
-
-                        {/* PNBP Jasa Barang */}
-                        <TD>
-                          {cr.pnbpBarangType === "Gratis" ? (
-                            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-emerald-100 text-emerald-800">
-                              GRATIS
-                            </span>
-                          ) : cr.pnbpBarangType === "Standar" ? (
-                            <span className="text-slate-700 text-xs font-medium">
-                              Standar Kas Negara
-                            </span>
-                          ) : cr.pnbpBarangType === "Nominal" &&
-                            cr.pnbpBarangAmount ? (
-                            <span className="font-mono text-xs font-bold text-slate-800">
-                              {formatRupiah(cr.pnbpBarangAmount)}
-                            </span>
-                          ) : (
-                            <span className="text-amber-600 italic text-[11px] font-medium">
-                              (Belum diketahui)
-                            </span>
-                          )}
-                        </TD>
-
-                        {/* PNBP Jasa Pengawasan */}
-                        <TD>
-                          {cr.pnbpPengawasanType === "Gratis" ? (
-                            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-emerald-100 text-emerald-800">
-                              GRATIS
-                            </span>
-                          ) : cr.pnbpPengawasanType === "Standar" ? (
-                            <span className="text-slate-700 text-xs font-medium">
-                              Standar (@ Rp 54/MT)
-                            </span>
-                          ) : cr.pnbpPengawasanType === "Nominal" &&
-                            cr.pnbpPengawasanAmount ? (
-                            <span className="font-mono text-xs font-bold text-slate-800">
-                              {formatRupiah(cr.pnbpPengawasanAmount)}
-                            </span>
-                          ) : (
-                            <span className="text-amber-600 italic text-[11px] font-medium">
-                              (Belum diketahui)
-                            </span>
-                          )}
                         </TD>
 
                         <TD>

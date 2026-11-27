@@ -1,13 +1,13 @@
+import { Controller } from "react-hook-form";
 import { Users, CheckCircle2 } from "lucide-react";
-import { Input, Select } from "@/components/forms";
+import { Input, Select, SearchableSelect } from "@/components/forms";
 import {
   SERVICE_OPTIONS,
-  END_USER_OPTIONS,
   isCustomsService,
   isPbmService,
   isRkbmService,
   isFenderMooringService,
-} from "@/data/mock-data";
+} from "@/data/service-constants";
 import type { UseCreateOrderModalReturn } from "@/features/jobs/hooks/useCreateOrderModal";
 
 export const OrderClientSection = ({
@@ -17,11 +17,14 @@ export const OrderClientSection = ({
 }) => {
   const {
     register,
+    control,
     errors,
     customerList,
     contractInfo,
+    selectedCustomer,
     selectedService,
     handleCustomerChange,
+    handleAddNewMaster,
   } = form;
 
   const isCustoms = isCustomsService(selectedService);
@@ -40,52 +43,12 @@ export const OrderClientSection = ({
         </div>
         {isCustoms && (
           <span className="text-[11px] text-blue-700 font-semibold bg-blue-50 px-2.5 py-0.5 rounded-full border border-blue-200">
-            Fokus Kepabeanan (Tanpa End User & Kegiatan)
+            Fokus Kepabeanan & COO
           </span>
         )}
       </div>
 
       <div className="p-4 grid grid-cols-1 sm:grid-cols-3 gap-3.5 border-t border-slate-100">
-        {/* Customer */}
-        <Select
-          label="Customer"
-          required
-          placeholder="Pilih Customer"
-          error={errors.customer?.message}
-          {...register("customer")}
-          onChange={handleCustomerChange}>
-          {customerList.map((c) => (
-            <option key={c.id} value={c.nama}>
-              {c.nama}
-            </option>
-          ))}
-        </Select>
-
-        {/* End User: Disembunyikan khusus Layanan Pengurusan Kepabeanan dan COO */}
-        {!isCustoms && (
-          <Select
-            label="End User"
-            required
-            placeholder="Pilih End User"
-            error={errors.endUser?.message}
-            {...register("endUser")}>
-            {END_USER_OPTIONS.map((eu) => (
-              <option key={eu} value={eu}>
-                {eu}
-              </option>
-            ))}
-          </Select>
-        )}
-
-        {/* PIC Customer */}
-        <Input
-          label="PIC Customer"
-          required
-          placeholder="Auto-fill dari Master Customer"
-          error={errors.customerPic?.message}
-          {...register("customerPic")}
-        />
-
         {/* Layanan Order */}
         <Select
           label="Layanan Order"
@@ -98,6 +61,76 @@ export const OrderClientSection = ({
             </option>
           ))}
         </Select>
+
+        {/* Customer (Searchable & Add New) */}
+        <SearchableSelect
+          label="Customer"
+          required
+          placeholder="Pilih atau cari Customer"
+          options={customerList.map((c) => ({
+            value: c.nama,
+            label: c.namaLengkap ? `${c.nama} - ${c.namaLengkap}` : c.nama,
+            subLabel: c.kode,
+          }))}
+          value={selectedCustomer}
+          onValueChange={(val) => {
+            const syntheticEvent = {
+              target: { value: val },
+            } as React.ChangeEvent<HTMLSelectElement>;
+            handleCustomerChange(syntheticEvent);
+          }}
+          canAddNew
+          addNewLabel="+ Tambah Customer Baru"
+          onAddNew={(val) => {
+            handleAddNewMaster("customer", val, "customer", (createdName) => {
+              const syntheticEvent = {
+                target: { value: createdName },
+              } as React.ChangeEvent<HTMLSelectElement>;
+              handleCustomerChange(syntheticEvent);
+            });
+          }}
+          error={errors.customer?.message}
+        />
+
+        {/* End User: Auto-fill dari Tarif Kontrak jika tersedia (MOM 25 Nov Poin 9) */}
+        <Controller
+          control={control}
+          name="endUser"
+          render={({ field }) => (
+            <Select
+              label="End User"
+              required
+              placeholder="Pilih End User"
+              error={errors.endUser?.message}
+              name={field.name}
+              value={field.value ?? ""}
+              onValueChange={field.onChange}>
+              {customerList.map((c) => (
+                <option key={c.id} value={c.nama}>
+                  {c.nama}
+                </option>
+              ))}
+            </Select>
+          )}
+        />
+
+        {/* PIC Customer */}
+        <Controller
+          control={control}
+          name="customerPic"
+          render={({ field }) => (
+            <Input
+              label="PIC Customer"
+              required
+              placeholder="Auto-fill dari Master Customer (isi manual jika kosong)"
+              error={errors.customerPic?.message}
+              name={field.name}
+              value={field.value ?? ""}
+              onChange={field.onChange}
+              onBlur={field.onBlur}
+            />
+          )}
+        />
 
         {/* Jenis Kegiatan: Disembunyikan khusus Layanan Pengurusan Kepabeanan dan COO */}
         {!isCustoms && (
@@ -157,9 +190,7 @@ export const OrderClientSection = ({
                       contractInfo.pbmRatePerTon > 0
                         ? `Rp ${contractInfo.pbmRatePerTon.toLocaleString("id-ID")} ${contractInfo.chargeUnit || "/ MT"}`
                         : "(Belum diketahui)"}
-                    </strong>{" "}
-                    • PNBP:{" "}
-                    <strong>{contractInfo.pnbpBarangType || "Gratis"}</strong>
+                    </strong>
                   </span>
                 )}
                 {isCustoms && (

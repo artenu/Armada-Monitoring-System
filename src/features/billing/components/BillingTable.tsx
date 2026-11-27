@@ -11,10 +11,14 @@ import {
   Pencil,
   Check,
   Upload,
+  FileText,
+  ExternalLink,
+  Clock,
 } from "lucide-react";
 import {
   Button,
   Badge,
+  ServiceBadge,
   TableCard,
   Table,
   THead,
@@ -25,7 +29,33 @@ import {
   EmptyState,
 } from "@/components/ui";
 import { formatRupiah } from "@/utils/formatters";
+import { useFileUrl } from "@/lib/file-storage";
 import type { BillingTableProps } from "@/types";
+
+const UploadedInvoiceLink = ({
+  url,
+  name,
+}: {
+  url?: string;
+  name?: string;
+}) => {
+  const resolved = useFileUrl(url);
+  if (!resolved) {
+    return null;
+  }
+  return (
+    <a
+      href={resolved}
+      target="_blank"
+      rel="noreferrer"
+      className="inline-flex items-center gap-1 text-[10.5px] text-blue-600 hover:text-blue-800 hover:underline mt-1 max-w-[170px]"
+      title={name || "Lihat Berkas Invoice"}>
+      <FileText className="w-3 h-3 shrink-0" />
+      <span className="truncate">{name || "Dokumen Invoice"}</span>
+      <ExternalLink className="w-2.5 h-2.5 shrink-0" />
+    </a>
+  );
+};
 
 export const BillingTable = ({
   orders,
@@ -43,9 +73,9 @@ export const BillingTable = ({
             <TH>Customer</TH>
             <TH>Kapal & Tongkang</TH>
             <TH>Final DSR (MT)</TH>
-            <TH>No. Invoice</TH>
+            <TH>No. Invoice & Berkas</TH>
             <TH>Total Tagihan</TH>
-            <TH>Status Invoice</TH>
+            <TH>Status & Riwayat Invoice</TH>
             <TH className="text-center">Aksi Tagihan</TH>
           </tr>
         </THead>
@@ -85,19 +115,7 @@ export const BillingTable = ({
                   {/* Customer & Layanan */}
                   <TD>
                     <div className="mb-1">
-                      {order.service === "Jasa PBM" ? (
-                        <Badge variant="success" size="sm" dot>
-                          Jasa PBM
-                        </Badge>
-                      ) : order.service === "Pengurusan RKBM" ? (
-                        <Badge variant="warning" size="sm" dot>
-                          Pengurusan RKBM
-                        </Badge>
-                      ) : (
-                        <Badge variant="purple" size="sm" dot>
-                          {order.service || "Kepabeanan & COO"}
-                        </Badge>
-                      )}
+                      <ServiceBadge service={order.service} dot short />
                     </div>
                     <div className="font-semibold text-slate-800">
                       {order.customer}
@@ -137,10 +155,21 @@ export const BillingTable = ({
                     )}
                   </TD>
 
-                  {/* No. Invoice */}
+                  {/* No. Invoice & Berkas */}
                   <TD className="font-mono">
                     {hasInvoice ? (
-                      <Badge variant="info">{order.invoiceNo}</Badge>
+                      <div className="space-y-0.5">
+                        <Badge variant="info">{order.invoiceNo}</Badge>
+                        {order.dueDate && (
+                          <span className="text-[10px] text-slate-400 block mt-0.5">
+                            JT: {order.dueDate}
+                          </span>
+                        )}
+                        <UploadedInvoiceLink
+                          url={order.invoiceDocUrl}
+                          name={order.invoiceDocName}
+                        />
+                      </div>
                     ) : (
                       <span className="text-slate-400 italic text-[11px]">
                         Belum Terbit
@@ -167,31 +196,63 @@ export const BillingTable = ({
                     )}
                   </TD>
 
-                  {/* Status Badge */}
+                  {/* Status Badge & Riwayat Invoice */}
                   <TD>
-                    {isPaid ? (
-                      <Badge variant="success" icon={CheckCircle2}>
-                        Lunas
-                      </Badge>
-                    ) : isReceived ? (
-                      <Badge variant="purple" icon={Inbox}>
-                        Diterima Customer
-                      </Badge>
-                    ) : isSent ? (
-                      <Badge variant="info" icon={Send}>
-                        Terkirim (Accurate)
-                      </Badge>
-                    ) : (
-                      <Badge variant="warning" icon={AlertCircle}>
-                        Siap Ditagihkan
-                      </Badge>
-                    )}
+                    <div className="space-y-1">
+                      {isPaid ? (
+                        <Badge variant="success" icon={CheckCircle2}>
+                          Lunas
+                        </Badge>
+                      ) : isReceived ? (
+                        <Badge variant="purple" icon={Inbox}>
+                          Diterima Customer
+                        </Badge>
+                      ) : isSent ? (
+                        <Badge variant="info" icon={Send}>
+                          Terkirim (Accurate)
+                        </Badge>
+                      ) : (
+                        <Badge variant="warning" icon={AlertCircle}>
+                          Siap Ditagihkan
+                        </Badge>
+                      )}
+
+                      {hasInvoice && (
+                        <div className="text-[10px] text-slate-500 space-y-0.5 leading-tight pt-0.5">
+                          {(order.sentDate || order.invoiceDate) && (
+                            <div className="flex items-center gap-1 font-mono">
+                              <Clock className="w-2.5 h-2.5 text-slate-400 shrink-0" />
+                              <span>
+                                Upload: {order.sentDate || order.invoiceDate}
+                              </span>
+                            </div>
+                          )}
+                          {order.receivedDate && (
+                            <div className="font-mono text-purple-700">
+                              • Diterima: {order.receivedDate}
+                            </div>
+                          )}
+                          {order.paymentDate && (
+                            <div className="font-mono font-bold text-emerald-700">
+                              • Dibayar/Lunas: {order.paymentDate}
+                            </div>
+                          )}
+                          {order.paymentNotes && (
+                            <div
+                              className="text-slate-500 italic truncate max-w-[190px]"
+                              title={order.paymentNotes}>
+                              {order.paymentNotes}
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </div>
                   </TD>
 
                   {/* Aksi Tagihan */}
                   <TD className="text-center">
                     <div className="flex items-center justify-center gap-1.5">
-                      {/* Tombol Buat / Edit Invoice */}
+                      {/* Tombol Upload / Detail Invoice */}
                       {!isPaid && (
                         <Button
                           size="sm"
@@ -200,10 +261,10 @@ export const BillingTable = ({
                           onClick={() => onSelectForInvoice(order)}
                           title={
                             hasInvoice
-                              ? "Edit Data Invoice"
+                              ? "Lihat Detail & Lunaskan Invoice"
                               : "Upload Dokumen Invoice"
                           }>
-                          {hasInvoice ? "Edit Invoice" : "Upload Invoice"}
+                          {hasInvoice ? "Detail / Lunas" : "Upload Invoice"}
                         </Button>
                       )}
 

@@ -23,12 +23,16 @@ const getRoleBadge = (role: UserRole) => {
   switch (role) {
     case "admin":
       return <Badge variant="purple">Admin System</Badge>;
+    case "direktur":
+      return <Badge variant="danger">Direktur</Badge>;
     case "sales":
       return <Badge variant="success">Sales & Komersial</Badge>;
     case "operasional":
       return <Badge variant="info">Operasional</Badge>;
     case "finance":
       return <Badge variant="warning">Finance & Billing</Badge>;
+    case "sales_ops":
+      return <Badge variant="info">Sales & Ops</Badge>;
   }
 };
 

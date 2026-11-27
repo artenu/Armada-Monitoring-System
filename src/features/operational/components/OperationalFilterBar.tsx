@@ -11,7 +11,7 @@ export const OperationalFilterBar = ({
 }: OperationalFilterBarProps) => {
   const countMap = {
     all: stats.total,
-    pending_rkbm: stats.pendingRkbm,
+    pending: stats.pending,
     loading: stats.loading,
     completed: stats.completed,
   };
@@ -45,7 +45,7 @@ export const OperationalFilterBar = ({
         <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
         <input
           type="text"
-          placeholder="Cari kapal, armada, RKBM..."
+          placeholder="Cari order, kapal, armada..."
           value={searchQuery}
           onChange={(e) => onSearchChange(e.target.value)}
           className="w-full pl-9 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-xl outline-none focus:border-red-600 focus:bg-white transition-all"

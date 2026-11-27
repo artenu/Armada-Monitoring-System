@@ -3,6 +3,8 @@ export * from "./MasterTabBar";
 export * from "./MasterSearchBar";
 export * from "./MasterItemTable";
 export * from "./ContractRateTable";
+export * from "./PnbpRateTable";
 export * from "./MasterItemModal";
 export * from "./ContractRateModal";
+export * from "./PnbpRateModal";
 export * from "./NpwpPreviewModal";

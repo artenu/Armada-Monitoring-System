@@ -3,6 +3,7 @@ import type { MasterConfig } from "@/types/master/master-data";
 
 interface MasterSearchBarProps {
   isTarifTab: boolean;
+  isPnbpTab?: boolean;
   currentConfig: MasterConfig;
   searchQuery: string;
   onSearchChange: (val: string) => void;
@@ -10,6 +11,7 @@ interface MasterSearchBarProps {
 
 export const MasterSearchBar = ({
   isTarifTab,
+  isPnbpTab,
   currentConfig,
   searchQuery,
   onSearchChange,
@@ -20,9 +22,11 @@ export const MasterSearchBar = ({
       <input
         type="text"
         placeholder={
-          isTarifTab
-            ? "Cari nama customer, kode, atau catatan tarif kontrak..."
-            : `Cari nama, kode, atau detail ${currentConfig.label}...`
+          isPnbpTab
+            ? "Cari nama pelabuhan, SK acuan, atau catatan tarif PNBP..."
+            : isTarifTab
+              ? "Cari nama customer, kode, atau catatan tarif kontrak..."
+              : `Cari nama, kode, atau detail ${currentConfig.label}...`
         }
         value={searchQuery}
         onChange={(e) => onSearchChange(e.target.value)}
