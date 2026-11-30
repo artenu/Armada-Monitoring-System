@@ -42,7 +42,7 @@ export const DateInput = forwardRef<HTMLInputElement, DateInputProps>(
             value={value}
             required={required}
             className={cn(
-              "w-full pl-9 pr-8 py-2 text-xs text-slate-800 bg-white border border-slate-300 rounded-xl",
+              "w-full pl-9 pr-3 py-2 text-xs text-slate-800 bg-white border border-slate-300 rounded-xl",
               "focus:outline-hidden focus:ring-2 focus:ring-red-500/20 focus:border-red-600 transition-all",
               "disabled:bg-slate-50 disabled:text-slate-400 disabled:cursor-not-allowed",
               error &&

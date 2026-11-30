@@ -1,27 +1,48 @@
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState, useCallback } from "react";
 import { useOrderStore } from "@/stores/order-store";
 import type { OrderStatus } from "@/types/jobs/jobTypes";
 import type { DashboardMetrics } from "@/types/dashboard/dashboardTypes";
+import { getServiceCategory, type ServiceCategory } from "@/data/service-constants";
 
 export const useDashboardMetrics = () => {
   const { orders, fetchOrders } = useOrderStore();
+  const [lastSyncedAt, setLastSyncedAt] = useState<string>(() =>
+    new Date().toLocaleTimeString("id-ID"),
+  );
+
+  const refreshOrders = useCallback(async () => {
+    await fetchOrders();
+    setLastSyncedAt(new Date().toLocaleTimeString("id-ID"));
+  }, [fetchOrders]);
 
   useEffect(() => {
-    fetchOrders();
-  }, [fetchOrders]);
+    void fetchOrders();
+    const intervalId = window.setInterval(() => {
+      if (document.visibilityState === "visible") {
+        void refreshOrders();
+      }
+    }, 10000);
+    const handleFocus = () => {
+      void refreshOrders();
+    };
+    window.addEventListener("focus", handleFocus);
+    return () => {
+      window.clearInterval(intervalId);
+      window.removeEventListener("focus", handleFocus);
+    };
+  }, [fetchOrders, refreshOrders]);
 
   // Perhitungan Metrik Sesuai MOM 7-11-2026 Part 2
   const metrics = useMemo<DashboardMetrics>(() => {
     const totalOrders = orders.length;
 
-    // Sebaran Layanan
-    const pbmCount = orders.filter((o) => o.service === "Jasa PBM").length;
-    const rkbmCount = orders.filter(
-      (o) => o.service === "Pengurusan RKBM",
-    ).length;
-    const customsCount = orders.filter(
-      (o) => o.service === "Pengurusan Kepabeanan dan COO",
-    ).length;
+    // Sebaran Layanan (pakai helper agar cocok dengan nama layanan baru & lama)
+    const countByCategory = (category: ServiceCategory) =>
+      orders.filter((o) => getServiceCategory(o.service) === category).length;
+    const pbmCount = countByCategory("pbm");
+    const rkbmCount = countByCategory("rkbm");
+    const fenderMooringCount = countByCategory("fender");
+    const customsCount = countByCategory("customs");
 
     // Status Kegiatan: Sudah Beres vs Belum Beres
     const completedStatuses: OrderStatus[] = [
@@ -62,6 +83,7 @@ export const useDashboardMetrics = () => {
       totalOrders,
       pbmCount,
       rkbmCount,
+      fenderMooringCount,
       customsCount,
       completedCount: completedOrders.length,
       activeCount: activeOrders.length,
@@ -75,5 +97,7 @@ export const useDashboardMetrics = () => {
   return {
     metrics,
     orders,
+    lastSyncedAt,
+    refreshOrders,
   };
 };

@@ -3,10 +3,12 @@ import { useEditJob } from "@/features/jobs/hooks/useEditJob";
 import { EditJobHeader } from "@/features/jobs/components/EditJobHeader";
 import { EditJobForm } from "@/features/jobs/components/EditJobForm";
 import { EditJobDocumentPreview } from "@/features/jobs/components/EditJobDocumentPreview";
+import { MasterItemModal, NpwpPreviewModal } from "@/features/master/components";
+import { MASTER_CONFIGS } from "@/data/master-configs";
 
 export const EditJobPage = () => {
   const editJobState = useEditJob();
-  const { id, order, navigate } = editJobState;
+  const { id, order, navigate, backTo } = editJobState;
 
   if (!order) {
     return (
@@ -20,8 +22,8 @@ export const EditJobPage = () => {
         <Button
           variant="primary"
           className="mt-4"
-          onClick={() => navigate("/jobs")}>
-          Kembali ke Job Sales
+          onClick={() => navigate(backTo)}>
+          Kembali
         </Button>
       </div>
     );
@@ -44,6 +46,27 @@ export const EditJobPage = () => {
           <EditJobDocumentPreview state={editJobState} />
         </div>
       </div>
+
+      {/* Modal Lengkap Tambah Master Data dari Dropdown (MOM 24 Nov 2026: Poin 2) */}
+      <MasterItemModal
+        isOpen={editJobState.isQuickMasterOpen}
+        editingItem={null}
+        activeTab={editJobState.quickMasterResource}
+        currentConfig={
+          MASTER_CONFIGS[editJobState.quickMasterResource] ||
+          MASTER_CONFIGS.customer
+        }
+        formData={editJobState.quickMasterFormData}
+        onFormDataChange={editJobState.setQuickMasterFormData}
+        onSave={editJobState.handleSaveQuickMaster}
+        onClose={editJobState.handleCloseQuickMaster}
+        onPreviewNpwp={editJobState.setPreviewNpwp}
+      />
+
+      <NpwpPreviewModal
+        previewData={editJobState.previewNpwp}
+        onClose={() => editJobState.setPreviewNpwp(null)}
+      />
     </div>
   );
 };

@@ -1,5 +1,12 @@
-import { Receipt, CheckCircle2, Clock, AlertCircle, Inbox } from "lucide-react";
-import { KpiCard } from "@/components/ui";
+import {
+  Receipt,
+  CheckCircle2,
+  Clock,
+  AlertCircle,
+  Inbox,
+  Printer,
+} from "lucide-react";
+import { KpiCard, Button } from "@/components/ui";
 import { formatRupiah } from "@/utils/formatters";
 import { useBilling } from "@/features/billing/hooks/useBilling";
 import {
@@ -8,9 +15,13 @@ import {
   ConfirmPaymentModal,
   BillingFilterBar,
   BillingTable,
+  InvoiceSummaryReportModal,
 } from "@/features/billing/components";
+import { useState } from "react";
 
 export const BillingPage = () => {
+  const [isReportModalOpen, setIsReportModalOpen] = useState<boolean>(false);
+
   const {
     activeTab,
     setActiveTab,
@@ -25,7 +36,10 @@ export const BillingPage = () => {
     billingOrders,
     stats,
     filteredOrders,
-    updateOrder,
+    handleProcessInvoice,
+    handleMarkAsReceived,
+    handleConfirmPayment,
+    refreshOrders,
   } = useBilling();
 
   return (
@@ -43,6 +57,15 @@ export const BillingPage = () => {
             Kelola pembuatan proforma invoice, reimbursement PNBP, integrasi
             Accurate, dan pelunasan tagihan.
           </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <Button
+            variant="secondary"
+            size="md"
+            leftIcon={Printer}
+            onClick={() => setIsReportModalOpen(true)}>
+            Cetak Rekap Billing (PDF)
+          </Button>
         </div>
       </div>
 
@@ -94,12 +117,7 @@ export const BillingPage = () => {
         onSelectForInvoice={setSelectedForInvoice}
         onSelectForPrint={setSelectedForPrint}
         onSelectForPay={setSelectedForPay}
-        onMarkAsReceived={(orderId) => {
-          void updateOrder(orderId, {
-            status: "Diterima",
-            receivedDate: new Date().toISOString().split("T")[0],
-          });
-        }}
+        onMarkAsReceived={handleMarkAsReceived}
       />
 
       {/* Modal 1: Auto-generate & Form Penyesuaian Accurate */}
@@ -107,13 +125,16 @@ export const BillingPage = () => {
         <ProcessInvoiceModal
           order={selectedForInvoice}
           onClose={() => setSelectedForInvoice(null)}
-          onSave={(payload) => {
-            void updateOrder(selectedForInvoice.id, {
-              ...payload,
-              status: "Terkirim",
-              sentDate: new Date().toISOString().split("T")[0],
-            });
-            setSelectedForInvoice(null);
+          onOrderUpdated={() => void refreshOrders()}
+          onSave={async (payload, paymentOption) => {
+            const ok = await handleProcessInvoice(
+              selectedForInvoice.id,
+              payload,
+              paymentOption,
+            );
+            if (ok) {
+              setSelectedForInvoice(null);
+            }
           }}
         />
       )}
@@ -131,14 +152,24 @@ export const BillingPage = () => {
         <ConfirmPaymentModal
           order={selectedForPay}
           onClose={() => setSelectedForPay(null)}
-          onConfirm={(paymentDate, paymentNotes) => {
-            void updateOrder(selectedForPay.id, {
-              status: "Lunas",
+          onConfirm={async (paymentDate, paymentNotes) => {
+            const ok = await handleConfirmPayment(
+              selectedForPay.id,
               paymentDate,
               paymentNotes,
-            });
-            setSelectedForPay(null);
+            );
+            if (ok) {
+              setSelectedForPay(null);
+            }
           }}
+        />
+      )}
+
+      {/* Modal 4: Cetak Rekapitulasi Invoice Keuangan */}
+      {isReportModalOpen && (
+        <InvoiceSummaryReportModal
+          orders={billingOrders}
+          onClose={() => setIsReportModalOpen(false)}
         />
       )}
     </div>

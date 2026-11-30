@@ -24,7 +24,7 @@ export const JobTable = ({
       <Table>
         <THead>
           <tr>
-            <TH>No. Job & RKBM</TH>
+            <TH>No. Job & Armada</TH>
             <TH>Mother Vessel</TH>
             <TH>Customer / End User</TH>
             <TH>Layanan & Rute</TH>
@@ -46,22 +46,13 @@ export const JobTable = ({
 
               return (
                 <TR key={order.id}>
-                  {/* No. Job & RKBM */}
+                  {/* No. Job & Armada */}
                   <TD>
                     <span className="font-mono font-bold text-red-600 block">
                       {order.id}
                     </span>
                     <span className="font-bold text-slate-900 block text-xs mt-0.5">
                       {order.bargeNomination}
-                    </span>
-                    <span className="text-[10px] text-slate-400 font-mono block mt-0.5">
-                      {order.rkbmNo !== "-" ? (
-                        `RKBM: ${order.rkbmNo}`
-                      ) : (
-                        <span className="text-amber-600 font-medium italic">
-                          RKBM: Menunggu Verifikasi
-                        </span>
-                      )}
                     </span>
                   </TD>
 

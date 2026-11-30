@@ -1,10 +1,21 @@
+import type { ReactNode } from "react";
+import type { LucideIcon } from "lucide-react";
+import type { BadgeVariant } from "@/types/components/ui/uiTypes";
 import type { OrderItem, OrderStatus } from "@/types";
 
-export type OperationalTab = "all" | "pending_rkbm" | "loading" | "completed";
+export type OperationalTab = "all" | "pending" | "loading" | "completed";
+
+export interface LocationHistoryEntry {
+  position: string;
+  timestamp: string;
+  notes?: string;
+  updatedBy?: string;
+}
 
 export interface OperationalOrderFields {
   position?: string;
   positionUpdatedAt?: string; // Tanggal & Jam (Datetime) update posisi armada
+  positionHistory?: LocationHistoryEntry[]; // Log perpindahan lokasi selama pengerjaan (MOM 25 Nov Poin 7)
   etaPol?: string;
   etaPod?: string;
   etaJetty?: string;
@@ -17,6 +28,14 @@ export interface OperationalOrderFields {
   vesselCompleteDate?: string;
   finalDsr?: number;
   operationalNotes?: string;
+  mooringReportDocName?: string;
+  mooringReportDocUrl?: string;
+  mooringJobOrderDocName?: string;
+  mooringJobOrderDocUrl?: string;
+  mooringDocName?: string; // Fallback legacy
+  mooringDocUrl?: string; // Fallback legacy
+  fenderMooringType?: "Fender" | "Mooring" | "Fender & Mooring";
+  mooringPic?: string; // PIC Kepala Tim Mooring (MOM 24 Nov 2026)
 
   // Tanggal Mulai Commenced (Komen Slot) & Completed
   commencedDate?: string;
@@ -28,6 +47,9 @@ export interface OperationalOrderFields {
   hasRoyalty?: boolean;
   hasLhv?: boolean;
   hasBo?: boolean; // Booking Order BUP
+  hasDsr?: boolean; // DSR RKBM (MOM 24 Nov Poin 4)
+  dsrFileName?: string;
+  dsrFileUrl?: string;
 
   // Dokumen Trigger Finance - RKBM (File SK RKBM Muat / Bongkar Terbit)
   rkbmMuatDocName?: string;
@@ -65,9 +87,9 @@ export interface OperationalOrderFields {
   boFileName?: string;
   boFileUrl?: string;
 
-  rkbmNo?: string;
   captainPhone?: string;
   agent?: string;
+  agentPhone?: string;
   bargeNomination?: string;
   shipmentType?: string;
 }
@@ -75,6 +97,7 @@ export interface OperationalOrderFields {
 export interface OperationalUpdatePayload {
   position: string;
   positionUpdatedAt?: string;
+  positionHistory?: LocationHistoryEntry[];
   etaPol?: string;
   etaPod?: string;
   etaJetty?: string;
@@ -90,25 +113,36 @@ export interface OperationalUpdatePayload {
   hasRoyalty?: boolean;
   hasLhv?: boolean;
   hasBo?: boolean;
+  hasDsr?: boolean;
   loadingStartDate?: string;
   loadingEndDate?: string;
   dischargeStartDate?: string;
   dischargeEndDate?: string;
   lhvStatus?: string;
   boStatus?: string;
-  rkbmNo?: string;
   captainPhone?: string;
   agent?: string;
+  agentPhone?: string;
   bargeNomination?: string;
   shipmentType?: string;
   status?: OrderStatus;
-  rkbmType?: "Bongkar" | "Muat" | "Muat & Bongkar";
+  rkbmType?: "Muat / Bongkar" | "Muat & Bongkar" | "Bongkar" | "Muat";
 
   // Dokumen Trigger Finance
   rkbmMuatDocName?: string;
   rkbmMuatDocUrl?: string;
   rkbmBongkarDocName?: string;
   rkbmBongkarDocUrl?: string;
+
+  // Dokumen Trigger Finance - Jasa Fender & Mooring
+  mooringReportDocName?: string;
+  mooringReportDocUrl?: string;
+  mooringJobOrderDocName?: string;
+  mooringJobOrderDocUrl?: string;
+  mooringDocName?: string;
+  mooringDocUrl?: string;
+  fenderMooringType?: "Fender" | "Mooring" | "Fender & Mooring";
+  mooringPic?: string; // PIC Kepala Tim Mooring (MOM 24 Nov 2026)
 
   sofDocName?: string;
   sofDocUrl?: string;
@@ -136,6 +170,8 @@ export interface OperationalUpdatePayload {
   lhvFileUrl?: string;
   boFileName?: string;
   boFileUrl?: string;
+  dsrFileName?: string;
+  dsrFileUrl?: string;
 }
 
 export interface OperationalTableProps {
@@ -147,7 +183,7 @@ export interface OperationalTableProps {
 
 export interface OperationalStats {
   total: number;
-  pendingRkbm: number;
+  pending: number;
   loading: number;
   completed: number;
 }
@@ -167,13 +203,19 @@ export interface UpdateRkbmModalProps {
   isOpen: boolean;
   order: OrderItem | null;
   onClose: () => void;
-  onSave: (orderId: string, payload: OperationalUpdatePayload) => void;
+  onSave: (
+    orderId: string,
+    payload: OperationalUpdatePayload,
+  ) => Promise<boolean> | boolean;
 }
 
 export interface UpdateRkbmFormProps {
   order: OrderItem;
   onClose: () => void;
-  onSave: (orderId: string, payload: OperationalUpdatePayload) => void;
+  onSave: (
+    orderId: string,
+    payload: OperationalUpdatePayload,
+  ) => Promise<boolean> | boolean;
 }
 
 export interface RkbmFleetSectionProps {
@@ -182,7 +224,11 @@ export interface RkbmFleetSectionProps {
   onCaptainPhoneChange: (val: string) => void;
   agent: string;
   onAgentChange: (val: string) => void;
+  agentPhone: string;
+  onAgentPhoneChange: (val: string) => void;
   agentOptions: Array<{ label: string; value: string }>;
+  mooringPic?: string;
+  onMooringPicChange?: (val: string) => void;
 }
 
 export interface RkbmScheduleSectionProps {
@@ -210,8 +256,6 @@ export interface RkbmScheduleSectionProps {
   onDischargeStartDateChange: (val: string) => void;
   dischargeEndDate: string;
   onDischargeEndDateChange: (val: string) => void;
-  finalDsr: string;
-  onFinalDsrChange: (val: string) => void;
   operationalNotes: string;
   onOperationalNotesChange: (val: string) => void;
 }
@@ -227,10 +271,16 @@ export interface RkbmChecklistSectionProps {
   onHasLhvChange: (val: boolean) => void;
   hasBo: boolean;
   onHasBoChange: (val: boolean) => void;
+  hasDsr?: boolean;
+  onHasDsrChange?: (val: boolean) => void;
+  docFiles?: Record<string, File | null>;
+  existingDocNames?: Record<string, string | undefined>;
+  existingDocUrls?: Record<string, string | undefined>;
+  onDocFileChange?: (key: string, file: File | null) => void;
 }
 
 export interface OperationalDocumentConfig {
-  key: "hasSkab" | "hasSkb" | "hasRoyalty" | "hasLhv" | "hasBo";
+  key: "hasSkab" | "hasSkb" | "hasRoyalty" | "hasLhv" | "hasBo" | "hasDsr";
   id: string;
   label: string;
   description: string;
@@ -238,8 +288,136 @@ export interface OperationalDocumentConfig {
 
 export interface ChecklistItemViewModel {
   id: string;
+  key: string;
   label: string;
   description: string;
   checked: boolean;
   onChange: (val: boolean) => void;
+  file?: File | null;
+  existingFileName?: string;
+  existingFileUrl?: string;
+  onFileUpload?: (file: File | null) => void;
+}
+
+export interface CompleteLoadingModalProps {
+  isOpen: boolean;
+  order: OrderItem | null;
+  onClose: () => void;
+  onComplete: (
+    orderId: string,
+    completeDate: string,
+    finalDsr: number,
+  ) => Promise<boolean> | boolean;
+}
+
+export interface CompleteLoadingFormProps {
+  order: OrderItem;
+  onClose: () => void;
+  onComplete: (
+    orderId: string,
+    completeDate: string,
+    finalDsr: number,
+  ) => Promise<boolean> | boolean;
+}
+
+export interface OperationalFinanceTriggerSectionProps {
+  order: OrderItem;
+  rkbmMuatFile: File | null;
+  setRkbmMuatFile: (f: File | null) => void;
+  rkbmBongkarFile: File | null;
+  setRkbmBongkarFile: (f: File | null) => void;
+  sofFile: File | null;
+  setSofFile: (f: File | null) => void;
+  staleweightFile: File | null;
+  setStaleweightFile: (f: File | null) => void;
+  finalDsrFile: File | null;
+  setFinalDsrFile: (f: File | null) => void;
+  noDamageFile: File | null;
+  setNoDamageFile: (f: File | null) => void;
+  pebFile: File | null;
+  setPebFile: (f: File | null) => void;
+  cooFile: File | null;
+  setCooFile: (f: File | null) => void;
+  fenderFile: File | null;
+  setFenderFile: (f: File | null) => void;
+  mooringReportFile: File | null;
+  setMooringReportFile: (f: File | null) => void;
+  mooringJobOrderFile: File | null;
+  setMooringJobOrderFile: (f: File | null) => void;
+}
+
+export type RkbmPhaseFilter = "all" | "in_progress" | "completed";
+
+export interface DeadlineInfo {
+  formattedDate: string;
+  badgeText?: string;
+  badgeVariant?: "danger" | "warning" | "neutral";
+}
+
+export interface RkbmLocationTrackingCardProps {
+  orders: OrderItem[];
+  title?: string;
+  showSearch?: boolean;
+  maxRows?: number;
+  onRefresh?: () => void;
+  isLive?: boolean;
+  lastSyncedAt?: string;
+}
+
+export interface UseUpdateRkbmModalProps {
+  order: OrderItem;
+  onClose: () => void;
+  onSave: (
+    orderId: string,
+    payload: OperationalUpdatePayload,
+  ) => Promise<boolean> | boolean;
+}
+
+export type OperationalSectionTone = "slate" | "blue" | "emerald";
+
+export interface OperationalSectionCardProps {
+  title: string;
+  icon: LucideIcon;
+  tone?: OperationalSectionTone;
+  headerRight?: ReactNode;
+  bodyClassName?: string;
+  children: ReactNode;
+}
+
+export interface OperationalTableStatusMeta {
+  variant: BadgeVariant;
+  label: string;
+  actionTerm: "Bongkar" | "Muat";
+  isFinished: boolean;
+}
+
+export interface RkbmTriggerMeta {
+  rkbmType: string;
+  description: string;
+  isSingleUnified: boolean;
+  showMuatDoc: boolean;
+  showBongkarDoc: boolean;
+}
+
+export interface FenderMooringDetectionMeta {
+  detectedText: string;
+  badgeText: string;
+}
+
+export interface TrackingHeaderAndFiltersProps {
+  title: string;
+  isLive: boolean;
+  lastSyncedAt?: string;
+  onRefresh?: () => void;
+  showSearch: boolean;
+  query: string;
+  onQueryChange: (val: string) => void;
+  phaseFilter: RkbmPhaseFilter;
+  onPhaseFilterChange: (val: RkbmPhaseFilter) => void;
+  locationFilter: string;
+  onLocationFilterChange: (val: string) => void;
+  totalCount: number;
+  inProgressCount: number;
+  completedCount: number;
+  availableLocations: string[];
 }

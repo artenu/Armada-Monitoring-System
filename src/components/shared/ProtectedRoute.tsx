@@ -11,16 +11,30 @@ export const ProtectedRoute = ({
   children,
   allowedRoles,
 }: ProtectedRouteProps) => {
-  const { isAuthenticated, user } = useAuthStore();
+  const { isAuthenticated, isAuthInitialized, user } = useAuthStore();
   const navigate = useNavigate();
+
+  // 0. Tunggu pemulihan sesi awal (/auth/refresh) selesai sebelum redirect ke /login
+  if (!isAuthInitialized) {
+    return (
+      <div className="min-h-screen w-full flex flex-col items-center justify-center gap-3 bg-slate-50">
+        <div className="w-8 h-8 border-3 border-red-600 border-t-transparent rounded-full animate-spin" />
+        <span className="text-xs text-slate-500 font-medium">
+          Memulihkan sesi...
+        </span>
+      </div>
+    );
+  }
 
   // 1. Cek Autentikasi (Wajib Login)
   if (!isAuthenticated || !user) {
     return <Navigate to="/login" replace />;
   }
 
-  // 2. Cek Otorisasi (Hak Akses Peran)
+  // 2. Cek Otorisasi (Hak Akses Peran). Admin & Direktur selalu diizinkan, sama seperti backend.
+  const hasFullAccess = user.role === "admin" || user.role === "direktur";
   if (
+    !hasFullAccess &&
     allowedRoles &&
     allowedRoles.length > 0 &&
     !allowedRoles.includes(user.role)

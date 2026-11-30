@@ -10,38 +10,17 @@ import {
 import { Modal, Button } from "@/components/ui";
 import { Input, Select } from "@/components/forms";
 import type {
-  ManagedUser,
+  UserFormContentProps,
+  UserFormModalProps,
   UserRole,
-  UserInputPayload,
-} from "@/stores/user-store";
+} from "@/types/users/user";
+import { getDefaultDept, USER_ROLE_OPTIONS } from "../utils/user-utils";
 
-interface UserFormModalProps {
-  isOpen: boolean;
-  userToEdit: ManagedUser | null;
-  onClose: () => void;
-  onSave: (payload: UserInputPayload) => void;
-}
-
-interface FormContentProps {
-  userToEdit: ManagedUser | null;
-  onClose: () => void;
-  onSave: (payload: UserInputPayload) => void;
-}
-
-const getDefaultDept = (r: UserRole): string => {
-  switch (r) {
-    case "admin":
-      return "Divisi IT & Manajemen Sistem";
-    case "sales":
-      return "Divisi Komersial & Sales";
-    case "operasional":
-      return "Divisi Operasional Lapangan";
-    case "finance":
-      return "Divisi Keuangan & Billing";
-  }
-};
-
-const UserFormContent = ({ userToEdit, onClose, onSave }: FormContentProps) => {
+const UserFormContent = ({
+  userToEdit,
+  onClose,
+  onSave,
+}: UserFormContentProps) => {
   const isEdit = Boolean(userToEdit);
 
   const [name, setName] = useState(userToEdit?.name || "");
@@ -66,6 +45,11 @@ const UserFormContent = ({ userToEdit, onClose, onSave }: FormContentProps) => {
       department: department || getDefaultDept(role),
       phone: phone || "-",
       status,
+      ...(password?.trim()
+        ? {
+            password: password.trim(),
+          }
+        : {}),
     });
     onClose();
   };
@@ -125,12 +109,7 @@ const UserFormContent = ({ userToEdit, onClose, onSave }: FormContentProps) => {
               setRole(newRole);
               setDepartment(getDefaultDept(newRole));
             }}
-            options={[
-              { label: "Admin System", value: "admin" },
-              { label: "Sales & Komersial", value: "sales" },
-              { label: "Operasional & RKBM", value: "operasional" },
-              { label: "Finance & Billing", value: "finance" },
-            ]}
+            options={USER_ROLE_OPTIONS}
           />
 
           <Select
@@ -164,8 +143,9 @@ const UserFormContent = ({ userToEdit, onClose, onSave }: FormContentProps) => {
           }
           type="password"
           required={!isEdit}
+          minLength={!isEdit || password.trim().length > 0 ? 8 : undefined}
           startIcon={KeyRound}
-          placeholder={isEdit ? "••••••••" : "Minimal 6 karakter"}
+          placeholder={isEdit ? "••••••••" : "Minimal 8 karakter"}
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           helperText={
@@ -195,7 +175,9 @@ export const UserFormModal = ({
   onClose,
   onSave,
 }: UserFormModalProps) => {
-  if (!isOpen) {return null;}
+  if (!isOpen) {
+    return null;
+  }
 
   return (
     <UserFormContent

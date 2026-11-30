@@ -3,7 +3,7 @@ import { Button, Badge } from "@/components/ui";
 import type { UseEditJobReturn } from "@/features/jobs/hooks/useEditJob";
 
 export const EditJobHeader = ({ state }: { state: UseEditJobReturn }) => {
-  const { order, isEditable, navigate, handleSendOps } = state;
+  const { order, isEditable, navigate, backTo, handleSendOps } = state;
   if (!order) {return null;}
 
   return (
@@ -13,9 +13,9 @@ export const EditJobHeader = ({ state }: { state: UseEditJobReturn }) => {
           type="button"
           variant="ghost"
           leftIcon={ArrowLeft}
-          onClick={() => navigate("/jobs")}
+          onClick={() => navigate(backTo)}
           className="p-2 text-slate-500 hover:text-slate-900 rounded-xl"
-          title="Kembali ke Daftar Job"
+          title="Kembali"
         />
 
         <div>

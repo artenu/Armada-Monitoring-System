@@ -1,0 +1,34 @@
+import { apiClient } from "@/lib/api-client";
+import type { ApiResponse } from "@/types/api";
+
+/**
+ * Unggah berkas ke endpoint `POST /files` dan kembalikan URL permanen dari backend.
+ */
+export const uploadFile = async (file: File): Promise<string> => {
+  const form = new FormData();
+  form.append("file", file);
+  const response = await apiClient.post<ApiResponse<{ url: string }>>(
+    "/files",
+    form,
+    { headers: { "Content-Type": "multipart/form-data" } },
+  );
+  return response.data.data.url;
+};
+
+/**
+ * Helper: unggah berkas baru bila ada, jika tidak pertahankan berkas lama.
+ */
+export const uploadOrKeep = async (
+  file: File | null | undefined,
+  existingName?: string,
+  existingUrl?: string,
+): Promise<{ name?: string; url?: string }> => {
+  if (!file) {
+    return { name: existingName, url: existingUrl };
+  }
+  return { name: file.name, url: await uploadFile(file) };
+};
+
+export const useFileUrl = (url?: string | null): string => {
+  return url || "";
+};

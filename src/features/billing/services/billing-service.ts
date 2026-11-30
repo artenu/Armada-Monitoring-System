@@ -1,76 +1,46 @@
-import { apiClient, isMockMode, mockDelay } from "@/lib/api-client";
+import { apiClient } from "@/lib/api-client";
 import type { ApiResponse } from "@/types/api";
 import type { OrderItem } from "@/types";
-import type { InvoicePayload } from "@/types/finance/financeTypes";
-import {
-  getLocalOrders,
-  jobsService,
-} from "@/features/jobs/services/jobs-service";
+import type {
+  CreateOrderInvoicePayload,
+  InvoiceDetail,
+  InvoiceNumberCheckResult,
+  InvoicePayload,
+} from "@/types/finance/financeTypes";
 
 export const billingService = {
   // 1. Ambil Order yang masuk ke pipeline Finance
   async getBillingOrders(): Promise<OrderItem[]> {
-    if (!isMockMode()) {
-      const response =
-        await apiClient.get<ApiResponse<OrderItem[]>>("/billing/orders");
-      return response.data.data;
-    }
-
-    await mockDelay(250);
-    const orders = getLocalOrders();
-    return orders.filter(
-      (o) =>
-        o.status === "Siap Ditagihkan" ||
-        o.status === "Terkirim" ||
-        o.status === "Diterima" ||
-        o.status === "Lunas",
-    );
+    const response =
+      await apiClient.get<ApiResponse<OrderItem[]>>("/billing/orders");
+    return response.data.data;
   },
 
-  // 2. Terbitkan Faktur & Kirim ke Customer (Status -> Terkirim)
+  // 2. Terbitkan Faktur & Kirim ke Customer (Jalur lama per order -> Terkirim)
   async processInvoice(
     orderId: string,
     payload: InvoicePayload,
   ): Promise<OrderItem> {
-    if (!isMockMode()) {
-      const response = await apiClient.post<ApiResponse<OrderItem>>(
-        `/billing/orders/${orderId}/invoice`,
-        payload,
-      );
-      return response.data.data;
-    }
-
-    await mockDelay(300);
-    const currentDate = new Date().toISOString().split("T")[0];
-    return jobsService.updateSalesOrder(orderId, {
-      ...payload,
-      status: "Terkirim",
-      sentDate: currentDate,
-    });
+    const response = await apiClient.post<ApiResponse<OrderItem>>(
+      `/billing/orders/${orderId}/invoice`,
+      payload,
+    );
+    return response.data.data;
   },
 
-  // 3. Konfirmasi Faktur Diterima Customer (Status -> Diterima)
+  // 3. Konfirmasi Faktur Diterima Customer (Jalur lama per order -> Diterima)
   async markAsReceived(
     orderId: string,
     receivedDate?: string,
   ): Promise<OrderItem> {
-    if (!isMockMode()) {
-      const response = await apiClient.patch<ApiResponse<OrderItem>>(
-        `/billing/orders/${orderId}/received`,
-        { receivedDate },
-      );
-      return response.data.data;
-    }
-
-    await mockDelay(250);
-    const date = receivedDate || new Date().toISOString().split("T")[0];
-    return jobsService.updateSalesOrder(orderId, {
-      status: "Diterima",
-      receivedDate: date,
-    });
+    const response = await apiClient.patch<ApiResponse<OrderItem>>(
+      `/billing/orders/${orderId}/received`,
+      { receivedDate },
+    );
+    return response.data.data;
   },
 
-  // 4. Konfirmasi Pembayaran Lunas (Status -> Lunas)
+  // 4. Konfirmasi Pembayaran Lunas (Jalur lama per order -> Lunas)
   async confirmPayment(
     orderId: string,
     payload: {
@@ -78,19 +48,82 @@ export const billingService = {
       paymentNotes?: string;
     },
   ): Promise<OrderItem> {
-    if (!isMockMode()) {
-      const response = await apiClient.post<ApiResponse<OrderItem>>(
-        `/billing/orders/${orderId}/payment`,
-        payload,
-      );
-      return response.data.data;
-    }
+    const response = await apiClient.post<ApiResponse<OrderItem>>(
+      `/billing/orders/${orderId}/payment`,
+      payload,
+    );
+    return response.data.data;
+  },
 
-    await mockDelay(300);
-    return jobsService.updateSalesOrder(orderId, {
-      status: "Lunas",
-      paymentDate: payload.paymentDate,
-      paymentNotes: payload.paymentNotes,
-    });
+  // --- Jalur Baru: Multi-Invoice per Order ---
+
+  // 5. Ambil semua invoice milik satu order
+  async getOrderInvoices(orderId: string): Promise<InvoiceDetail[]> {
+    const response = await apiClient.get<ApiResponse<InvoiceDetail[]>>(
+      `/billing/orders/${orderId}/invoices`,
+    );
+    return response.data.data;
+  },
+
+  // 6. Terbitkan invoice baru (bisa lebih dari satu per order, ke pihak berbeda)
+  async createOrderInvoice(
+    orderId: string,
+    payload: CreateOrderInvoicePayload,
+  ): Promise<InvoiceDetail> {
+    const response = await apiClient.post<ApiResponse<InvoiceDetail>>(
+      `/billing/orders/${orderId}/invoices`,
+      payload,
+    );
+    return response.data.data;
+  },
+
+  // 7. Cek ketersediaan nomor invoice manual saat mengetik
+  async checkInvoiceNumber(
+    invoiceNo: string,
+  ): Promise<InvoiceNumberCheckResult> {
+    const response = await apiClient.get<ApiResponse<InvoiceNumberCheckResult>>(
+      "/billing/invoices/check-number",
+      { params: { invoiceNo } },
+    );
+    return response.data.data;
+  },
+
+  // 8. Tandai satu invoice Diterima
+  async markInvoiceAsReceived(
+    invoiceId: string,
+    receivedDate?: string,
+  ): Promise<InvoiceDetail> {
+    const response = await apiClient.patch<ApiResponse<InvoiceDetail>>(
+      `/billing/invoices/${invoiceId}/received`,
+      { receivedDate },
+    );
+    return response.data.data;
+  },
+
+  // 9. Konfirmasi pelunasan satu invoice
+  async confirmInvoicePayment(
+    invoiceId: string,
+    payload: {
+      paymentDate: string;
+      paymentNotes?: string;
+    },
+  ): Promise<InvoiceDetail> {
+    const response = await apiClient.post<ApiResponse<InvoiceDetail>>(
+      `/billing/invoices/${invoiceId}/payment`,
+      payload,
+    );
+    return response.data.data;
+  },
+
+  // 10. Batalkan satu invoice (nomor dapat dipakai ulang)
+  async cancelInvoice(
+    invoiceId: string,
+    reason: string,
+  ): Promise<InvoiceDetail> {
+    const response = await apiClient.post<ApiResponse<InvoiceDetail>>(
+      `/billing/invoices/${invoiceId}/cancel`,
+      { reason },
+    );
+    return response.data.data;
   },
 };

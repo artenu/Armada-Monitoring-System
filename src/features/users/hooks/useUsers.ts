@@ -1,5 +1,7 @@
 import { useState, useMemo, useEffect } from "react";
 import { useUserStore } from "@/stores/user-store";
+import { toast } from "@/stores/toast-store";
+import { confirmDialog } from "@/stores/confirm-store";
 import type {
   ManagedUser,
   UserInputPayload,
@@ -76,17 +78,44 @@ export const useUsers = () => {
     setIsModalOpen(true);
   };
 
-  const handleSaveUser = (payload: UserInputPayload) => {
-    if (selectedUserToEdit) {
-      updateUser(selectedUserToEdit.id, payload);
-    } else {
-      addUser(payload);
+  const handleSaveUser = async (payload: UserInputPayload) => {
+    try {
+      if (selectedUserToEdit) {
+        await updateUser(selectedUserToEdit.id, payload);
+        toast.success(`Data pengguna "${payload.name}" berhasil diperbarui.`);
+      } else {
+        await addUser(payload);
+        toast.success(`Pengguna "${payload.name}" berhasil ditambahkan.`);
+      }
+    } catch (err) {
+      console.error("Gagal menyimpan user:", err);
+      toast.error(
+        err instanceof Error && err.message
+          ? err.message
+          : "Gagal menyimpan data pengguna.",
+      );
     }
   };
 
-  const handleDeleteConfirm = (id: string, name: string) => {
-    if (window.confirm(`Apakah Anda yakin ingin menghapus user "${name}"?`)) {
-      deleteUser(id);
+  const handleDeleteConfirm = async (id: string, name: string) => {
+    const ok = await confirmDialog({
+      title: "Hapus Pengguna",
+      message: `Apakah Anda yakin ingin menghapus user "${name}"?`,
+      confirmLabel: "Ya, Hapus",
+      variant: "danger",
+    });
+    if (ok) {
+      try {
+        await deleteUser(id);
+        toast.success(`Pengguna "${name}" berhasil dihapus.`);
+      } catch (err) {
+        console.error("Gagal menghapus user:", err);
+        toast.error(
+          err instanceof Error && err.message
+            ? err.message
+            : "Gagal menghapus pengguna.",
+        );
+      }
     }
   };
 

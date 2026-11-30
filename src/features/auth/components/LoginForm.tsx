@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { yupResolver } from "@hookform/resolvers/yup";
 import { useNavigate } from "react-router-dom";
@@ -15,6 +15,7 @@ import { loginSchema, type LoginFormData } from "../schema/login-schema";
 import { authService } from "../service/auth-service";
 import { useAuthStore } from "@/stores/auth-store";
 import { ApiError } from "@/lib/api-client";
+import { masterService } from "@/features/master/services/master-service";
 
 export const LoginForm = () => {
   const navigate = useNavigate();
@@ -23,10 +24,13 @@ export const LoginForm = () => {
   const [globalError, setGlobalError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  // Cegah browser autofill mengisi email/password tersimpan saat halaman login dibuka
+  const [allowInput, setAllowInput] = useState(false);
 
   const {
     register,
     handleSubmit,
+    reset,
     formState: { errors },
   } = useForm<LoginFormData>({
     resolver: yupResolver(loginSchema),
@@ -36,6 +40,10 @@ export const LoginForm = () => {
     },
   });
 
+  useEffect(() => {
+    reset({ email: "", password: "" });
+  }, [reset]);
+
   const onSubmit = async (data: LoginFormData) => {
     try {
       setIsLoading(true);
@@ -43,6 +51,8 @@ export const LoginForm = () => {
 
       const result = await authService.login(data);
       setAuth(result.user, result.token);
+
+      await masterService.preloadAllMasterData().catch(() => {});
 
       navigate("/dashboard");
     } catch (err) {
@@ -57,7 +67,10 @@ export const LoginForm = () => {
   };
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
+    <form
+      onSubmit={handleSubmit(onSubmit)}
+      autoComplete="off"
+      className="space-y-5">
       {/* Banner Error Global */}
       {globalError && (
         <div className="flex items-start gap-3 p-3.5 bg-red-50 border border-red-200 rounded-xl text-sm text-red-800">
@@ -78,6 +91,9 @@ export const LoginForm = () => {
           <input
             {...register("email")}
             type="email"
+            autoComplete="off"
+            readOnly={!allowInput}
+            onFocus={() => setAllowInput(true)}
             placeholder="admin@perusahaan.com"
             disabled={isLoading}
             className={`w-full pl-10 pr-3.5 py-3 text-sm bg-white text-slate-900 border rounded-xl transition-all outline-none focus:ring-2 ${
@@ -106,6 +122,9 @@ export const LoginForm = () => {
           <input
             {...register("password")}
             type={showPassword ? "text" : "password"}
+            autoComplete="new-password"
+            readOnly={!allowInput}
+            onFocus={() => setAllowInput(true)}
             placeholder="••••••••"
             disabled={isLoading}
             className={`w-full pl-10 pr-10 py-3 text-sm bg-white text-slate-900 border rounded-xl transition-all outline-none focus:ring-2 ${

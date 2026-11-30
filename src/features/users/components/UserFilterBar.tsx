@@ -19,6 +19,7 @@ export const UserFilterBar = ({
   const tabs = [
     { id: "all" as const, label: `Semua (${totalCount})` },
     { id: "admin" as const, label: "Admin" },
+    { id: "direktur" as const, label: "Direktur" },
     { id: "sales" as const, label: "Sales" },
     { id: "operasional" as const, label: "Operasional" },
     { id: "finance" as const, label: "Finance" },

@@ -1,52 +1,8 @@
-import type { LucideIcon } from "lucide-react";
 import { cn } from "@/utils/cn";
+import { KPI_VARIANT_STYLES } from "@/constants/ui-constants";
+import type { KpiCardProps, KpiVariant } from "@/types/components/ui/uiTypes";
 
-export type KpiVariant = "default" | "success" | "warning" | "info";
-
-export interface KpiCardProps {
-  title?: string;
-  label?: string; // alias untuk title
-  value: string | number;
-  subtitle?: string;
-  description?: string; // alias untuk subtitle
-  icon: LucideIcon;
-  variant?: KpiVariant;
-  className?: string;
-}
-
-const variantStyles: Record<
-  KpiVariant,
-  { card: string; title: string; iconBox: string; value: string; sub: string }
-> = {
-  default: {
-    card: "border-slate-200/80",
-    title: "text-slate-500",
-    iconBox: "bg-slate-100 text-slate-700",
-    value: "text-slate-900",
-    sub: "text-slate-400",
-  },
-  success: {
-    card: "border-emerald-200/80",
-    title: "text-emerald-700",
-    iconBox: "bg-emerald-50 text-emerald-600",
-    value: "text-emerald-700",
-    sub: "text-emerald-600/80",
-  },
-  warning: {
-    card: "border-amber-200/80",
-    title: "text-amber-700",
-    iconBox: "bg-amber-50 text-amber-600",
-    value: "text-amber-700",
-    sub: "text-amber-600/80",
-  },
-  info: {
-    card: "border-blue-200/80",
-    title: "text-blue-700",
-    iconBox: "bg-blue-50 text-blue-600",
-    value: "text-blue-700",
-    sub: "text-blue-600/80",
-  },
-};
+export type { KpiVariant, KpiCardProps };
 
 export const KpiCard = ({
   title,
@@ -60,7 +16,7 @@ export const KpiCard = ({
 }: KpiCardProps) => {
   const effectiveTitle = title || label || "";
   const effectiveSubtitle = subtitle || description;
-  const styles = variantStyles[variant];
+  const styles = KPI_VARIANT_STYLES[variant];
 
   return (
     <div

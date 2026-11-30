@@ -1,6 +1,13 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { useOrderStore } from "@/stores/order-store";
-import type { OrderItem, BillingTab } from "@/types";
+import { toast } from "@/stores/toast-store";
+import type {
+  OrderItem,
+  BillingTab,
+  InvoicePayload,
+  InvoicePaymentOption,
+} from "@/types";
+import { getErrorMessage } from "@/utils/error";
 import {
   getBillingOrders,
   computeBillingStats,
@@ -8,7 +15,95 @@ import {
 } from "@/features/billing/utils/billing-utils";
 
 export const useBilling = () => {
-  const { orders, updateOrder } = useOrderStore();
+  const {
+    orders,
+    fetchOrders,
+    processInvoice,
+    markAsReceived,
+    confirmPayment,
+  } = useOrderStore();
+
+  useEffect(() => {
+    void fetchOrders();
+  }, [fetchOrders]);
+
+  const handleProcessInvoice = async (
+    orderId: string,
+    payload: InvoicePayload,
+    paymentOption?: InvoicePaymentOption,
+  ): Promise<boolean> => {
+    try {
+      const currentOrder = orders.find((o) => o.id === orderId);
+      const canPublishInvoice =
+        !currentOrder ||
+        currentOrder.status === "Siap Ditagihkan" ||
+        currentOrder.status === "Menunggu Pembayaran";
+
+      if (canPublishInvoice) {
+        await processInvoice(orderId, payload);
+      }
+
+      if (paymentOption?.markAsPaid) {
+        await confirmPayment(orderId, {
+          paymentDate:
+            paymentOption.paymentDate ||
+            new Date().toISOString().split("T")[0],
+          paymentNotes: paymentOption.paymentNotes,
+        });
+        toast.success(
+          `Invoice ${payload.invoiceNo} tercatat terbit & langsung Lunas.`,
+        );
+      } else if (canPublishInvoice) {
+        toast.success(`Invoice ${payload.invoiceNo} berhasil diterbitkan.`);
+      } else {
+        toast.info(
+          `Invoice ${payload.invoiceNo} sudah terbit sebelumnya.`,
+        );
+      }
+      return true;
+    } catch (err) {
+      console.error("Gagal menerbitkan invoice:", err);
+      toast.error(
+        getErrorMessage(err, "Gagal menerbitkan invoice. Silakan coba lagi."),
+      );
+      return false;
+    }
+  };
+
+  const handleMarkAsReceived = async (orderId: string): Promise<boolean> => {
+    try {
+      await markAsReceived(orderId);
+      toast.success(`Order ${orderId} ditandai telah diterima customer.`);
+      return true;
+    } catch (err) {
+      console.error("Gagal memperbarui status invoice:", err);
+      toast.error(
+        getErrorMessage(
+          err,
+          "Gagal memperbarui status invoice. Silakan coba lagi.",
+        ),
+      );
+      return false;
+    }
+  };
+
+  const handleConfirmPayment = async (
+    orderId: string,
+    paymentDate: string,
+    paymentNotes: string,
+  ): Promise<boolean> => {
+    try {
+      await confirmPayment(orderId, { paymentDate, paymentNotes });
+      toast.success(`Pelunasan tagihan order ${orderId} berhasil dicatat.`);
+      return true;
+    } catch (err) {
+      console.error("Gagal konfirmasi pelunasan:", err);
+      toast.error(
+        getErrorMessage(err, "Gagal konfirmasi pelunasan. Silakan coba lagi."),
+      );
+      return false;
+    }
+  };
 
   const [activeTab, setActiveTab] = useState<BillingTab>("all");
   const [searchQuery, setSearchQuery] = useState("");
@@ -52,6 +147,9 @@ export const useBilling = () => {
     billingOrders,
     stats,
     filteredOrders,
-    updateOrder,
+    handleProcessInvoice,
+    handleMarkAsReceived,
+    handleConfirmPayment,
+    refreshOrders: fetchOrders,
   };
 };

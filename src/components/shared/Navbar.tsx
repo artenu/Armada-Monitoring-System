@@ -8,13 +8,14 @@ import {
 } from "lucide-react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useAuthStore } from "@/stores/auth-store";
+import { authService } from "@/features/auth/service/auth-service";
 import { useUiStore } from "@/stores/ui-store";
 import { useEffect, useRef, useState } from "react";
 
 export const Navbar = () => {
   const location = useLocation();
   const navigate = useNavigate();
-  const { user, logout } = useAuthStore();
+  const { user } = useAuthStore();
   const toggleSidebar = useUiStore((state) => state.toggleSidebar);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const [globalSearch, setGlobalSearch] = useState("");
@@ -41,8 +42,8 @@ export const Navbar = () => {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, []);
 
-  const handleLogout = () => {
-    logout();
+  const handleLogout = async () => {
+    await authService.logout();
     navigate("/login");
   };
 

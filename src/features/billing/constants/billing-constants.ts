@@ -1,0 +1,84 @@
+import type { BadgeVariant } from "@/types/components/ui/uiTypes";
+import type { SummaryKpiTone } from "@/types/finance/financeTypes";
+
+export const BILLING_ENTITY_PROFILES = {
+  gsb: {
+    companyUpper: "PT GAPURA SEGARA BORNEO",
+    companyTitle: "PT Gapura Segara Borneo",
+    tagline: "PERUSAHAAN BONGKAR MUAT (PBM), FENDER & MOORING",
+    address: "Jl. Sultan Alimuddin No 89 Gang Persemaian 2 Kel. Selili, Samarinda",
+    bankName: "BRI",
+    accountNo: "05200.1000.330.562",
+    bankBranch: "KCP Sunrise Garden Jakarta",
+    approverName: "Eva Ari",
+    defaultTerms: "C.O.D",
+  },
+  ali: {
+    companyUpper: "PT ARMADA LOGISTIK INDONESIA",
+    companyTitle: "PT Armada Logistik Indonesia",
+    tagline: "RKBM, PENGURUSAN KEPABEANAN (PPJK) & LOGISTIK MARITIM",
+    address:
+      "Gd. Grand Slipi Tower Lt. 5 Unit F, Jl. Letjend S Parman Kav 22-24, Jakarta Barat",
+    bankName: "BRI",
+    accountNo: "03790.1001.608.303",
+    bankBranch: "KC Jakarta Daan Mogot",
+    approverName: "Veronika Rettob",
+    defaultTerms: "Net 30",
+  },
+} as const;
+
+export const BILLING_SUMMARY_COMPANY_HEADER = {
+  companyUpper: "PT GAPURA SEGARA BORNEO",
+  servicesTagline:
+    "PBM, LOGISTIK MARITIM, RKBM, FENDER & MOORING, KEPABEANAN",
+  locationLabel: "Kawasan Muara Berau / Samarinda, Kalimantan Timur",
+  reportTitle: "REKAPITULASI STATUS PENAGIHAN",
+} as const;
+
+export const SUMMARY_KPI_TONE_CLASSES: Record<
+  SummaryKpiTone,
+  { card: string; label: string; icon: string }
+> = {
+  amber: {
+    card: "bg-amber-50/80 border-amber-200",
+    label: "text-amber-900",
+    icon: "text-amber-600",
+  },
+  blue: {
+    card: "bg-blue-50/80 border-blue-200",
+    label: "text-blue-900",
+    icon: "text-blue-600",
+  },
+  emerald: {
+    card: "bg-emerald-50/80 border-emerald-200",
+    label: "text-emerald-900",
+    icon: "text-emerald-600",
+  },
+};
+
+export const SUMMARY_REPORT_STATUS_VARIANTS: Record<string, BadgeVariant> = {
+  Lunas: "success",
+  Diterima: "neutral",
+  Terkirim: "info",
+  "Menunggu Pembayaran": "info",
+  "Siap Ditagihkan": "warning",
+};
+
+export const BILLING_SUMMARY_PRINT_CSS = `
+  @media print {
+    body * {
+      visibility: hidden;
+    }
+    #printable-summary-report, #printable-summary-report * {
+      visibility: visible;
+    }
+    #printable-summary-report {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 100%;
+      margin: 0;
+      padding: 16px;
+    }
+  }
+`;

@@ -1,13 +1,20 @@
-import { Users, CheckCircle2 } from "lucide-react";
-import { Input, Select } from "@/components/forms";
+import { Controller } from "react-hook-form";
+import { Users } from "lucide-react";
+import {
+  Input,
+  Select,
+  SearchableSelect,
+  DateInput,
+} from "@/components/forms";
+import { OrderSectionCard } from "@/features/jobs/components/atoms/OrderSectionCard";
+import { OrderClientContractBanner } from "@/features/jobs/components/molecules/client/OrderClientContractBanner";
 import {
   SERVICE_OPTIONS,
-  END_USER_OPTIONS,
   isCustomsService,
   isPbmService,
   isRkbmService,
   isFenderMooringService,
-} from "@/data/mock-data";
+} from "@/data/service-constants";
 import type { UseCreateOrderModalReturn } from "@/features/jobs/hooks/useCreateOrderModal";
 
 export const OrderClientSection = ({
@@ -17,11 +24,14 @@ export const OrderClientSection = ({
 }) => {
   const {
     register,
+    control,
     errors,
     customerList,
     contractInfo,
+    selectedCustomer,
     selectedService,
     handleCustomerChange,
+    handleAddNewMaster,
   } = form;
 
   const isCustoms = isCustomsService(selectedService);
@@ -30,63 +40,13 @@ export const OrderClientSection = ({
   const isFenderMooring = isFenderMooringService(selectedService);
 
   return (
-    <div className="border border-slate-200 rounded-xl bg-white shadow-2xs">
-      <div className="border-l-4 border-red-600 px-4 py-2 bg-slate-50/70 flex items-center justify-between rounded-t-xl">
-        <div className="flex items-center gap-2">
-          <Users className="w-4 h-4 text-red-600" />
-          <h3 className="text-xs sm:text-sm font-bold text-slate-900">
-            1. Data Klien & Layanan Order
-          </h3>
-        </div>
-        {isCustoms && (
-          <span className="text-[11px] text-blue-700 font-semibold bg-blue-50 px-2.5 py-0.5 rounded-full border border-blue-200">
-            Fokus Kepabeanan (Tanpa End User & Kegiatan)
-          </span>
-        )}
-      </div>
-
-      <div className="p-4 grid grid-cols-1 sm:grid-cols-3 gap-3.5 border-t border-slate-100">
-        {/* Customer */}
-        <Select
-          label="Customer"
-          required
-          placeholder="Pilih Customer"
-          error={errors.customer?.message}
-          {...register("customer")}
-          onChange={handleCustomerChange}>
-          {customerList.map((c) => (
-            <option key={c.id} value={c.nama}>
-              {c.nama}
-            </option>
-          ))}
-        </Select>
-
-        {/* End User: Disembunyikan khusus Layanan Pengurusan Kepabeanan dan COO */}
-        {!isCustoms && (
-          <Select
-            label="End User"
-            required
-            placeholder="Pilih End User"
-            error={errors.endUser?.message}
-            {...register("endUser")}>
-            {END_USER_OPTIONS.map((eu) => (
-              <option key={eu} value={eu}>
-                {eu}
-              </option>
-            ))}
-          </Select>
-        )}
-
-        {/* PIC Customer */}
-        <Input
-          label="PIC Customer"
-          required
-          placeholder="Auto-fill dari Master Customer"
-          error={errors.customerPic?.message}
-          {...register("customerPic")}
-        />
-
-        {/* Layanan Order */}
+    <OrderSectionCard
+      title="1. Data Klien & Layanan Order"
+      icon={Users}
+      tone="red"
+      badgeText={isCustoms ? "Fokus Kepabeanan & COO" : undefined}
+      bodyClassName="p-0">
+      <div className="p-4 grid grid-cols-1 sm:grid-cols-3 gap-3.5">
         <Select
           label="Layanan Order"
           required
@@ -99,7 +59,65 @@ export const OrderClientSection = ({
           ))}
         </Select>
 
-        {/* Jenis Kegiatan: Disembunyikan khusus Layanan Pengurusan Kepabeanan dan COO */}
+        <SearchableSelect
+          label="Customer"
+          required
+          placeholder="Pilih atau cari Customer"
+          options={customerList.map((c) => ({
+            value: c.nama,
+            label: c.namaLengkap ? `${c.nama} - ${c.namaLengkap}` : c.nama,
+            subLabel: c.kode,
+          }))}
+          value={selectedCustomer}
+          onValueChange={handleCustomerChange}
+          canAddNew
+          addNewLabel="+ Tambah Customer Baru"
+          onAddNew={(val) => {
+            handleAddNewMaster("customer", val, "customer", (createdName) => {
+              handleCustomerChange(createdName);
+            });
+          }}
+          error={errors.customer?.message}
+        />
+
+        <Controller
+          control={control}
+          name="endUser"
+          render={({ field }) => (
+            <Select
+              label="End User"
+              required
+              placeholder="Pilih End User"
+              error={errors.endUser?.message}
+              name={field.name}
+              value={field.value ?? ""}
+              onValueChange={field.onChange}>
+              {customerList.map((c) => (
+                <option key={c.id} value={c.nama}>
+                  {c.nama}
+                </option>
+              ))}
+            </Select>
+          )}
+        />
+
+        <Controller
+          control={control}
+          name="customerPic"
+          render={({ field }) => (
+            <Input
+              label="PIC Customer"
+              required
+              placeholder="Auto-fill dari Master Customer (isi manual jika kosong)"
+              error={errors.customerPic?.message}
+              name={field.name}
+              value={field.value ?? ""}
+              onChange={field.onChange}
+              onBlur={field.onBlur}
+            />
+          )}
+        />
+
         {!isCustoms && (
           <Select
             label="Jenis Kegiatan"
@@ -112,9 +130,7 @@ export const OrderClientSection = ({
           </Select>
         )}
 
-        {/* Tanggal Pekerjaan */}
-        <Input
-          type="date"
+        <DateInput
           label="Tanggal Pekerjaan"
           required
           error={errors.startDate?.message}
@@ -122,108 +138,16 @@ export const OrderClientSection = ({
         />
       </div>
 
-      {/* Banner Tarif Kontrak Customer (Jika Terdeteksi) */}
       {contractInfo && (
-        <div className="mx-4 mb-4 p-2.5 bg-emerald-50 border border-emerald-200 rounded-xl text-xs text-emerald-900 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-            <div className="space-y-0.5">
-              <div className="flex items-center gap-1.5 flex-wrap">
-                <strong>Kontrak Terdaftar:</strong> {contractInfo.customerName}
-                {contractInfo.contractNo && (
-                  <span className="px-1.5 py-0.2 rounded text-[10px] font-mono font-bold bg-emerald-200/80 text-emerald-950 border border-emerald-300">
-                    No: {contractInfo.contractNo}
-                  </span>
-                )}
-                <span className="text-emerald-700 font-semibold">
-                  [{contractInfo.service || selectedService} •{" "}
-                  {contractInfo.location || "Muara Berau"}]
-                </span>
-              </div>
-              <div className="text-[11px] text-emerald-800">
-                Masa Berlaku:{" "}
-                <span className="font-medium">
-                  {contractInfo.startDate || "Awal"} s/d{" "}
-                  {contractInfo.isPermanent
-                    ? "Selamanya"
-                    : contractInfo.endDate || "Selesai"}
-                </span>
-                {isPbm && (
-                  <span>
-                    {" "}
-                    • Tarif PBM:{" "}
-                    <strong>
-                      {contractInfo.pbmRatePerTon &&
-                      contractInfo.pbmRatePerTon > 0
-                        ? `Rp ${contractInfo.pbmRatePerTon.toLocaleString("id-ID")} ${contractInfo.chargeUnit || "/ MT"}`
-                        : "(Belum diketahui)"}
-                    </strong>{" "}
-                    • PNBP:{" "}
-                    <strong>{contractInfo.pnbpBarangType || "Gratis"}</strong>
-                  </span>
-                )}
-                {isCustoms && (
-                  <span>
-                    {" "}
-                    • Tarif Kepabeanan:{" "}
-                    <strong>
-                      Rp{" "}
-                      {(contractInfo.kepabeananFee || 0).toLocaleString(
-                        "id-ID",
-                      )}
-                    </strong>
-                    {contractInfo.cooFee ? (
-                      <span>
-                        {" "}
-                        • COO:{" "}
-                        <strong>
-                          Rp {contractInfo.cooFee.toLocaleString("id-ID")}
-                        </strong>
-                      </span>
-                    ) : null}
-                  </span>
-                )}
-                {isRkbm && (
-                  <span>
-                    {" "}
-                    • Bongkar:{" "}
-                    <strong>
-                      Rp{" "}
-                      {(contractInfo.rkbmBongkarFee || 0).toLocaleString(
-                        "id-ID",
-                      )}
-                    </strong>{" "}
-                    • Muat:{" "}
-                    <strong>
-                      Rp{" "}
-                      {(
-                        contractInfo.rkbmMuatPublicFee || 350000
-                      ).toLocaleString("id-ID")}
-                    </strong>
-                  </span>
-                )}
-                {isFenderMooring && (
-                  <span>
-                    {" "}
-                    • Fender:{" "}
-                    <strong>
-                      Rp {(contractInfo.fenderFee || 0).toLocaleString("id-ID")}
-                    </strong>{" "}
-                    • Mooring:{" "}
-                    <strong>
-                      Rp{" "}
-                      {(contractInfo.mooringFee || 0).toLocaleString("id-ID")}
-                    </strong>
-                  </span>
-                )}
-              </div>
-            </div>
-          </div>
-          <span className="text-[10.5px] px-2 py-0.5 bg-emerald-100 text-emerald-800 rounded font-bold font-mono">
-            {contractInfo.location || "Muara Berau"}
-          </span>
-        </div>
+        <OrderClientContractBanner
+          contractInfo={contractInfo}
+          selectedService={selectedService}
+          isPbm={isPbm}
+          isCustoms={isCustoms}
+          isRkbm={isRkbm}
+          isFenderMooring={isFenderMooring}
+        />
       )}
-    </div>
+    </OrderSectionCard>
   );
 };

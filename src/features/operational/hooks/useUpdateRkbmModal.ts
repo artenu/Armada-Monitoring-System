@@ -1,55 +1,77 @@
-import { useState, type SubmitEvent } from "react";
-import type { OrderItem, OperationalUpdatePayload } from "@/types";
+import { useState, useEffect, type SubmitEvent } from "react";
+import type { OrderStatus } from "@/types";
 import {
   getMasterAgentList,
   getMasterLocationList,
 } from "@/data/operational-data";
+import { masterService } from "@/features/master/services/master-service";
 import {
-  isPbmService,
   isRkbmService,
-  isCustomsService,
-} from "@/data/mock-data";
-
-interface UseUpdateRkbmModalProps {
-  order: OrderItem;
-  onClose: () => void;
-  onSave: (orderId: string, payload: OperationalUpdatePayload) => void;
-}
+  isFenderMooringService,
+} from "@/data/service-constants";
+import { uploadOrKeep } from "@/lib/file-storage";
+import { useAuthStore } from "@/stores/auth-store";
+import { DEFAULT_OPERATIONAL_AGENT } from "@/features/operational/constants/operational-constants";
+import type { UseUpdateRkbmModalProps } from "@/types/Operational/operationalTypes";
+import {
+  buildNextPositionHistory,
+  determineFenderMooringType,
+  isInBillingStage,
+} from "../utils/operational-utils";
 
 export const useUpdateRkbmModal = ({
   order,
   onClose,
   onSave,
 }: UseUpdateRkbmModalProps) => {
-  const [locationList] = useState<string[]>(() => getMasterLocationList());
-  const [agentList] = useState<string[]>(() => getMasterAgentList());
+  const [locationList, setLocationList] = useState<string[]>(() =>
+    getMasterLocationList(),
+  );
+  const [agentList, setAgentList] = useState<string[]>(() =>
+    getMasterAgentList(),
+  );
+
+  useEffect(() => {
+    void masterService.preloadAllMasterData().then(() => {
+      setLocationList(getMasterLocationList());
+      setAgentList(getMasterAgentList());
+    });
+  }, []);
 
   const isRkbm = isRkbmService(order.service);
-  const isPbm = isPbmService(order.service);
-  const isCustoms = isCustomsService(order.service);
+  const isFenderMooring = isFenderMooringService(order.service);
+
   // Koordinasi Lapangan
   const [captainPhone, setCaptainPhone] = useState<string>(
     order.captainPhone || "",
   );
   const [agent, setAgent] = useState<string>(
-    order.agent || "PT DUTA LINTAS SAMUDERA",
+    order.agent || DEFAULT_OPERATIONAL_AGENT,
+  );
+  const [agentPhone, setAgentPhone] = useState<string>(
+    order.agentPhone || "",
+  );
+  const [mooringPic, setMooringPic] = useState<string>(
+    order.mooringPic || "",
   );
 
   // Logika adaptif berdasarkan pilihan Sales
   const showMuat =
     !isRkbm ||
     order.rkbmType === "Muat" ||
+    order.rkbmType === "Muat / Bongkar" ||
     order.rkbmType === "Muat & Bongkar" ||
     !order.rkbmType;
 
   const showBongkar =
     !isRkbm ||
     order.rkbmType === "Bongkar" ||
+    order.rkbmType === "Muat / Bongkar" ||
     order.rkbmType === "Muat & Bongkar" ||
     !order.rkbmType;
 
-  // Posisi & Jadwal Lapangan
-  const [position, setPosition] = useState<string>(order.position || "Kalaq");
+  // Posisi & Jadwal Lapangan (default lokasi kosong sesuai MOM)
+  const [position, setPosition] = useState<string>(order.position || "");
   const [positionUpdatedAt, setPositionUpdatedAt] = useState<string>(
     order.positionUpdatedAt || new Date().toISOString().slice(0, 16),
   );
@@ -83,21 +105,40 @@ export const useUpdateRkbmModal = ({
     order.dischargeEndDate || order.vesselCompleteDate || "",
   );
 
-  const [finalDsr, setFinalDsr] = useState<string>(
-    order.finalDsr ? String(order.finalDsr) : "",
-  );
   const [operationalNotes, setOperationalNotes] = useState<string>(
     order.operationalNotes || "",
   );
 
-  // Dokumen Operasional: Checkbox Saja
-  const [hasSkab, setHasSkab] = useState<boolean>(Boolean(order.hasSkab));
-  const [hasSkb, setHasSkb] = useState<boolean>(Boolean(order.hasSkb));
+  // Dokumen Operasional: Checklist otomatis berdasarkan file yang diunggah
+  const [hasSkab, setHasSkab] = useState<boolean>(Boolean(order.skabFileName));
+  const [hasSkb, setHasSkb] = useState<boolean>(Boolean(order.skbFileName));
   const [hasRoyalty, setHasRoyalty] = useState<boolean>(
-    Boolean(order.hasRoyalty),
+    Boolean(order.royaltyFileName),
   );
-  const [hasLhv, setHasLhv] = useState<boolean>(Boolean(order.hasLhv));
-  const [hasBo, setHasBo] = useState<boolean>(Boolean(order.hasBo));
+  const [hasLhv, setHasLhv] = useState<boolean>(Boolean(order.lhvFileName));
+  const [hasBo, setHasBo] = useState<boolean>(Boolean(order.boFileName));
+  const [hasDsr, setHasDsr] = useState<boolean>(Boolean(order.dsrFileName));
+  const [docFiles, setDocFiles] = useState<Record<string, File | null>>({});
+
+  const docCheckSetters: Record<
+    string,
+    { setter: (value: boolean) => void; existing?: string }
+  > = {
+    hasSkab: { setter: setHasSkab, existing: order.skabFileName },
+    hasSkb: { setter: setHasSkb, existing: order.skbFileName },
+    hasRoyalty: { setter: setHasRoyalty, existing: order.royaltyFileName },
+    hasLhv: { setter: setHasLhv, existing: order.lhvFileName },
+    hasBo: { setter: setHasBo, existing: order.boFileName },
+    hasDsr: { setter: setHasDsr, existing: order.dsrFileName },
+  };
+
+  const handleDocFileChange = (key: string, file: File | null) => {
+    setDocFiles((prev) => ({ ...prev, [key]: file }));
+    const target = docCheckSetters[key];
+    if (target) {
+      target.setter(Boolean(file || target.existing));
+    }
+  };
 
   // Berkas Trigger Finance (MOM Part 2)
   // RKBM
@@ -106,6 +147,10 @@ export const useUpdateRkbmModal = ({
   // PBM (5 Dokumen Wajib)
   const [sofFile, setSofFile] = useState<File | null>(null);
   const [fenderFile, setFenderFile] = useState<File | null>(null);
+  const [mooringReportFile, setMooringReportFile] = useState<File | null>(null);
+  const [mooringJobOrderFile, setMooringJobOrderFile] = useState<File | null>(
+    null,
+  );
   const [staleweightFile, setStaleweightFile] = useState<File | null>(null);
   const [finalDsrFile, setFinalDsrFile] = useState<File | null>(null);
   const [noDamageFile, setNoDamageFile] = useState<File | null>(null);
@@ -113,144 +158,233 @@ export const useUpdateRkbmModal = ({
   const [pebFile, setPebFile] = useState<File | null>(null);
   const [cooFile, setCooFile] = useState<File | null>(null);
 
-  const handleSubmit = (e: SubmitEvent<HTMLFormElement>) => {
+  const [isSaving, setIsSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+
+  const handleSubmit = async (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
-
-    const parsedDsr = finalDsr.trim()
-      ? parseFloat(finalDsr.replace(/\./g, "").replace(",", "."))
-      : undefined;
-
-    // Evaluasi Trigger Finance otomatis & Deteksi Tipe RKBM
-    let isFinanceReady = false;
-    let determinedRkbmType: "Muat" | "Bongkar" | "Muat & Bongkar" =
-      order.rkbmType || "Muat";
-
-    if (isRkbm) {
-      const hasMuat = Boolean(
-        rkbmMuatFile || order.rkbmMuatDocName || order.rkbmDocName,
-      );
-      const hasBongkar = Boolean(rkbmBongkarFile || order.rkbmBongkarDocName);
-
-      if (hasMuat && hasBongkar) {
-        determinedRkbmType = "Muat & Bongkar";
-        isFinanceReady = true;
-      } else if (hasBongkar && !hasMuat) {
-        determinedRkbmType = "Bongkar";
-        isFinanceReady = true;
-      } else if (hasMuat && !hasBongkar) {
-        determinedRkbmType = "Muat";
-        isFinanceReady = true;
-      } else {
-        isFinanceReady = false;
-      }
-    } else if (isPbm) {
-      const hasSof = Boolean(sofFile || order.sofDocName);
-      const hasFender = Boolean(fenderFile || order.fenderDocName);
-      const hasStaleweight = Boolean(
-        staleweightFile || order.staleweightDocName,
-      );
-      const hasFinalDsrDoc = Boolean(finalDsrFile || order.finalDsrDocName);
-      const hasNoDamage = Boolean(noDamageFile || order.noDamageDocName);
-      isFinanceReady =
-        hasSof && hasFender && hasStaleweight && hasFinalDsrDoc && hasNoDamage;
-    } else if (isCustoms) {
-      const hasPeb = Boolean(pebFile || order.pebDocName);
-      const hasCoo = Boolean(cooFile || order.cooDocName);
-      if (order.includeCoo) {
-        isFinanceReady = hasPeb && hasCoo;
-      } else {
-        isFinanceReady = hasPeb;
-      }
+    if (isSaving) {
+      return;
     }
 
-    const calculatedStatus = isFinanceReady
-      ? "Siap Ditagihkan"
-      : order.status === "Siap Ditagihkan" || order.status === "Lunas"
-        ? order.status
-        : "Proses Muat";
+    const determinedRkbmType:
+      | "Muat / Bongkar"
+      | "Muat & Bongkar"
+      | "Muat"
+      | "Bongkar" = order.rkbmType || "Muat / Bongkar";
 
-    onSave(order.id, {
-      position: position.trim(),
-      positionUpdatedAt: positionUpdatedAt || undefined,
-      commencedDate: commencedDate || undefined,
-      completedDate: completedDate || undefined,
-      etaPol: etaPol || undefined,
-      etaPod: etaPod || undefined,
-      loadingStartDate: loadingStartDate || undefined,
-      loadingEndDate: loadingEndDate || undefined,
-      dischargeStartDate: dischargeStartDate || undefined,
-      dischargeEndDate: dischargeEndDate || undefined,
-      loadingDate: loadingStartDate || undefined,
-      vesselCompleteDate:
-        completedDate || dischargeEndDate || loadingEndDate || undefined,
-      finalDsr: isNaN(parsedDsr as number) ? undefined : parsedDsr,
-      operationalNotes: operationalNotes.trim(),
-      hasSkab,
-      hasSkb,
-      hasRoyalty,
-      hasLhv,
-      hasBo,
-      rkbmNo: order.rkbmNo || "-",
-      captainPhone: captainPhone.trim(),
-      agent: agent.trim(),
-      bargeNomination: order.bargeNomination,
-      shipmentType: order.shipmentType,
-      status: calculatedStatus,
-      rkbmType: isRkbm ? determinedRkbmType : order.rkbmType,
+    const determinedFenderMooringType = isFenderMooring
+      ? determineFenderMooringType({
+          fallbackType: order.fenderMooringType,
+          hasFenderFile: Boolean(fenderFile),
+          hasFenderExisting: Boolean(order.fenderDocName),
+          hasMooringReportFile: Boolean(mooringReportFile),
+          hasMooringReportExisting: Boolean(
+            order.mooringReportDocName || order.mooringDocName,
+          ),
+          hasMooringJobOrderFile: Boolean(mooringJobOrderFile),
+          hasMooringJobOrderExisting: Boolean(order.mooringJobOrderDocName),
+        })
+      : order.fenderMooringType || "Fender & Mooring";
+    // Simpan Update Ops tetap di tahap Operasional ("Proses Muat") hingga user klik Selesai Muat/Bongkar.
+    const calculatedStatus: OrderStatus = isInBillingStage(order.status)
+      ? order.status
+      : "Proses Muat";
 
-      // Dokumen Trigger RKBM
-      rkbmMuatDocName: rkbmMuatFile
-        ? rkbmMuatFile.name
-        : order.rkbmMuatDocName || order.rkbmDocName,
-      rkbmMuatDocUrl: rkbmMuatFile
-        ? URL.createObjectURL(rkbmMuatFile)
-        : order.rkbmMuatDocUrl || order.rkbmDocUrl,
-      rkbmBongkarDocName: rkbmBongkarFile
-        ? rkbmBongkarFile.name
-        : order.rkbmBongkarDocName,
-      rkbmBongkarDocUrl: rkbmBongkarFile
-        ? URL.createObjectURL(rkbmBongkarFile)
-        : order.rkbmBongkarDocUrl,
-
-      // Dokumen Trigger PBM
-      sofDocName: sofFile ? sofFile.name : order.sofDocName,
-      sofDocUrl: sofFile ? URL.createObjectURL(sofFile) : order.sofDocUrl,
-      fenderDocName: fenderFile ? fenderFile.name : order.fenderDocName,
-      fenderDocUrl: fenderFile
-        ? URL.createObjectURL(fenderFile)
-        : order.fenderDocUrl,
-      staleweightDocName: staleweightFile
-        ? staleweightFile.name
-        : order.staleweightDocName,
-      staleweightDocUrl: staleweightFile
-        ? URL.createObjectURL(staleweightFile)
-        : order.staleweightDocUrl,
-      finalDsrDocName: finalDsrFile ? finalDsrFile.name : order.finalDsrDocName,
-      finalDsrDocUrl: finalDsrFile
-        ? URL.createObjectURL(finalDsrFile)
-        : order.finalDsrDocUrl,
-      noDamageDocName: noDamageFile ? noDamageFile.name : order.noDamageDocName,
-      noDamageDocUrl: noDamageFile
-        ? URL.createObjectURL(noDamageFile)
-        : order.noDamageDocUrl,
-
-      // Dokumen Trigger Kepabeanan & COO
-      pebDocName: pebFile ? pebFile.name : order.pebDocName,
-      pebDocUrl: pebFile ? URL.createObjectURL(pebFile) : order.pebDocUrl,
-      cooDocName: cooFile ? cooFile.name : order.cooDocName,
-      cooDocUrl: cooFile ? URL.createObjectURL(cooFile) : order.cooDocUrl,
+    // Catat log perpindahan lokasi selama pengerjaan (MOM 25 Nov Poin 7)
+    const trimmedPosition = position.trim();
+    const timestampValue =
+      positionUpdatedAt || new Date().toISOString().slice(0, 16);
+    const currentUser = useAuthStore.getState().user;
+    const nextPositionHistory = buildNextPositionHistory({
+      order,
+      trimmedPosition,
+      timestampValue,
+      notes: operationalNotes.trim(),
+      updatedBy: currentUser?.name,
     });
 
-    onClose();
+    setIsSaving(true);
+    setSaveError(null);
+
+    let docs: Record<string, { name?: string; url?: string }>;
+    try {
+      const [
+        rkbmMuat,
+        rkbmBongkar,
+        sof,
+        fender,
+        mooringReport,
+        mooringJobOrder,
+        staleweight,
+        finalDsrDoc,
+        noDamage,
+        peb,
+        coo,
+        skabDoc,
+        skbDoc,
+        royaltyDoc,
+        lhvDoc,
+        boDoc,
+        dsrDoc,
+      ] = await Promise.all([
+        uploadOrKeep(
+          rkbmMuatFile,
+          order.rkbmMuatDocName || order.rkbmDocName,
+          order.rkbmMuatDocUrl || order.rkbmDocUrl,
+        ),
+        uploadOrKeep(
+          rkbmBongkarFile,
+          order.rkbmBongkarDocName,
+          order.rkbmBongkarDocUrl,
+        ),
+        uploadOrKeep(sofFile, order.sofDocName, order.sofDocUrl),
+        uploadOrKeep(fenderFile, order.fenderDocName, order.fenderDocUrl),
+        uploadOrKeep(
+          mooringReportFile,
+          order.mooringReportDocName || order.mooringDocName,
+          order.mooringReportDocUrl || order.mooringDocUrl,
+        ),
+        uploadOrKeep(
+          mooringJobOrderFile,
+          order.mooringJobOrderDocName,
+          order.mooringJobOrderDocUrl,
+        ),
+        uploadOrKeep(
+          staleweightFile,
+          order.staleweightDocName,
+          order.staleweightDocUrl,
+        ),
+        uploadOrKeep(finalDsrFile, order.finalDsrDocName, order.finalDsrDocUrl),
+        uploadOrKeep(noDamageFile, order.noDamageDocName, order.noDamageDocUrl),
+        uploadOrKeep(pebFile, order.pebDocName, order.pebDocUrl),
+        uploadOrKeep(cooFile, order.cooDocName, order.cooDocUrl),
+        uploadOrKeep(docFiles.hasSkab ?? null, order.skabFileName, order.skabFileUrl),
+        uploadOrKeep(docFiles.hasSkb ?? null, order.skbFileName, order.skbFileUrl),
+        uploadOrKeep(docFiles.hasRoyalty ?? null, order.royaltyFileName, order.royaltyFileUrl),
+        uploadOrKeep(docFiles.hasLhv ?? null, order.lhvFileName, order.lhvFileUrl),
+        uploadOrKeep(docFiles.hasBo ?? null, order.boFileName, order.boFileUrl),
+        uploadOrKeep(docFiles.hasDsr ?? null, order.dsrFileName, order.dsrFileUrl),
+      ]);
+      docs = {
+        rkbmMuat,
+        rkbmBongkar,
+        sof,
+        fender,
+        mooringReport,
+        mooringJobOrder,
+        staleweight,
+        finalDsrDoc,
+        noDamage,
+        peb,
+        coo,
+        skabDoc,
+        skbDoc,
+        royaltyDoc,
+        lhvDoc,
+        boDoc,
+        dsrDoc,
+      };
+    } catch (err) {
+      console.error("Gagal mengunggah berkas operasional:", err);
+      setSaveError("Gagal mengunggah berkas. Silakan coba lagi.");
+      setIsSaving(false);
+      return;
+    }
+
+    try {
+      const result = await onSave(
+        order.id,
+        {
+          position: trimmedPosition,
+          positionUpdatedAt: timestampValue,
+          positionHistory: nextPositionHistory,
+          commencedDate: commencedDate || undefined,
+        completedDate: completedDate || undefined,
+        etaPol: etaPol || undefined,
+        etaPod: etaPod || undefined,
+        loadingStartDate: loadingStartDate || undefined,
+        loadingEndDate: loadingEndDate || undefined,
+        dischargeStartDate: dischargeStartDate || undefined,
+        dischargeEndDate: dischargeEndDate || undefined,
+        loadingDate: loadingStartDate || undefined,
+        vesselCompleteDate: order.vesselCompleteDate,
+        operationalNotes: operationalNotes.trim(),
+        hasSkab,
+        hasSkb,
+        hasRoyalty,
+        hasLhv,
+        hasBo,
+        hasDsr,
+        captainPhone: captainPhone.trim(),
+        agent: agent.trim(),
+        agentPhone: agentPhone.trim(),
+        bargeNomination: order.bargeNomination,
+        shipmentType: order.shipmentType,
+        status: calculatedStatus,
+        rkbmType: isRkbm ? determinedRkbmType : order.rkbmType,
+        fenderMooringType: isFenderMooring
+          ? determinedFenderMooringType
+          : order.fenderMooringType,
+        mooringPic: mooringPic.trim(),
+        fenderDocName: docs.fender.name,
+        fenderDocUrl: docs.fender.url,
+        mooringReportDocName: docs.mooringReport.name,
+        mooringReportDocUrl: docs.mooringReport.url,
+        mooringJobOrderDocName: docs.mooringJobOrder.name,
+        mooringJobOrderDocUrl: docs.mooringJobOrder.url,
+        mooringDocName: docs.mooringReport.name || docs.mooringJobOrder.name,
+        mooringDocUrl: docs.mooringReport.url || docs.mooringJobOrder.url,
+
+        // Dokumen Trigger RKBM
+        rkbmMuatDocName: docs.rkbmMuat.name,
+        rkbmMuatDocUrl: docs.rkbmMuat.url,
+        rkbmBongkarDocName: docs.rkbmBongkar.name,
+        rkbmBongkarDocUrl: docs.rkbmBongkar.url,
+
+        // Dokumen Trigger PBM
+        sofDocName: docs.sof.name,
+        sofDocUrl: docs.sof.url,
+        staleweightDocName: docs.staleweight.name,
+        staleweightDocUrl: docs.staleweight.url,
+        finalDsrDocName: docs.finalDsrDoc.name,
+        finalDsrDocUrl: docs.finalDsrDoc.url,
+        noDamageDocName: docs.noDamage.name,
+        noDamageDocUrl: docs.noDamage.url,
+
+        // Dokumen Trigger Kepabeanan & COO
+        pebDocName: docs.peb.name,
+        pebDocUrl: docs.peb.url,
+        cooDocName: docs.coo.name,
+        cooDocUrl: docs.coo.url,
+
+        // Checklist Dokumen Opsional RKBM
+        skabFileName: docs.skabDoc.name,
+        skabFileUrl: docs.skabDoc.url,
+        skbFileName: docs.skbDoc.name,
+        skbFileUrl: docs.skbDoc.url,
+        royaltyFileName: docs.royaltyDoc.name,
+        royaltyFileUrl: docs.royaltyDoc.url,
+        lhvFileName: docs.lhvDoc.name,
+        lhvFileUrl: docs.lhvDoc.url,
+        boFileName: docs.boDoc.name,
+        boFileUrl: docs.boDoc.url,
+        dsrFileName: docs.dsrDoc.name,
+        dsrFileUrl: docs.dsrDoc.url,
+        },
+      );
+
+      if (result !== false) {
+        onClose();
+      }
+    } finally {
+      setIsSaving(false);
+    }
   };
 
-  const agentOptions = [
-    { label: "Pilih Agen Kapal", value: "" },
-    ...agentList.map((ag) => ({ label: ag, value: ag })),
-  ];
+  const agentOptions = [...agentList.map((ag) => ({ label: ag, value: ag }))];
 
   const positionOptions = [
-    { label: "Pilih Posisi Terkini", value: "" },
     ...locationList.map((pos) => ({ label: pos, value: pos })),
     ...(position && !locationList.includes(position)
       ? [{ label: position, value: position }]
@@ -258,10 +392,14 @@ export const useUpdateRkbmModal = ({
   ];
 
   return {
+    isSaving,
+    saveError,
     captainPhone,
     setCaptainPhone,
     agent,
     setAgent,
+    agentPhone,
+    setAgentPhone,
     showMuat,
     showBongkar,
     position,
@@ -284,8 +422,6 @@ export const useUpdateRkbmModal = ({
     setDischargeStartDate,
     dischargeEndDate,
     setDischargeEndDate,
-    finalDsr,
-    setFinalDsr,
     operationalNotes,
     setOperationalNotes,
     hasSkab,
@@ -298,6 +434,10 @@ export const useUpdateRkbmModal = ({
     setHasLhv,
     hasBo,
     setHasBo,
+    hasDsr,
+    setHasDsr,
+    docFiles,
+    handleDocFileChange,
     // File Triggers
     rkbmMuatFile,
     setRkbmMuatFile,
@@ -320,6 +460,12 @@ export const useUpdateRkbmModal = ({
     handleSubmit,
     agentOptions,
     positionOptions,
+    mooringReportFile,
+    setMooringReportFile,
+    mooringJobOrderFile,
+    setMooringJobOrderFile,
+    mooringPic,
+    setMooringPic,
   };
 };
 

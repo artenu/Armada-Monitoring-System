@@ -1,5 +1,6 @@
 import { FileText } from "lucide-react";
 import { cn } from "@/utils/cn";
+import { useFileUrl } from "@/lib/file-storage";
 import type { DocumentViewerProps } from "@/types/components/ui/uiTypes";
 
 // Helper deteksi apakah format berkas berupa gambar
@@ -17,13 +18,16 @@ const checkIsImage = (url?: string | null, fileName?: string): boolean => {
 };
 
 export const DocumentViewer = ({
-  url,
+  url: storedUrl,
   fileName,
   title = "Pratinjau Dokumen",
   alt = "Pratinjau Dokumen",
   className,
   heightClass = "h-[600px] sm:h-[620px]",
 }: DocumentViewerProps) => {
+  // Ubah referensi berkas tersimpan (local-file://) menjadi URL yang bisa ditampilkan
+  const url = useFileUrl(storedUrl);
+
   // 1. Tampilan jika berkas kosong
   if (!url) {
     return (
