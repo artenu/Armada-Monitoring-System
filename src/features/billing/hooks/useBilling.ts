@@ -7,14 +7,12 @@ import type {
   InvoicePayload,
   InvoicePaymentOption,
 } from "@/types";
+import { getErrorMessage } from "@/utils/error";
 import {
   getBillingOrders,
   computeBillingStats,
   filterBillingOrders,
 } from "@/features/billing/utils/billing-utils";
-
-const getErrorMessage = (err: unknown, fallback: string) =>
-  err instanceof Error && err.message ? err.message : fallback;
 
 export const useBilling = () => {
   const {
@@ -152,5 +150,6 @@ export const useBilling = () => {
     handleProcessInvoice,
     handleMarkAsReceived,
     handleConfirmPayment,
+    refreshOrders: fetchOrders,
   };
 };

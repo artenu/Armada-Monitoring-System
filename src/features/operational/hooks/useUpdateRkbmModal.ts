@@ -1,5 +1,5 @@
 import { useState, useEffect, type SubmitEvent } from "react";
-import type { OrderItem, OrderStatus, OperationalUpdatePayload } from "@/types";
+import type { OrderStatus } from "@/types";
 import {
   getMasterAgentList,
   getMasterLocationList,
@@ -11,16 +11,13 @@ import {
 } from "@/data/service-constants";
 import { uploadOrKeep } from "@/lib/file-storage";
 import { useAuthStore } from "@/stores/auth-store";
-import { isInBillingStage } from "../utils/operational-utils";
-
-interface UseUpdateRkbmModalProps {
-  order: OrderItem;
-  onClose: () => void;
-  onSave: (
-    orderId: string,
-    payload: OperationalUpdatePayload,
-  ) => Promise<boolean> | boolean;
-}
+import { DEFAULT_OPERATIONAL_AGENT } from "@/features/operational/constants/operational-constants";
+import type { UseUpdateRkbmModalProps } from "@/types/Operational/operationalTypes";
+import {
+  buildNextPositionHistory,
+  determineFenderMooringType,
+  isInBillingStage,
+} from "../utils/operational-utils";
 
 export const useUpdateRkbmModal = ({
   order,
@@ -49,7 +46,7 @@ export const useUpdateRkbmModal = ({
     order.captainPhone || "",
   );
   const [agent, setAgent] = useState<string>(
-    order.agent || "PT DUTA LINTAS SAMUDERA",
+    order.agent || DEFAULT_OPERATIONAL_AGENT,
   );
   const [agentPhone, setAgentPhone] = useState<string>(
     order.agentPhone || "",
@@ -170,45 +167,25 @@ export const useUpdateRkbmModal = ({
       return;
     }
 
-    // Deteksi Tipe RKBM & Fender/Mooring berdasarkan dokumen
-    let determinedRkbmType:
+    const determinedRkbmType:
       | "Muat / Bongkar"
       | "Muat & Bongkar"
       | "Muat"
       | "Bongkar" = order.rkbmType || "Muat / Bongkar";
 
-    let determinedFenderMooringType: "Fender" | "Mooring" | "Fender & Mooring" =
-      order.fenderMooringType || "Fender & Mooring";
-
-    if (isRkbm) {
-      const targetType = order.rkbmType || "Muat / Bongkar";
-      if (targetType === "Muat") {
-        determinedRkbmType = "Muat";
-      } else if (targetType === "Bongkar") {
-        determinedRkbmType = "Bongkar";
-      } else if (targetType === "Muat / Bongkar") {
-        determinedRkbmType = "Muat / Bongkar";
-      } else {
-        determinedRkbmType = "Muat & Bongkar";
-      }
-    } else if (isFenderMooring) {
-      const hasFender = Boolean(fenderFile || order.fenderDocName);
-      const hasMooringReport = Boolean(
-        mooringReportFile || order.mooringReportDocName || order.mooringDocName,
-      );
-      const hasMooringJobOrder = Boolean(
-        mooringJobOrderFile || order.mooringJobOrderDocName,
-      );
-      const hasMooring = hasMooringReport || hasMooringJobOrder;
-
-      if (hasFender && hasMooring) {
-        determinedFenderMooringType = "Fender & Mooring";
-      } else if (hasMooring && !hasFender) {
-        determinedFenderMooringType = "Mooring";
-      } else if (hasFender && !hasMooring) {
-        determinedFenderMooringType = "Fender";
-      }
-    }
+    const determinedFenderMooringType = isFenderMooring
+      ? determineFenderMooringType({
+          fallbackType: order.fenderMooringType,
+          hasFenderFile: Boolean(fenderFile),
+          hasFenderExisting: Boolean(order.fenderDocName),
+          hasMooringReportFile: Boolean(mooringReportFile),
+          hasMooringReportExisting: Boolean(
+            order.mooringReportDocName || order.mooringDocName,
+          ),
+          hasMooringJobOrderFile: Boolean(mooringJobOrderFile),
+          hasMooringJobOrderExisting: Boolean(order.mooringJobOrderDocName),
+        })
+      : order.fenderMooringType || "Fender & Mooring";
     // Simpan Update Ops tetap di tahap Operasional ("Proses Muat") hingga user klik Selesai Muat/Bongkar.
     const calculatedStatus: OrderStatus = isInBillingStage(order.status)
       ? order.status
@@ -219,35 +196,13 @@ export const useUpdateRkbmModal = ({
     const timestampValue =
       positionUpdatedAt || new Date().toISOString().slice(0, 16);
     const currentUser = useAuthStore.getState().user;
-    const existingHistory = [...(order.positionHistory || [])];
-    if (
-      trimmedPosition &&
-      existingHistory.length === 0 &&
-      order.position &&
-      order.position !== trimmedPosition
-    ) {
-      existingHistory.push({
-        position: order.position,
-        timestamp: order.positionUpdatedAt || order.startDate || timestampValue,
-        notes: order.operationalNotes || undefined,
-      });
-    }
-    const lastEntry = existingHistory[existingHistory.length - 1];
-    const nextPositionHistory =
-      trimmedPosition &&
-      (!lastEntry ||
-        lastEntry.position !== trimmedPosition ||
-        lastEntry.timestamp !== timestampValue)
-        ? [
-            ...existingHistory,
-            {
-              position: trimmedPosition,
-              timestamp: timestampValue,
-              notes: operationalNotes.trim() || undefined,
-              updatedBy: currentUser?.name,
-            },
-          ]
-        : existingHistory;
+    const nextPositionHistory = buildNextPositionHistory({
+      order,
+      trimmedPosition,
+      timestampValue,
+      notes: operationalNotes.trim(),
+      updatedBy: currentUser?.name,
+    });
 
     setIsSaving(true);
     setSaveError(null);

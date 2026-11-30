@@ -1,5 +1,20 @@
-import { useState, useMemo, useEffect, useCallback, type SubmitEvent, type ChangeEvent } from "react";
+import {
+  useState,
+  useMemo,
+  useEffect,
+  useCallback,
+  type SubmitEvent,
+} from "react";
+import type { AxiosError } from "axios";
 import type { ProcessInvoiceModalProps } from "@/types";
+import type {
+  CreateOrderInvoicePayload,
+  InvoiceDetail,
+  InvoiceNumberCheckResult,
+} from "@/types/finance/financeTypes";
+import { billingService } from "@/features/billing/services/billing-service";
+import { toast } from "@/stores/toast-store";
+import { getErrorMessage } from "@/utils/error";
 import {
   calculatePnbp,
   getContractRateByCustomerAndService,
@@ -14,64 +29,18 @@ import { readMasterStore } from "@/data/master-storage";
 import { uploadOrKeep } from "@/lib/file-storage";
 import { fetchLiveUsdToIdr } from "@/lib/exchange-rate";
 import { getAutoPrivateJettyMatch } from "@/features/jobs/utils/create-order-modal-utils";
-
-const formatInvoiceDateDdMmYyyy = (isoDate: string): string => {
-  const parts = isoDate.split("-");
-  if (parts.length === 3) {
-    return `${parts[2]}${parts[1]}${parts[0]}`;
-  }
-  const now = new Date();
-  const dd = String(now.getDate()).padStart(2, "0");
-  const mm = String(now.getMonth() + 1).padStart(2, "0");
-  const yyyy = String(now.getFullYear());
-  return `${dd}${mm}${yyyy}`;
-};
-
-const resolveCustomerCode = (
-  customerName: string,
-  fallbackContractId?: string,
-): string => {
-  const customers = readMasterStore().customer || [];
-  const q = customerName.trim().toLowerCase();
-  const matched = customers.find(
-    (c) =>
-      c.nama.trim().toLowerCase() === q ||
-      c.kode.trim().toLowerCase() === q ||
-      c.namaLengkap?.trim().toLowerCase() === q,
-  );
-  if (matched?.kode) {
-    return matched.kode.toUpperCase();
-  }
-  if (fallbackContractId) {
-    return fallbackContractId.toUpperCase();
-  }
-  const tokens = customerName.trim().split(/\s+/);
-  return (tokens[tokens.length - 1] || "CUST").toUpperCase();
-};
-
-const buildDefaultInvoiceNo = ({
-  orderId,
-  invoiceDate,
-  customerName,
-  contractCustomerId,
-  entitySuffix,
-}: {
-  orderId: string;
-  invoiceDate: string;
-  customerName: string;
-  contractCustomerId?: string;
-  entitySuffix: "GSB" | "ALI";
-}): string => {
-  const seq = orderId.replace(/\D/g, "").slice(-3).padStart(3, "0");
-  const ddmmyyyy = formatInvoiceDateDdMmYyyy(invoiceDate);
-  const custCode = resolveCustomerCode(customerName, contractCustomerId);
-  return `${seq}/${ddmmyyyy}/${custCode}/${entitySuffix}`;
-};
+import { buildDefaultInvoiceNo } from "@/features/billing/utils/billing-utils";
+import {
+  calculateCustomsInvoiceFees,
+  calculateFenderMooringInvoiceFees,
+  calculateRkbmInvoiceFee,
+} from "@/features/billing/utils/invoice-calculation-utils";
 
 export const useProcessInvoiceModal = ({
   order,
   onClose,
   onSave,
+  onOrderUpdated,
 }: ProcessInvoiceModalProps) => {
   // 1. Tonase Acuan (DSR Final atau Estimasi)
   const tonase = order.finalDsr || order.estimatedTonnage || 0;
@@ -243,202 +212,16 @@ export const useProcessInvoiceModal = ({
     if (!isRkbm) {
       return 0;
     }
-    if (order.rkbmFee !== undefined && !order.rkbmMuatChargeUnit && !order.rkbmBongkarChargeUnit) {
-      return order.rkbmFee;
-    }
-
-    const isSpot = order.rateType === "Spot";
-    const isSpotSingle = isSpot && order.rkbmType !== "Muat & Bongkar";
-    const spotPerTon = order.spotRatePerTon ?? order.customRatePerTon;
-    const spotPerDocRate = order.spotRatePerDoc;
-    const muatDocQty =
-      order.rkbmMuatDocQty ??
-      (order.rkbmType !== "Bongkar" ? order.spotDocQty : undefined) ??
-      1;
-    const bongkarDocQty =
-      order.rkbmBongkarDocQty ??
-      (order.rkbmType === "Bongkar" ? order.spotDocQty : undefined) ??
-      1;
-    const spotLumpsumTotal = order.spotRateLumpsum
-      ? order.spotRateLumpsum * (order.spotLumpsumQty || 1)
-      : undefined;
-
-    if (
-      isSpotSingle &&
-      order.spotRateAmount &&
-      !order.rkbmMuatPerTon &&
-      !order.rkbmMuatFee &&
-      !order.rkbmMuatLumpsum &&
-      !order.rkbmBongkarPerTon &&
-      !order.rkbmBongkarFee &&
-      !order.rkbmBongkarLumpsum &&
-      !spotPerTon &&
-      !spotPerDocRate &&
-      !spotLumpsumTotal
-    ) {
-      return order.spotRateAmount;
-    }
-
-    // 1. Kalkulasi Bagian Muat
-    let calculatedMuat: number;
-    const muatUnit = order.rkbmMuatChargeUnit || order.chargeUnit || "/Document";
-    if (muatUnit === "/MT") {
-      const rateMuatMt =
-        order.rkbmMuatPerTon ??
-        (isSpotSingle ? spotPerTon : undefined) ??
-        (!isSpot ? contract?.rkbmMuatPerTon : undefined) ??
-        250;
-      calculatedMuat = Math.round(tonase * rateMuatMt);
-    } else if (muatUnit === "/Lumpsum") {
-      calculatedMuat =
-        order.rkbmMuatLumpsum ??
-        (isSpotSingle ? spotLumpsumTotal : undefined) ??
-        (!isSpot ? contract?.rkbmMuatLumpsum : undefined) ??
-        15000000;
-    } else {
-      // /Document
-      const muatDocRate =
-        order.rkbmMuatFee ??
-        order.rkbmMuatPerDoc ??
-        (isSpotSingle ? spotPerDocRate : undefined) ??
-        (!isSpot
-          ? contract?.rkbmMuatPerDoc ??
-            (order.polJettyType === "Public"
-              ? contract?.rkbmMuatPublicFee
-              : contract?.rkbmMuatPrivateFee)
-          : undefined) ??
-        350000;
-      calculatedMuat = Math.round(muatDocRate * muatDocQty);
-    }
-
-    // 2. Kalkulasi Bagian Bongkar
-    let calculatedBongkar: number;
-    const bongkarUnit = order.rkbmBongkarChargeUnit || order.chargeUnit || "/Document";
-    if (bongkarUnit === "/MT") {
-      const rateBongkarMt =
-        order.rkbmBongkarPerTon ??
-        (isSpotSingle ? spotPerTon : undefined) ??
-        (!isSpot ? contract?.rkbmBongkarPerTon : undefined) ??
-        50;
-      calculatedBongkar = Math.round(tonase * rateBongkarMt);
-    } else if (bongkarUnit === "/Lumpsum") {
-      calculatedBongkar =
-        order.rkbmBongkarLumpsum ??
-        (isSpotSingle ? spotLumpsumTotal : undefined) ??
-        (!isSpot ? contract?.rkbmBongkarLumpsum : undefined) ??
-        15000000;
-    } else {
-      // /Document
-      const bongkarDocRate =
-        order.rkbmBongkarFee ??
-        order.rkbmBongkarPerDoc ??
-        (isSpotSingle ? spotPerDocRate : undefined) ??
-        (!isSpot
-          ? contract?.rkbmBongkarPerDoc ?? contract?.rkbmBongkarFee
-          : undefined) ??
-        500000;
-      calculatedBongkar = Math.round(bongkarDocRate * bongkarDocQty);
-    }
-
-    if (order.rkbmType === "Bongkar") {
-      return calculatedBongkar;
-    }
-    if (order.rkbmType === "Muat & Bongkar") {
-      return calculatedMuat + calculatedBongkar;
-    }
-    return calculatedMuat;
-  }, [
-    isRkbm,
-    order.rkbmFee,
-    order.rateType,
-    order.rkbmType,
-    order.rkbmMuatChargeUnit,
-    order.rkbmBongkarChargeUnit,
-    order.chargeUnit,
-    order.rkbmMuatFee,
-    order.rkbmMuatPerDoc,
-    order.rkbmMuatDocQty,
-    order.rkbmBongkarFee,
-    order.rkbmBongkarPerDoc,
-    order.rkbmBongkarDocQty,
-    order.rkbmMuatPerTon,
-    order.rkbmBongkarPerTon,
-    order.rkbmMuatLumpsum,
-    order.rkbmBongkarLumpsum,
-    order.spotRatePerTon,
-    order.customRatePerTon,
-    order.spotRatePerDoc,
-    order.spotDocQty,
-    order.spotRateLumpsum,
-    order.spotLumpsumQty,
-    order.spotRateAmount,
-    order.polJettyType,
-    tonase,
-    contract,
-  ]);
+    return calculateRkbmInvoiceFee(order, contract, tonase);
+  }, [isRkbm, order, contract, tonase]);
 
   // D. Fee Kepabeanan & COO (Mendukung Kontrak per Lokasi & Satuan /MT, /Document, /Lumpsum)
-  const kepabeananFee = useMemo(() => {
+  const { kepabeananFee, cooFee } = useMemo(() => {
     if (!isCustoms) {
-      return 0;
+      return { kepabeananFee: 0, cooFee: 0 };
     }
-    if (order.rateType === "Spot") {
-      if (order.kepabeananFee) {
-        return order.kepabeananFee;
-      }
-      if (order.spotRateAmount) {
-        return order.spotRateAmount;
-      }
-    }
-    const unit = order.chargeUnit || contract?.chargeUnit || "/Document";
-    if (unit === "/MT" && contract?.kepabeananPerTon !== undefined) {
-      return Math.round(tonase * contract.kepabeananPerTon);
-    }
-    if (unit === "/Lumpsum" && contract?.kepabeananLumpsum !== undefined) {
-      return contract.kepabeananLumpsum;
-    }
-    const custUpper = order.customer.toUpperCase();
-    return (
-      contract?.kepabeananFee ??
-      (custUpper.includes("AEI") || custUpper.includes("ALFA ENERGI")
-        ? 12000000
-        : 10000000)
-    );
-  }, [
-    isCustoms,
-    order.rateType,
-    order.kepabeananFee,
-    order.spotRateAmount,
-    order.chargeUnit,
-    tonase,
-    contract,
-    order.customer,
-  ]);
-
-  const cooFee = useMemo(() => {
-    if (!isCustoms || !order.includeCoo) {
-      return 0;
-    }
-    if (order.rateType === "Spot" && order.cooFee !== undefined) {
-      return order.cooFee;
-    }
-    const unit = order.chargeUnit || contract?.chargeUnit || "/Document";
-    if (unit === "/MT" && contract?.cooPerTon !== undefined) {
-      return Math.round(tonase * contract.cooPerTon);
-    }
-    if (unit === "/Lumpsum" && contract?.cooLumpsum !== undefined) {
-      return contract.cooLumpsum;
-    }
-    return contract?.cooFee ?? 2000000;
-  }, [
-    isCustoms,
-    order.includeCoo,
-    order.rateType,
-    order.cooFee,
-    order.chargeUnit,
-    tonase,
-    contract,
-  ]);
+    return calculateCustomsInvoiceFees(order, contract, tonase);
+  }, [isCustoms, order, contract, tonase]);
 
   // Fee Fender & Mooring (Acuan Invoice GSB -> Zadin: Fender Rp 500/MT, Mooring Rp 400/MT)
   const zadinFenderContract = useMemo(() => {
@@ -448,88 +231,17 @@ export const useProcessInvoiceModal = ({
     return getContractRateByCustomerAndService("PT ZADIN", order.service);
   }, [isFenderMooring, order.service]);
 
-  const resolveFenderMooringAmount = useMemo(
-    () => (rawFee: number) => {
-      if (
-        rawFee > 0 &&
-        rawFee <= 5000 &&
-        tonase > 0 &&
-        (order.chargeUnit || contract?.chargeUnit) !== "/Lumpsum"
-      ) {
-        return Math.round(tonase * rawFee);
-      }
-      return rawFee;
-    },
-    [tonase, order.chargeUnit, contract?.chargeUnit],
-  );
-
-  const fenderFee = useMemo(() => {
-    if (!isFenderMooring || order.fenderMooringType === "Mooring") {
-      return 0;
-    }
-    return resolveFenderMooringAmount(
-      order.fenderFee ??
-        contract?.fenderFee ??
-        zadinFenderContract?.fenderFee ??
-        500,
-    );
-  }, [
-    isFenderMooring,
-    order.fenderMooringType,
-    order.fenderFee,
-    contract?.fenderFee,
-    zadinFenderContract?.fenderFee,
-    resolveFenderMooringAmount,
-  ]);
-
-  const mooringFee = useMemo(() => {
-    if (!isFenderMooring || order.fenderMooringType === "Fender") {
-      return 0;
-    }
-    return resolveFenderMooringAmount(
-      order.mooringFee ??
-        contract?.mooringFee ??
-        zadinFenderContract?.mooringFee ??
-        400,
-    );
-  }, [
-    isFenderMooring,
-    order.fenderMooringType,
-    order.mooringFee,
-    contract?.mooringFee,
-    zadinFenderContract?.mooringFee,
-    resolveFenderMooringAmount,
-  ]);
-
-  const fenderMooringFee = useMemo(() => {
+  const { fenderFee, mooringFee, fenderMooringFee } = useMemo(() => {
     if (!isFenderMooring) {
-      return 0;
+      return { fenderFee: 0, mooringFee: 0, fenderMooringFee: 0 };
     }
-    if (order.fenderMooringType === "Fender") {
-      return fenderFee;
-    }
-    if (order.fenderMooringType === "Mooring") {
-      return mooringFee;
-    }
-    if (fenderFee > 0 || mooringFee > 0) {
-      return fenderFee + mooringFee;
-    }
-    if (order.fenderMooringFee !== undefined) {
-      return resolveFenderMooringAmount(order.fenderMooringFee);
-    }
-    return resolveFenderMooringAmount(
-      contract?.fenderMooringFee ?? zadinFenderContract?.fenderMooringFee ?? 900,
-    );
-  }, [
-    isFenderMooring,
-    order.fenderMooringType,
-    order.fenderMooringFee,
-    fenderFee,
-    mooringFee,
-    contract?.fenderMooringFee,
-    zadinFenderContract?.fenderMooringFee,
-    resolveFenderMooringAmount,
-  ]);
+    return calculateFenderMooringInvoiceFees({
+      order,
+      contract,
+      zadinContract: zadinFenderContract,
+      tonase,
+    });
+  }, [isFenderMooring, order, contract, zadinFenderContract, tonase]);
 
   // E. Subtotal Seluruh Jasa (DPP)
   // Subtotal Seluruh Jasa (DPP)
@@ -559,14 +271,29 @@ export const useProcessInvoiceModal = ({
     fenderMooringFee,
   ]);
 
-  // F. PPN 11% (Math.floor) & PPh 23 (2%) Otomatis di Belakang Layar
-  const includePph23 = order.includePph23 ?? true;
+  // F. PPN 11% (Math.floor - preview sesuai server) & PPh 23 (2%)
+  const [includePph23, setIncludePph23] = useState<boolean>(
+    order.includePph23 ?? true,
+  );
+  const [customSubtotalInput, setCustomSubtotalInput] = useState<string>("");
+
+  const effectiveSubtotalJasa = useMemo(() => {
+    const trimmed = customSubtotalInput.trim();
+    if (trimmed !== "") {
+      const parsed = Number(trimmed.replace(/[^\d.-]/g, ""));
+      if (Number.isFinite(parsed) && parsed >= 0) {
+        return parsed;
+      }
+    }
+    return subtotalJasa;
+  }, [customSubtotalInput, subtotalJasa]);
+
   const ppn = useMemo(() => {
-    return Math.floor(subtotalJasa * 0.11);
-  }, [subtotalJasa]);
+    return Math.floor(effectiveSubtotalJasa * 0.11);
+  }, [effectiveSubtotalJasa]);
   const pph23Amount = useMemo(() => {
-    return includePph23 ? Math.floor(subtotalJasa * 0.02) : 0;
-  }, [includePph23, subtotalJasa]);
+    return includePph23 ? Math.floor(effectiveSubtotalJasa * 0.02) : 0;
+  }, [includePph23, effectiveSubtotalJasa]);
 
   // G. PNBP Reimbursement Otomatis (Jetty Private di Job Sales, End Customer di Jetty Private miliknya, & BUP PTB = Gratis)
   const autoPrivateMatch = getAutoPrivateJettyMatch(
@@ -574,6 +301,7 @@ export const useProcessInvoiceModal = ({
     order.pol,
     order.kegiatanLokasi,
     readMasterStore().customer || [],
+    order.pod,
   );
   const isPnbpGratis =
     order.polJettyType === "Private" ||
@@ -615,11 +343,14 @@ export const useProcessInvoiceModal = ({
     isJettyCep,
   ]);
 
-  const totalPnbp = pnbpCalc.totalPnbp;
-  const totalJasaNetto = subtotalJasa + ppn - pph23Amount;
+  const [includePnbp, setIncludePnbp] = useState<boolean>(
+    () => !(order.invoices && order.invoices.some((i) => i.status !== "Batal")),
+  );
+  const totalPnbp = includePnbp ? pnbpCalc.totalPnbp : 0;
+  const totalJasaNetto = effectiveSubtotalJasa + ppn - pph23Amount;
   const grandTotal = totalJasaNetto + totalPnbp;
 
-  // 4. Data Administrasi Invoice & Customer Otomatis (Tanpa Form Tambahan di Finance)
+  // 4. Data Administrasi Invoice & Multi-Pihak
   const entitySuffix: "GSB" | "ALI" =
     isPbm || isFenderMooring ? "GSB" : "ALI";
   const customerInfo = useMemo(() => {
@@ -634,9 +365,10 @@ export const useProcessInvoiceModal = ({
 
   const invoiceTerms =
     order.invoiceTerms || (entitySuffix === "GSB" ? "C.O.D" : "Net 30");
-  const invoiceDate =
+
+  const defaultInvoiceDate =
     order.invoiceDate || new Date().toISOString().split("T")[0];
-  const dueDate = useMemo(() => {
+  const defaultDueDate = useMemo(() => {
     if (order.dueDate) {
       return order.dueDate;
     }
@@ -645,15 +377,101 @@ export const useProcessInvoiceModal = ({
     return target.toISOString().split("T")[0];
   }, [order.dueDate]);
 
-  const invoiceNo =
-    order.invoiceNo ||
-    buildDefaultInvoiceNo({
+  const suggestedInvoiceNo = useMemo(() => {
+    const base = buildDefaultInvoiceNo({
       orderId: order.id,
-      invoiceDate,
+      invoiceDate: defaultInvoiceDate,
       customerName: order.customer,
       contractCustomerId: customerInfo?.kode || contract?.customerId,
       entitySuffix,
     });
+    const activeCount = (order.invoices || []).filter(
+      (i) => i.status !== "Batal",
+    ).length;
+    return activeCount > 0 ? `${base}-${activeCount + 1}` : base;
+  }, [
+    order.id,
+    order.customer,
+    order.invoices,
+    defaultInvoiceDate,
+    customerInfo?.kode,
+    contract?.customerId,
+    entitySuffix,
+  ]);
+
+  const [billTo, setBillTo] = useState<string>(order.customer);
+  const [invoiceNo, setInvoiceNo] = useState<string>(suggestedInvoiceNo);
+  const [invoiceDate, setInvoiceDate] = useState<string>(defaultInvoiceDate);
+  const [dueDate, setDueDate] = useState<string>(defaultDueDate);
+  const [invoiceNoError, setInvoiceNoError] = useState<string | null>(null);
+  const [invoiceNoCheck, setInvoiceNoCheck] = useState<
+    (InvoiceNumberCheckResult & { checking?: boolean }) | null
+  >(null);
+
+  // Daftar Invoice Multi-Pihak milik order ini
+  const [orderInvoices, setOrderInvoices] = useState<InvoiceDetail[]>([]);
+  const [isLoadingInvoices, setIsLoadingInvoices] = useState<boolean>(true);
+  const [invoiceActionId, setInvoiceActionId] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    void billingService
+      .getOrderInvoices(order.id)
+      .then((list) => {
+        if (active) {
+          setOrderInvoices(list);
+        }
+      })
+      .catch(() => {
+        // Fallback: jika endpoint belum tersedia atau order baru, kosongkan saja
+      })
+      .finally(() => {
+        if (active) {
+          setIsLoadingInvoices(false);
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [order.id]);
+
+  // Validasi nomor invoice manual secara live saat mengetik (GET /billing/invoices/check-number)
+  useEffect(() => {
+    const trimmed = invoiceNo.trim();
+    if (!trimmed) {
+      return;
+    }
+    let active = true;
+    const timer = window.setTimeout(() => {
+      setInvoiceNoCheck((prev) => ({
+        available: prev?.available ?? true,
+        message: "Memeriksa nomor invoice...",
+        checking: true,
+      }));
+      void billingService
+        .checkInvoiceNumber(trimmed)
+        .then((res) => {
+          if (!active) {
+            return;
+          }
+          setInvoiceNoCheck({ ...res, checking: false });
+          if (!res.available) {
+            setInvoiceNoError(res.message);
+          } else {
+            setInvoiceNoError(null);
+          }
+        })
+        .catch(() => {
+          if (active) {
+            setInvoiceNoCheck(null);
+          }
+        });
+    }, 350);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [invoiceNo]);
 
   // State Berkas Invoice yang Diunggah
   const [invoiceFile, setInvoiceFile] = useState<File | null>(null);
@@ -664,19 +482,18 @@ export const useProcessInvoiceModal = ({
     order.invoiceDocName || "",
   );
 
-  const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+  const handleInvoiceFileChange = (file: File | null) => {
+    setInvoiceFile(file);
     if (file) {
-      setInvoiceFile(file);
       setInvoiceDocName(file.name);
-      setInvoiceDocUrl(URL.createObjectURL(file)); // pratinjau sementara
+      return;
     }
+    setInvoiceDocName(order.invoiceDocName || "");
+    setInvoiceDocUrl(order.invoiceDocUrl || "");
   };
 
   // State Pembayaran / Lunas Otomatis saat Upload
-  const [markAsPaidNow, setMarkAsPaidNow] = useState<boolean>(
-    order.status === "Lunas",
-  );
+  const [markAsPaidNow, setMarkAsPaidNow] = useState<boolean>(false);
   const [paymentDate, setPaymentDate] = useState<string>(
     order.paymentDate || new Date().toISOString().split("T")[0],
   );
@@ -687,15 +504,95 @@ export const useProcessInvoiceModal = ({
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
 
-  // 5. Submit Handler (Upload Invoice & Kirim / Lunas Otomatis)
+  // Per-invoice actions (Diterima, Lunas, Batal)
+  const handleInvoiceReceived = async (invoiceId: string) => {
+    setInvoiceActionId(invoiceId);
+    try {
+      const updated = await billingService.markInvoiceAsReceived(
+        invoiceId,
+        new Date().toISOString().split("T")[0],
+      );
+      setOrderInvoices((prev) =>
+        prev.map((inv) => (inv.id === invoiceId ? updated : inv)),
+      );
+      toast.success(`Invoice ${updated.invoiceNo} ditandai Diterima.`);
+      await onOrderUpdated?.();
+    } catch (err) {
+      toast.error(getErrorMessage(err, "Gagal menandai invoice diterima."));
+    } finally {
+      setInvoiceActionId(null);
+    }
+  };
+
+  const handleInvoicePaid = async (
+    invoiceId: string,
+    paidDate: string,
+    notes?: string,
+  ) => {
+    setInvoiceActionId(invoiceId);
+    try {
+      const updated = await billingService.confirmInvoicePayment(invoiceId, {
+        paymentDate: paidDate,
+        paymentNotes: notes,
+      });
+      setOrderInvoices((prev) =>
+        prev.map((inv) => (inv.id === invoiceId ? updated : inv)),
+      );
+      toast.success(`Invoice ${updated.invoiceNo} ditandai Lunas.`);
+      await onOrderUpdated?.();
+    } catch (err) {
+      toast.error(getErrorMessage(err, "Gagal mencatat pelunasan invoice."));
+    } finally {
+      setInvoiceActionId(null);
+    }
+  };
+
+  const handleCancelInvoice = async (invoiceId: string, reason: string) => {
+    if (!reason.trim()) {
+      toast.error("Alasan pembatalan wajib diisi.");
+      return;
+    }
+    setInvoiceActionId(invoiceId);
+    try {
+      const updated = await billingService.cancelInvoice(
+        invoiceId,
+        reason.trim(),
+      );
+      setOrderInvoices((prev) =>
+        prev.map((inv) => (inv.id === invoiceId ? updated : inv)),
+      );
+      toast.success(
+        `Invoice ${updated.invoiceNo} dibatalkan. Nomornya kini bisa digunakan kembali.`,
+      );
+      await onOrderUpdated?.();
+    } catch (err) {
+      toast.error(getErrorMessage(err, "Gagal membatalkan invoice."));
+    } finally {
+      setInvoiceActionId(null);
+    }
+  };
+
+  // 5. Submit Handler (Terbitkan Invoice Multi-Pihak via POST /billing/orders/:id/invoices)
   const handleSubmit = async (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (isSaving) {
       return;
     }
 
+    const trimmedNo = invoiceNo.trim();
+    if (!trimmedNo) {
+      setInvoiceNoError("Nomor invoice wajib diisi.");
+      return;
+    }
+    if (invoiceNoCheck && !invoiceNoCheck.checking && !invoiceNoCheck.available) {
+      setInvoiceNoError(invoiceNoCheck.message);
+      return;
+    }
+
     setIsSaving(true);
     setSaveError(null);
+    setInvoiceNoError(null);
+
     let invoiceDoc: { name?: string; url?: string };
     try {
       invoiceDoc = await uploadOrKeep(
@@ -710,48 +607,98 @@ export const useProcessInvoiceModal = ({
       return;
     }
 
+    const billToName = billTo.trim() || order.customer;
+    const createPayload: CreateOrderInvoicePayload = {
+      invoiceNo: trimmedNo,
+      invoiceDate,
+      dueDate,
+      billTo: billToName,
+      billedToAddress: customerInfo?.alamat || undefined,
+      invoiceTerms,
+      itemDescription: `${order.service} (${tonase.toLocaleString("id-ID")} MT)`,
+      subtotal: effectiveSubtotalJasa,
+      includePph23,
+      pnbpAmount: totalPnbp,
+      contractNo: order.contractNo || contract?.contractNo,
+      chargeUnit: order.chargeUnit || contract?.chargeUnit,
+      ratePerTon,
+      kursFinal: isPbmEkspor && kursFinal > 0 ? kursFinal : undefined,
+      pbmUsdRatePerTon:
+        isPbmEkspor && kursFinal > 0 ? pbmUsdRatePerTon : undefined,
+      pnbpBarangAmount: includePnbp ? pnbpCalc.pnbpBarang : 0,
+      pnbpPengawasanAmount: includePnbp ? pnbpCalc.pnbpPengawasan : 0,
+      pnbpJasaPbmAmount: includePnbp ? pnbpCalc.pnbpJasaPbm : 0,
+      totalPnbpReimbursement: totalPnbp,
+      rkbmFee: isRkbm ? rkbmFee : undefined,
+      kepabeananFee: isCustoms ? kepabeananFee : undefined,
+      cooFee: isCustoms ? cooFee : undefined,
+      fenderFee: isFenderMooring ? fenderFee : undefined,
+      mooringFee: isFenderMooring ? mooringFee : undefined,
+      fenderMooringFee: isFenderMooring ? fenderMooringFee : undefined,
+      invoiceDocUrl: invoiceDoc.url,
+      invoiceDocName: invoiceDoc.name,
+    };
+
     try {
-      await onSave(
-        {
-          invoiceNo,
-          invoiceDate,
-          dueDate,
-          invoiceTerms,
-          billedTo: order.customer,
-          billedToAddress: customerInfo?.alamat || undefined,
-          contractNo: order.contractNo || contract?.contractNo,
-          chargeUnit: order.chargeUnit || contract?.chargeUnit,
-          ratePerTon,
-          kursFinal: isPbmEkspor && kursFinal > 0 ? kursFinal : undefined,
-          pbmUsdRatePerTon:
-            isPbmEkspor && kursFinal > 0 ? pbmUsdRatePerTon : undefined,
-          subtotalJasa,
-          subtotalInvoice: subtotalJasa,
-          ppnAmount: ppn,
-          includePph23,
-          pph23Amount,
-          pnbpBarangAmount: pnbpCalc.pnbpBarang,
-          pnbpPengawasanAmount: pnbpCalc.pnbpPengawasan,
-          pnbpJasaPbmAmount: pnbpCalc.pnbpJasaPbm,
-          totalPnbpReimbursement: totalPnbp,
-          rkbmFee: isRkbm ? rkbmFee : undefined,
-          kepabeananFee: isCustoms ? kepabeananFee : undefined,
-          cooFee: isCustoms ? cooFee : undefined,
-          fenderFee: isFenderMooring ? fenderFee : undefined,
-          mooringFee: isFenderMooring ? mooringFee : undefined,
-          fenderMooringFee: isFenderMooring ? fenderMooringFee : undefined,
-          totalInvoice: grandTotal,
-          invoiceDocUrl: invoiceDoc.url,
-          invoiceDocName: invoiceDoc.name,
-        },
-        markAsPaidNow && order.status !== "Lunas"
-          ? {
-              markAsPaid: true,
-              paymentDate,
-              paymentNotes,
-            }
-          : undefined,
+      let created = await billingService.createOrderInvoice(
+        order.id,
+        createPayload,
       );
+      if (markAsPaidNow) {
+        created = await billingService.confirmInvoicePayment(created.id, {
+          paymentDate:
+            paymentDate || new Date().toISOString().split("T")[0],
+          paymentNotes,
+        });
+      }
+      setOrderInvoices((prev) => [...prev, created]);
+      toast.success(
+        markAsPaidNow
+          ? `Invoice ${created.invoiceNo} (${created.billTo}) terbit & tercatat Lunas.`
+          : `Invoice ${created.invoiceNo} (${created.billTo}) berhasil diterbitkan.`,
+      );
+      await onOrderUpdated?.();
+      if (onSave && !onOrderUpdated) {
+        await onSave(
+          {
+            invoiceNo: created.invoiceNo,
+            invoiceDate: created.invoiceDate || invoiceDate,
+            dueDate: created.dueDate || dueDate,
+            invoiceTerms,
+            billedTo: created.billTo,
+            ratePerTon,
+            subtotalJasa: created.subtotal,
+            subtotalInvoice: created.subtotal,
+            ppnAmount: created.ppnAmount,
+            includePph23: created.includePph23,
+            pph23Amount: created.pph23Amount,
+            totalPnbpReimbursement: created.pnbpAmount,
+            totalInvoice: created.grandTotal,
+            invoiceDocUrl: invoiceDoc.url,
+            invoiceDocName: invoiceDoc.name,
+          },
+          markAsPaidNow
+            ? { markAsPaid: true, paymentDate, paymentNotes }
+            : undefined,
+        );
+      }
+      onClose();
+    } catch (err) {
+      const axiosErr = err as AxiosError<{
+        message?: string;
+        errors?: Array<{ field?: string; message?: string }>;
+      }>;
+      const errData = axiosErr?.response?.data;
+      const fieldErr = errData?.errors?.[0];
+      if (fieldErr?.field === "invoiceNo") {
+        const msg = fieldErr.message || errData?.message || "Nomor invoice sudah terpakai.";
+        setInvoiceNoError(msg);
+        setSaveError(msg);
+      } else {
+        setSaveError(
+          getErrorMessage(err, "Gagal menerbitkan invoice. Silakan coba lagi."),
+        );
+      }
     } finally {
       setIsSaving(false);
     }
@@ -780,16 +727,34 @@ export const useProcessInvoiceModal = ({
     isPnbpGratis,
     isJettyCep,
     includePph23,
+    setIncludePph23,
+    includePnbp,
+    setIncludePnbp,
+    customSubtotalInput,
+    setCustomSubtotalInput,
     pph23Amount,
     totalJasaNetto,
+    billTo,
+    setBillTo,
     invoiceNo,
+    setInvoiceNo,
+    invoiceNoError,
+    invoiceNoCheck: invoiceNo.trim() ? invoiceNoCheck : null,
     invoiceDate,
+    setInvoiceDate,
     dueDate,
+    setDueDate,
     invoiceTerms,
+    orderInvoices,
+    isLoadingInvoices,
+    invoiceActionId,
+    handleInvoiceReceived,
+    handleInvoicePaid,
+    handleCancelInvoice,
     invoiceFile,
     invoiceDocUrl,
     invoiceDocName,
-    handleFileChange,
+    handleInvoiceFileChange,
     markAsPaidNow,
     setMarkAsPaidNow,
     paymentDate,
@@ -801,7 +766,8 @@ export const useProcessInvoiceModal = ({
     rkbmFee,
     kepabeananFee,
     cooFee,
-    subtotalJasa,
+    subtotalJasa: effectiveSubtotalJasa,
+    autoSubtotalJasa: subtotalJasa,
     ppn,
     pnbpCalc,
     totalPnbp,

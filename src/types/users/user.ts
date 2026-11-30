@@ -42,3 +42,23 @@ export interface UserStats {
   ops: number;
   salesFinance: number;
 }
+
+export interface UserFormModalProps {
+  isOpen: boolean;
+  userToEdit: ManagedUser | null;
+  onClose: () => void;
+  onSave: (payload: UserInputPayload) => void;
+}
+
+export interface UserFormContentProps {
+  userToEdit: ManagedUser | null;
+  onClose: () => void;
+  onSave: (payload: UserInputPayload) => void;
+}
+
+export interface UserTableProps {
+  users: ManagedUser[];
+  onEdit: (user: ManagedUser) => void;
+  onDelete: (id: string, name: string) => void;
+  onToggleStatus: (id: string) => void;
+}

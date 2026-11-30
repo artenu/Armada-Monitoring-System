@@ -3,7 +3,9 @@ import {
   isCustomsService,
   isFenderMooringService,
   isPbmService,
+  isRkbmService,
 } from "@/data/service-constants";
+import type { FleetPairData } from "@/types/jobs/jobTypes";
 
 export const orderSchema = yup.object({
   customer: yup.string().required("Customer wajib dipilih"),
@@ -13,10 +15,11 @@ export const orderSchema = yup.object({
     then: (schema) => schema.optional(),
     otherwise: (schema) => schema.required("End User wajib dipilih"),
   }),
-  // Mother Vessel: Wajib untuk PBM & RKBM, serta Kepabeanan By Vessel (MOM 25 Nov Poin 3)
+  // Mother Vessel: Wajib untuk PBM, Fender & Mooring, serta Kepabeanan By Vessel (MOM 25 Nov Poin 3).
+  // Opsional untuk RKBM (sebagian pekerjaan RKBM tidak memakai vessel) dan Kepabeanan By Tongkang.
   vessel: yup.string().when(["service", "customsTransportMode"], {
     is: (svc: string, mode?: string) =>
-      isCustomsService(svc) && mode !== "Vessel",
+      isRkbmService(svc) || (isCustomsService(svc) && mode !== "Vessel"),
     then: (schema) => schema.optional(),
     otherwise: (schema) => schema.required("Nama Vessel wajib diisi"),
   }),
@@ -40,9 +43,7 @@ export const orderSchema = yup.object({
   }),
   pod: yup.string().when("service", {
     is: (svc: string) =>
-      isFenderMooringService(svc) ||
-      isCustomsService(svc) ||
-      isPbmService(svc),
+      isFenderMooringService(svc) || isCustomsService(svc) || isPbmService(svc),
     then: (schema) => schema.optional(),
     otherwise: (schema) =>
       schema.required("POD (Port of Discharge) wajib dipilih"),
@@ -86,6 +87,7 @@ export const orderSchema = yup.object({
       schema.required("Barge (Tongkang) wajib diisi untuk Kepabeanan & COO"),
     otherwise: (schema) => schema.optional(),
   }),
+  fleetPairs: yup.mixed<FleetPairData[]>().optional(),
   shipmentType: yup
     .string()
     .required("Kategori muatan (Shipment) wajib dipilih"),

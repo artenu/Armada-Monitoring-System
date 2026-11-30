@@ -9,32 +9,10 @@ import {
   TD,
   EmptyState,
   Badge,
+  Button,
 } from "@/components/ui";
-import type { ManagedUser, UserRole } from "@/types";
-
-interface UserTableProps {
-  users: ManagedUser[];
-  onEdit: (user: ManagedUser) => void;
-  onDelete: (id: string, name: string) => void;
-  onToggleStatus: (id: string) => void;
-}
-
-const getRoleBadge = (role: UserRole) => {
-  switch (role) {
-    case "admin":
-      return <Badge variant="purple">Admin System</Badge>;
-    case "direktur":
-      return <Badge variant="danger">Direktur</Badge>;
-    case "sales":
-      return <Badge variant="success">Sales & Komersial</Badge>;
-    case "operasional":
-      return <Badge variant="info">Operasional</Badge>;
-    case "finance":
-      return <Badge variant="warning">Finance & Billing</Badge>;
-    case "sales_ops":
-      return <Badge variant="info">Sales & Ops</Badge>;
-  }
-};
+import type { UserTableProps } from "@/types/users/user";
+import { USER_ROLE_BADGE_MAP, getUserInitials } from "../utils/user-utils";
 
 export const UserTable = ({
   users,
@@ -66,12 +44,8 @@ export const UserTable = ({
           ) : (
             users.map((u) => {
               const isUserActive = u.status === "Aktif";
-              const initials = u.name
-                .split(" ")
-                .map((n) => n[0])
-                .join("")
-                .slice(0, 2)
-                .toUpperCase();
+              const initials = getUserInitials(u.name);
+              const roleBadge = USER_ROLE_BADGE_MAP[u.role];
 
               return (
                 <TR key={u.id}>
@@ -94,7 +68,9 @@ export const UserTable = ({
                   </TD>
 
                   {/* Peran / Role */}
-                  <TD>{getRoleBadge(u.role)}</TD>
+                  <TD>
+                    <Badge variant={roleBadge.variant}>{roleBadge.label}</Badge>
+                  </TD>
 
                   {/* Divisi */}
                   <TD className="text-slate-700 font-medium">{u.department}</TD>
@@ -128,20 +104,24 @@ export const UserTable = ({
                   {/* Aksi */}
                   <TD className="text-center">
                     <div className="flex items-center justify-center gap-1">
-                      <button
+                      <Button
                         type="button"
+                        variant="ghost"
+                        size="sm"
+                        leftIcon={Pencil}
                         onClick={() => onEdit(u)}
-                        className="p-1.5 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
-                        title="Edit data pengguna">
-                        <Pencil className="w-3.5 h-3.5" />
-                      </button>
-                      <button
+                        className="p-1.5 text-slate-500 hover:text-slate-900"
+                        title="Edit data pengguna"
+                      />
+                      <Button
                         type="button"
+                        variant="ghost"
+                        size="sm"
+                        leftIcon={Trash2}
                         onClick={() => onDelete(u.id, u.name)}
-                        className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors cursor-pointer"
-                        title="Hapus akun">
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
+                        className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50"
+                        title="Hapus akun"
+                      />
                     </div>
                   </TD>
                 </TR>

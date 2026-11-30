@@ -1,22 +1,12 @@
-import type { ReactNode } from "react";
-import { type LucideIcon, TrendingUp, TrendingDown } from "lucide-react";
+import { TrendingUp, TrendingDown } from "lucide-react";
 import { cn } from "@/utils/cn";
+import { STAT_VARIANT_STYLES } from "@/constants/ui-constants";
+import type {
+  StatCardProps,
+  StatCardVariant,
+} from "@/types/components/ui/uiTypes";
 
-export interface StatCardProps {
-  label: string;
-  value: string | number;
-  subtitle?: string;
-  icon: LucideIcon;
-  variant?: "default" | "success" | "warning" | "info" | "purple";
-  trend?: {
-    value: number | string;
-    isPositive?: boolean;
-    label?: string;
-  };
-  badge?: ReactNode;
-  children?: ReactNode;
-  className?: string;
-}
+export type { StatCardProps, StatCardVariant };
 
 export const StatCard = ({
   label,
@@ -29,35 +19,7 @@ export const StatCard = ({
   children,
   className,
 }: StatCardProps) => {
-  const variantStyles = {
-    default: {
-      card: "border-slate-200/80 hover:border-slate-300",
-      icon: "bg-slate-100 text-slate-700",
-      val: "text-slate-900",
-    },
-    success: {
-      card: "border-emerald-200/80 hover:border-emerald-300",
-      icon: "bg-emerald-50 text-emerald-600",
-      val: "text-emerald-700",
-    },
-    warning: {
-      card: "border-amber-200/80 hover:border-amber-300",
-      icon: "bg-amber-50 text-amber-600",
-      val: "text-amber-700",
-    },
-    info: {
-      card: "border-blue-200/80 hover:border-blue-300",
-      icon: "bg-blue-50 text-blue-600",
-      val: "text-blue-700",
-    },
-    purple: {
-      card: "border-purple-200/80 hover:border-purple-300",
-      icon: "bg-purple-50 text-purple-600",
-      val: "text-purple-700",
-    },
-  };
-
-  const currentVariant = variantStyles[variant];
+  const currentVariant = STAT_VARIANT_STYLES[variant];
 
   return (
     <div

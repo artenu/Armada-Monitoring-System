@@ -2,7 +2,10 @@ import { Ship, AlertCircle } from "lucide-react";
 import { Modal } from "@/components/ui";
 import type { CreateOrderModalProps } from "@/types";
 import { useCreateOrderModal } from "@/features/jobs/hooks/useCreateOrderModal";
-import { MasterItemModal, NpwpPreviewModal } from "@/features/master/components";
+import {
+  MasterItemModal,
+  NpwpPreviewModal,
+} from "@/features/master/components";
 import { MASTER_CONFIGS } from "@/data/master-configs";
 import { OrderClientSection } from "./OrderClientSection";
 import { OrderFleetSection } from "./OrderFleetSection";
@@ -24,7 +27,10 @@ export const CreateOrderModal = (props: CreateOrderModalProps) => {
         {/* Form Body */}
         <form
           id="create-order-form"
-          onSubmit={form.handleSubmit(form.handleFormSubmit)}
+          onSubmit={form.handleSubmit(
+            form.handleFormSubmit,
+            form.handleFormInvalid,
+          )}
           className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4 sm:space-y-5">
           {form.fileError && (
             <div className="p-3 bg-red-50 border border-red-200 rounded-xl flex items-center gap-2 text-xs text-red-700">

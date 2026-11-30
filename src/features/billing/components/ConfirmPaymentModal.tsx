@@ -1,7 +1,7 @@
 import { useState, type SubmitEvent } from "react";
-import { CheckCircle2, Calendar } from "lucide-react";
+import { CheckCircle2 } from "lucide-react";
 import { Modal, Button } from "@/components/ui";
-import { Input } from "@/components/forms";
+import { DateInput, Input } from "@/components/forms";
 import { formatRupiah } from "@/utils/formatters";
 import type { ConfirmPaymentModalProps } from "@/types";
 
@@ -51,11 +51,9 @@ export const ConfirmPaymentModal = ({
           </div>
         </div>
 
-        <Input
-          type="date"
+        <DateInput
           required
           label="Tanggal Masuk Pembayaran"
-          startIcon={Calendar}
           value={paymentDate}
           onChange={(e) => setPaymentDate(e.target.value)}
         />

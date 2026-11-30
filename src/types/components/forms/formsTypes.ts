@@ -55,6 +55,13 @@ export interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
 
 //////////////////////////////////////////////////////////////////////////
 
+export interface PopoverCoords {
+  top: number;
+  left: number;
+  width: number;
+  openAbove: boolean;
+}
+
 export interface SearchableOption {
   value: string;
   label: string;

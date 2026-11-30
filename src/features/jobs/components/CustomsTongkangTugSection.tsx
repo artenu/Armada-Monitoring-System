@@ -1,33 +1,11 @@
 import { Plus, Trash2 } from "lucide-react";
+import { Badge, Button } from "@/components/ui";
 import { Input, SearchableSelect } from "@/components/forms";
 import {
+  formatIndonesianIntegerInput,
   sumFleetPairTonnage,
-  type FleetPair,
 } from "@/features/jobs/utils/create-order-modal-utils";
-import type { MasterResourceKey } from "@/types/master/master-data";
-
-export interface CustomsTongkangTugSectionProps {
-  pairs: FleetPair[];
-  bargeList: string[];
-  tugList: string[];
-  disabled?: boolean;
-  bargeError?: string;
-  tugError?: string;
-  tonnageError?: string;
-  onAddPair: () => void;
-  onRemovePair: (index: number) => void;
-  onChangePair: (
-    index: number,
-    field: "barge" | "tugBoat" | "tonnage",
-    value: string,
-  ) => void;
-  onAddNewMaster: (
-    resource: MasterResourceKey,
-    name: string,
-    targetField?: string,
-    onCreated?: (createdName: string) => void,
-  ) => void;
-}
+import type { CustomsTongkangTugSectionProps } from "@/types/jobs/jobTypes";
 
 export const CustomsTongkangTugSection = ({
   pairs,
@@ -54,9 +32,9 @@ export const CustomsTongkangTugSection = ({
               <span className="text-red-500">*</span>
             </label>
             {totalTonnage && (
-              <span className="text-[10.5px] font-mono font-bold px-2 py-0.5 rounded-full bg-purple-100 text-purple-900 border border-purple-200">
+              <Badge variant="purple" size="sm" className="font-mono">
                 Total: {totalTonnage} MT
-              </span>
+              </Badge>
             )}
           </div>
           <span className="text-[11px] text-purple-700">
@@ -64,13 +42,15 @@ export const CustomsTongkangTugSection = ({
           </span>
         </div>
         {!disabled && (
-          <button
+          <Button
             type="button"
+            variant="outline"
+            size="sm"
+            leftIcon={Plus}
             onClick={onAddPair}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold text-purple-700 bg-purple-100 hover:bg-purple-200 border border-purple-300 rounded-lg cursor-pointer transition-colors">
-            <Plus className="w-3.5 h-3.5" />
-            <span>Tambah Tongkang dan Tug Boat</span>
-          </button>
+            className="text-purple-700 bg-purple-100 hover:bg-purple-200 border-purple-300">
+            Tambah Tongkang dan Tug Boat
+          </Button>
         )}
       </div>
 
@@ -120,24 +100,26 @@ export const CustomsTongkangTugSection = ({
                 className="font-mono font-bold"
                 value={pair.tonnage ?? ""}
                 error={idx === 0 ? tonnageError : undefined}
-                onChange={(e) => {
-                  const raw = e.target.value.replace(/\D/g, "");
-                  const formatted = raw
-                    ? new Intl.NumberFormat("id-ID").format(Number(raw))
-                    : "";
-                  onChangePair(idx, "tonnage", formatted);
-                }}
+                onChange={(e) =>
+                  onChangePair(
+                    idx,
+                    "tonnage",
+                    formatIndonesianIntegerInput(e.target.value),
+                  )
+                }
               />
             </div>
 
             {pairs.length > 1 && !disabled && (
-              <button
+              <Button
                 type="button"
+                variant="ghost"
+                size="sm"
+                leftIcon={Trash2}
                 onClick={() => onRemovePair(idx)}
                 title="Hapus baris tongkang & tug boat"
-                className="mt-6 p-2 text-slate-400 hover:text-red-600 cursor-pointer shrink-0">
-                <Trash2 className="w-4 h-4" />
-              </button>
+                className="mt-6 p-2 text-slate-400 hover:text-red-600 shrink-0"
+              />
             )}
           </div>
         ))}

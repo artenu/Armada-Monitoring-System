@@ -1,30 +1,12 @@
 import { useState, type SubmitEvent } from "react";
-import { Calendar, CheckCircle2, Scale, AlertCircle } from "lucide-react";
+import { CheckCircle2, Scale, AlertCircle } from "lucide-react";
 import { Modal, Button } from "@/components/ui";
-import { Input } from "@/components/forms";
+import { DateInput, Input } from "@/components/forms";
 import { isFenderMooringService, isRkbmService } from "@/data/service-constants";
-import type { OrderItem } from "@/types";
-
-export interface CompleteLoadingModalProps {
-  isOpen: boolean;
-  order: OrderItem | null;
-  onClose: () => void;
-  onComplete: (
-    orderId: string,
-    completeDate: string,
-    finalDsr: number,
-  ) => Promise<boolean> | boolean;
-}
-
-interface CompleteLoadingFormProps {
-  order: OrderItem;
-  onClose: () => void;
-  onComplete: (
-    orderId: string,
-    completeDate: string,
-    finalDsr: number,
-  ) => Promise<boolean> | boolean;
-}
+import type {
+  CompleteLoadingFormProps,
+  CompleteLoadingModalProps,
+} from "@/types/Operational/operationalTypes";
 
 const CompleteLoadingForm = ({
   order,
@@ -36,7 +18,7 @@ const CompleteLoadingForm = ({
   const isBongkarOnly = isRkbm && order.rkbmType === "Bongkar";
   const actionTerm = isBongkarOnly ? "Bongkar" : "Muat";
   const serviceLabel = isRkbm
-    ? `RKBM ${order.rkbmType || "Muat"}`
+    ? `RKBM ${order.rkbmType || "Muat / Bongkar"}`
     : order.service;
 
   const [completeDate, setCompleteDate] = useState<string>(
@@ -118,11 +100,9 @@ const CompleteLoadingForm = ({
         )}
 
         {/* Tanggal Selesai */}
-        <Input
-          type="date"
+        <DateInput
           required
           label={`Tanggal Selesai ${actionTerm}`}
-          startIcon={Calendar}
           value={completeDate}
           onChange={(e) => {
             setCompleteDate(e.target.value);

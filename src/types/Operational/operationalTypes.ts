@@ -1,3 +1,6 @@
+import type { ReactNode } from "react";
+import type { LucideIcon } from "lucide-react";
+import type { BadgeVariant } from "@/types/components/ui/uiTypes";
 import type { OrderItem, OrderStatus } from "@/types";
 
 export type OperationalTab = "all" | "pending" | "loading" | "completed";
@@ -294,4 +297,127 @@ export interface ChecklistItemViewModel {
   existingFileName?: string;
   existingFileUrl?: string;
   onFileUpload?: (file: File | null) => void;
+}
+
+export interface CompleteLoadingModalProps {
+  isOpen: boolean;
+  order: OrderItem | null;
+  onClose: () => void;
+  onComplete: (
+    orderId: string,
+    completeDate: string,
+    finalDsr: number,
+  ) => Promise<boolean> | boolean;
+}
+
+export interface CompleteLoadingFormProps {
+  order: OrderItem;
+  onClose: () => void;
+  onComplete: (
+    orderId: string,
+    completeDate: string,
+    finalDsr: number,
+  ) => Promise<boolean> | boolean;
+}
+
+export interface OperationalFinanceTriggerSectionProps {
+  order: OrderItem;
+  rkbmMuatFile: File | null;
+  setRkbmMuatFile: (f: File | null) => void;
+  rkbmBongkarFile: File | null;
+  setRkbmBongkarFile: (f: File | null) => void;
+  sofFile: File | null;
+  setSofFile: (f: File | null) => void;
+  staleweightFile: File | null;
+  setStaleweightFile: (f: File | null) => void;
+  finalDsrFile: File | null;
+  setFinalDsrFile: (f: File | null) => void;
+  noDamageFile: File | null;
+  setNoDamageFile: (f: File | null) => void;
+  pebFile: File | null;
+  setPebFile: (f: File | null) => void;
+  cooFile: File | null;
+  setCooFile: (f: File | null) => void;
+  fenderFile: File | null;
+  setFenderFile: (f: File | null) => void;
+  mooringReportFile: File | null;
+  setMooringReportFile: (f: File | null) => void;
+  mooringJobOrderFile: File | null;
+  setMooringJobOrderFile: (f: File | null) => void;
+}
+
+export type RkbmPhaseFilter = "all" | "in_progress" | "completed";
+
+export interface DeadlineInfo {
+  formattedDate: string;
+  badgeText?: string;
+  badgeVariant?: "danger" | "warning" | "neutral";
+}
+
+export interface RkbmLocationTrackingCardProps {
+  orders: OrderItem[];
+  title?: string;
+  showSearch?: boolean;
+  maxRows?: number;
+  onRefresh?: () => void;
+  isLive?: boolean;
+  lastSyncedAt?: string;
+}
+
+export interface UseUpdateRkbmModalProps {
+  order: OrderItem;
+  onClose: () => void;
+  onSave: (
+    orderId: string,
+    payload: OperationalUpdatePayload,
+  ) => Promise<boolean> | boolean;
+}
+
+export type OperationalSectionTone = "slate" | "blue" | "emerald";
+
+export interface OperationalSectionCardProps {
+  title: string;
+  icon: LucideIcon;
+  tone?: OperationalSectionTone;
+  headerRight?: ReactNode;
+  bodyClassName?: string;
+  children: ReactNode;
+}
+
+export interface OperationalTableStatusMeta {
+  variant: BadgeVariant;
+  label: string;
+  actionTerm: "Bongkar" | "Muat";
+  isFinished: boolean;
+}
+
+export interface RkbmTriggerMeta {
+  rkbmType: string;
+  description: string;
+  isSingleUnified: boolean;
+  showMuatDoc: boolean;
+  showBongkarDoc: boolean;
+}
+
+export interface FenderMooringDetectionMeta {
+  detectedText: string;
+  badgeText: string;
+}
+
+export interface TrackingHeaderAndFiltersProps {
+  title: string;
+  isLive: boolean;
+  lastSyncedAt?: string;
+  onRefresh?: () => void;
+  showSearch: boolean;
+  query: string;
+  onQueryChange: (val: string) => void;
+  phaseFilter: RkbmPhaseFilter;
+  onPhaseFilterChange: (val: RkbmPhaseFilter) => void;
+  locationFilter: string;
+  onLocationFilterChange: (val: string) => void;
+  totalCount: number;
+  inProgressCount: number;
+  completedCount: number;
+  availableLocations: string[];
 }

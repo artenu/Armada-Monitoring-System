@@ -4,15 +4,63 @@ import React, {
   useEffect,
   useLayoutEffect,
   useMemo,
+  useCallback,
   forwardRef,
 } from "react";
 import { createPortal } from "react-dom";
 import { ChevronDown, Search, Check, X, Plus } from "lucide-react";
 import { cn } from "@/utils/cn";
 import type {
+  PopoverCoords,
   SearchableOption,
   SearchableSelectProps,
 } from "@/types/components/forms/formsTypes";
+
+const extractSelectOptions = (
+  options?: (string | SearchableOption)[],
+  children?: React.ReactNode,
+): {
+  normalizedOptions: SearchableOption[];
+  fallbackPlaceholder: string | null;
+} => {
+  if (options && options.length > 0) {
+    return {
+      normalizedOptions: options.map((opt) =>
+        typeof opt === "string" ? { value: opt, label: opt } : opt,
+      ),
+      fallbackPlaceholder: null,
+    };
+  }
+
+  let detectedPlaceholder: string | null = null;
+  const extracted: SearchableOption[] = [];
+  React.Children.forEach(children, (child) => {
+    if (
+      React.isValidElement<{
+        value?: string | number;
+        children?: React.ReactNode;
+      }>(child)
+    ) {
+      const optVal = String(child.props.value ?? "");
+      const optLabel =
+        typeof child.props.children === "string"
+          ? child.props.children
+          : String(child.props.value ?? "");
+      if (optVal === "") {
+        if (optLabel) {
+          detectedPlaceholder = optLabel;
+        }
+      } else {
+        extracted.push({ value: optVal, label: optLabel });
+      }
+    }
+  });
+
+  return {
+    normalizedOptions: extracted,
+    fallbackPlaceholder: detectedPlaceholder,
+  };
+};
 
 export const SearchableSelect = forwardRef<
   HTMLSelectElement,
@@ -45,17 +93,17 @@ export const SearchableSelect = forwardRef<
   ) => {
     const [isOpen, setIsOpen] = useState(false);
     const [searchTerm, setSearchTerm] = useState("");
-    const [selectedValue, setSelectedValue] = useState<string>(
-      value ?? defaultValue ?? "",
+    const [uncontrolledValue, setUncontrolledValue] = useState<string>(
+      defaultValue ?? "",
     );
     const [highlightedIndex, setHighlightedIndex] = useState(0);
 
-    const [popoverCoords, setPopoverCoords] = useState<{
-      top: number;
-      left: number;
-      width: number;
-      openAbove: boolean;
-    }>({ top: 0, left: 0, width: 0, openAbove: false });
+    const [popoverCoords, setPopoverCoords] = useState<PopoverCoords>({
+      top: 0,
+      left: 0,
+      width: 0,
+      openAbove: false,
+    });
 
     const containerRef = useRef<HTMLDivElement>(null);
     const triggerButtonRef = useRef<HTMLButtonElement>(null);
@@ -63,17 +111,10 @@ export const SearchableSelect = forwardRef<
     const searchInputRef = useRef<HTMLInputElement>(null);
     const hiddenSelectRef = useRef<HTMLSelectElement | null>(null);
 
-    // Sync state ketika prop value atau defaultValue berubah
-    useEffect(() => {
-      if (value !== undefined) {
-        setSelectedValue(value);
-      } else if (defaultValue !== undefined) {
-        setSelectedValue(defaultValue);
-      }
-    }, [value, defaultValue]);
+    const selectedValue = value !== undefined ? value : uncontrolledValue;
 
     // Hitung posisi popover di layar secara presisi
-    const calculateCoords = () => {
+    const calculateCoords = useCallback(() => {
       if (triggerButtonRef.current) {
         const rect = triggerButtonRef.current.getBoundingClientRect();
         const dropdownHeight = 260;
@@ -83,12 +124,12 @@ export const SearchableSelect = forwardRef<
 
         setPopoverCoords({
           top: openAbove ? rect.top - 4 : rect.bottom + 4,
-          left: rect.left,
+          left: Math.max(8, rect.left),
           width: rect.width,
           openAbove,
         });
       }
-    };
+    }, []);
 
     // Buka dropdown dengan menghitung posisi koordinat secara sinkron SEBELUM isOpen = true
     const toggleOpen = () => {
@@ -97,65 +138,33 @@ export const SearchableSelect = forwardRef<
       }
       if (!isOpen) {
         calculateCoords();
+        setHighlightedIndex(0);
         setIsOpen(true);
       } else {
         setIsOpen(false);
+        setSearchTerm("");
       }
     };
 
     // Update posisi saat dibuka, scroll, atau resize menggunakan useLayoutEffect (sebelum frame dipaint browser)
     useLayoutEffect(() => {
-      if (isOpen) {
-        calculateCoords();
-        window.addEventListener("scroll", calculateCoords, true);
-        window.addEventListener("resize", calculateCoords);
-        return () => {
-          window.removeEventListener("scroll", calculateCoords, true);
-          window.removeEventListener("resize", calculateCoords);
-        };
+      if (!isOpen) {
+        return;
       }
-    }, [isOpen]);
+      calculateCoords();
+      window.addEventListener("scroll", calculateCoords, true);
+      window.addEventListener("resize", calculateCoords);
+      return () => {
+        window.removeEventListener("scroll", calculateCoords, true);
+        window.removeEventListener("resize", calculateCoords);
+      };
+    }, [isOpen, calculateCoords]);
 
     // Ekstrak opsi baik dari prop `options` maupun dari `children` (<option>)
-    const { normalizedOptions, fallbackPlaceholder } = useMemo(() => {
-      let detectedPlaceholder: string | null = null;
-      if (options && options.length > 0) {
-        return {
-          normalizedOptions: options.map((opt) =>
-            typeof opt === "string" ? { value: opt, label: opt } : opt,
-          ),
-          fallbackPlaceholder: null,
-        };
-      }
-
-      const extracted: SearchableOption[] = [];
-      React.Children.forEach(children, (child) => {
-        if (
-          React.isValidElement<{
-            value?: string | number;
-            children?: React.ReactNode;
-          }>(child)
-        ) {
-          const optVal = String(child.props.value ?? "");
-          const optLabel =
-            typeof child.props.children === "string"
-              ? child.props.children
-              : String(child.props.value ?? "");
-          if (optVal === "") {
-            if (optLabel) {
-              detectedPlaceholder = optLabel;
-            }
-          } else {
-            extracted.push({ value: optVal, label: optLabel });
-          }
-        }
-      });
-
-      return {
-        normalizedOptions: extracted,
-        fallbackPlaceholder: detectedPlaceholder,
-      };
-    }, [options, children]);
+    const { normalizedOptions, fallbackPlaceholder } = useMemo(
+      () => extractSelectOptions(options, children),
+      [options, children],
+    );
 
     const activePlaceholder =
       placeholder !== "Pilih opsi..."
@@ -209,45 +218,39 @@ export const SearchableSelect = forwardRef<
         document.removeEventListener("mousedown", handleClickOutside);
     }, []);
 
-    // Fokus ke search input ketika dropdown terbuka
+    // Fokus ke search input ketika dropdown terbuka dengan cleanup timer aman
     useEffect(() => {
-      if (isOpen) {
-        setHighlightedIndex(0);
-        setTimeout(() => {
-          searchInputRef.current?.focus();
-        }, 50);
-      } else {
-        setSearchTerm("");
+      if (!isOpen) {
+        return;
       }
+      const timerId = window.setTimeout(() => {
+        searchInputRef.current?.focus();
+      }, 50);
+      return () => window.clearTimeout(timerId);
     }, [isOpen]);
 
-    // Handler memilih opsi
+    // Handler memilih opsi (sinkronkan hidden <select> agar event RHF bersih tanpa cast `as any`)
     const handleSelect = (optValue: string) => {
-      setSelectedValue(optValue);
+      if (value === undefined) {
+        setUncontrolledValue(optValue);
+      }
       setIsOpen(false);
       setSearchTerm("");
 
       onValueChange?.(optValue);
 
-      // Trigger change event untuk React Hook Form register & Form handler
-      if (onChange) {
-        const syntheticEvent = {
-          target: {
-            name: name || "",
-            value: optValue,
-          },
-          currentTarget: {
-            name: name || "",
-            value: optValue,
-          },
-        } as unknown as React.ChangeEvent<HTMLSelectElement>;
-
-        onChange(syntheticEvent);
+      const selectEl = hiddenSelectRef.current;
+      if (selectEl) {
+        selectEl.value = optValue;
       }
 
-      // Sync ke hidden select
-      if (hiddenSelectRef.current) {
-        hiddenSelectRef.current.value = optValue;
+      if (onChange && selectEl) {
+        const event = {
+          target: selectEl,
+          currentTarget: selectEl,
+          type: "change",
+        } as React.ChangeEvent<HTMLSelectElement>;
+        onChange(event);
       }
     };
 

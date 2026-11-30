@@ -2,17 +2,27 @@ import type {
   OrderItem,
   CreateOrderModalFiles,
   BuildFilesParams,
+  FleetPair,
+  AutoPrivateJettyMatch,
+  CustomerContractRate,
+  FleetPairData,
 } from "@/types";
 import type { MasterItem } from "@/types/master/master-data";
 import { calculatePnbp } from "@/data/pricing-data";
 import { uploadOrKeep } from "@/lib/file-storage";
 import type { OrderFormData } from "../schema/order-schema";
 
-export interface FleetPair {
-  barge: string;
-  tugBoat: string;
-  tonnage?: string;
-}
+export type { FleetPair, AutoPrivateJettyMatch };
+
+export const formatContractMoney = (
+  amount?: number,
+  currency?: "IDR" | "USD",
+): string => {
+  const val = amount || 0;
+  return currency === "USD"
+    ? `$ ${val.toLocaleString("en-US", { maximumFractionDigits: 4 })}`
+    : `Rp ${val.toLocaleString("id-ID")}`;
+};
 
 /**
  * Hitung total estimasi tonase dari seluruh pasangan Tongkang & Tug Boat
@@ -25,6 +35,30 @@ export const sumFleetPairTonnage = (pairs: FleetPair[]): string => {
   return total > 0 ? new Intl.NumberFormat("id-ID").format(total) : "";
 };
 
+/** Baris form (tonase teks "7.700") → data simpan (tonase angka 7700) */
+export const toFleetPairData = (pairs: FleetPair[]): FleetPairData[] =>
+  pairs
+    .filter((p) => p.tugBoat.trim() || p.barge.trim())
+    .map((p) => ({
+      tugBoat: p.tugBoat.trim(),
+      barge: p.barge.trim(),
+      tonnage: Number((p.tonnage || "").replace(/\D/g, "")) || 0,
+    }));
+
+/** Data tersimpan → baris form. Kosong = pakai cara lama (order lama). */
+export const fromFleetPairData = (
+  data?: FleetPairData[],
+): FleetPair[] | null =>
+  data && data.length > 0
+    ? data.map((p) => ({
+        tugBoat: p.tugBoat,
+        barge: p.barge,
+        tonnage: p.tonnage
+          ? new Intl.NumberFormat("id-ID").format(p.tonnage)
+          : "",
+      }))
+    : null;
+
 /**
  * Parse kombinasi string tongkang & tug boat (baik format "TB / BG", "TB1 / BG1, TB2 / BG2", atau terpisah koma)
  */
@@ -36,7 +70,11 @@ export const parseFleetPairs = (
   const rawBarge = (bargeStr || "").trim();
   const rawTug = (tugStr || "").trim();
   const formattedDefaultTonnage = (() => {
-    if (defaultTonnage === undefined || defaultTonnage === null || defaultTonnage === "") {
+    if (
+      defaultTonnage === undefined ||
+      defaultTonnage === null ||
+      defaultTonnage === ""
+    ) {
       return "";
     }
     const num =
@@ -75,18 +113,20 @@ export const parseFleetPairs = (
     }
   }
 
-  const barges = rawBarge && rawBarge !== "-"
-    ? rawBarge
-        .split(",")
-        .map((s) => s.trim())
-        .filter(Boolean)
-    : [];
-  const tugs = rawTug && rawTug !== "-"
-    ? rawTug
-        .split(",")
-        .map((s) => s.trim())
-        .filter(Boolean)
-    : [];
+  const barges =
+    rawBarge && rawBarge !== "-"
+      ? rawBarge
+          .split(",")
+          .map((s) => s.trim())
+          .filter(Boolean)
+      : [];
+  const tugs =
+    rawTug && rawTug !== "-"
+      ? rawTug
+          .split(",")
+          .map((s) => s.trim())
+          .filter(Boolean)
+      : [];
 
   const count = Math.max(barges.length, tugs.length, 1);
   return Array.from({ length: count }, (_, idx) => ({
@@ -128,18 +168,38 @@ export const getDefaultOrderFormValues = (
       customRatePerTon: initialData.customRatePerTon
         ? String(initialData.customRatePerTon)
         : "",
-      rkbmMuatFee: initialData.rkbmMuatFee ? String(initialData.rkbmMuatFee) : "",
-      rkbmBongkarFee: initialData.rkbmBongkarFee ? String(initialData.rkbmBongkarFee) : "",
+      rkbmMuatFee: initialData.rkbmMuatFee
+        ? String(initialData.rkbmMuatFee)
+        : "",
+      rkbmBongkarFee: initialData.rkbmBongkarFee
+        ? String(initialData.rkbmBongkarFee)
+        : "",
       rkbmMuatChargeUnit: initialData.rkbmMuatChargeUnit || "/MT",
       rkbmBongkarChargeUnit: initialData.rkbmBongkarChargeUnit || "/Document",
-      rkbmMuatPerTon: initialData.rkbmMuatPerTon ? String(initialData.rkbmMuatPerTon) : "",
-      rkbmMuatPerDoc: initialData.rkbmMuatPerDoc ? String(initialData.rkbmMuatPerDoc) : "",
-      rkbmMuatDocQty: initialData.rkbmMuatDocQty ? String(initialData.rkbmMuatDocQty) : "1",
-      rkbmMuatLumpsum: initialData.rkbmMuatLumpsum ? String(initialData.rkbmMuatLumpsum) : "",
-      rkbmBongkarPerTon: initialData.rkbmBongkarPerTon ? String(initialData.rkbmBongkarPerTon) : "",
-      rkbmBongkarPerDoc: initialData.rkbmBongkarPerDoc ? String(initialData.rkbmBongkarPerDoc) : "",
-      rkbmBongkarDocQty: initialData.rkbmBongkarDocQty ? String(initialData.rkbmBongkarDocQty) : "1",
-      rkbmBongkarLumpsum: initialData.rkbmBongkarLumpsum ? String(initialData.rkbmBongkarLumpsum) : "",
+      rkbmMuatPerTon: initialData.rkbmMuatPerTon
+        ? String(initialData.rkbmMuatPerTon)
+        : "",
+      rkbmMuatPerDoc: initialData.rkbmMuatPerDoc
+        ? String(initialData.rkbmMuatPerDoc)
+        : "",
+      rkbmMuatDocQty: initialData.rkbmMuatDocQty
+        ? String(initialData.rkbmMuatDocQty)
+        : "1",
+      rkbmMuatLumpsum: initialData.rkbmMuatLumpsum
+        ? String(initialData.rkbmMuatLumpsum)
+        : "",
+      rkbmBongkarPerTon: initialData.rkbmBongkarPerTon
+        ? String(initialData.rkbmBongkarPerTon)
+        : "",
+      rkbmBongkarPerDoc: initialData.rkbmBongkarPerDoc
+        ? String(initialData.rkbmBongkarPerDoc)
+        : "",
+      rkbmBongkarDocQty: initialData.rkbmBongkarDocQty
+        ? String(initialData.rkbmBongkarDocQty)
+        : "1",
+      rkbmBongkarLumpsum: initialData.rkbmBongkarLumpsum
+        ? String(initialData.rkbmBongkarLumpsum)
+        : "",
       customsTransportMode: initialData.customsTransportMode || "Tongkang",
       includeCoo: initialData.includeCoo ?? false,
       spotRateAmount: initialData.spotRateAmount
@@ -277,13 +337,14 @@ export const buildOrderFilesPayload = async ({
   };
 };
 
-export interface AutoPrivateJettyMatch {
-  isAutoPrivate: boolean;
-  entityLabel?: string;
-  jettyLabel?: string;
-}
-
-const LEGAL_PREFIXES = new Set(["PT", "CV", "TBK", "LTD", "INC", "CORP"]);
+export const LEGAL_COMPANY_PREFIXES = new Set([
+  "PT",
+  "CV",
+  "TBK",
+  "LTD",
+  "INC",
+  "CORP",
+]);
 
 const normalizeWords = (text?: string): string[] =>
   (text || "")
@@ -291,7 +352,7 @@ const normalizeWords = (text?: string): string[] =>
     .replace(/[^A-Z0-9]+/g, " ")
     .trim()
     .split(/\s+/)
-    .filter((w) => w && !LEGAL_PREFIXES.has(w));
+    .filter((w) => w && !LEGAL_COMPANY_PREFIXES.has(w));
 
 const buildCustomerTokens = (
   endUser?: string,
@@ -344,7 +405,10 @@ const buildCustomerTokens = (
   if (upperSources.includes("CAHAYA ENERGI")) {
     tokenSet.add("CEP");
   }
-  if (upperSources.includes("ALFARA DELTA") || upperSources.includes("ALFARA")) {
+  if (
+    upperSources.includes("ALFARA DELTA") ||
+    upperSources.includes("ALFARA")
+  ) {
     tokenSet.add("ADP");
   }
 
@@ -365,14 +429,32 @@ export const getAutoPrivateJettyMatch = (
   pol?: string,
   kegiatanLokasi?: string,
   customerList: MasterItem[] = [],
+  pod?: string,
 ): AutoPrivateJettyMatch => {
-  const primaryPort = (pol && pol !== "-" ? pol : kegiatanLokasi || "").trim();
-  if (!primaryPort) {
-    return { isAutoPrivate: false };
+  // Diperiksa berurutan: POL, POD, lalu Lokasi Kegiatan. Untuk RKBM ADP <-> ADP,
+  // Jetty ADP bisa menjadi POL maupun POD; jetty private pertama yang cocok dipakai.
+  for (const port of [pol, pod, kegiatanLokasi]) {
+    const candidate = (port || "").trim();
+    if (!candidate || candidate === "-") {
+      continue;
+    }
+    const match = matchPrivateJettyPort(endUser, candidate, customerList);
+    if (match.isAutoPrivate) {
+      return match;
+    }
   }
+  return { isAutoPrivate: false };
+};
 
+/** Cocokkan satu nama pelabuhan/jetty dengan End User (nama, kode, atau inisial customer) */
+const matchPrivateJettyPort = (
+  endUser: string | undefined,
+  primaryPort: string,
+  customerList: MasterItem[],
+): AutoPrivateJettyMatch => {
   const upperPort = primaryPort.toUpperCase();
-  const isPublicExplicit = upperPort.includes("PUBLIC") || upperPort.includes("UMUM");
+  const isPublicExplicit =
+    upperPort.includes("PUBLIC") || upperPort.includes("UMUM");
   if (isPublicExplicit) {
     return { isAutoPrivate: false };
   }
@@ -405,7 +487,9 @@ export const getAutoPrivateJettyMatch = (
     if (portJoined === token) {
       return true;
     }
-    const regex = new RegExp(`\\b${token.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`);
+    const regex = new RegExp(
+      `\\b${token.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`,
+    );
     return regex.test(portJoined);
   });
 
@@ -461,7 +545,7 @@ export const computePnbpPreview = (
   }
   const isJettyCep = Boolean(
     location?.toLowerCase().includes("jetty cep") ||
-      (customerName || "").toUpperCase().includes("CEP"),
+    (customerName || "").toUpperCase().includes("CEP"),
   );
   return calculatePnbp(
     (activityType as "Ekspor" | "Domestik" | "Impor") || "Domestik",
@@ -469,6 +553,105 @@ export const computePnbpPreview = (
     location,
     { isJettyCep },
   );
+};
+
+export const formatIndonesianIntegerInput = (value: string): string => {
+  const raw = value.replace(/\D/g, "");
+  return raw ? new Intl.NumberFormat("id-ID").format(Number(raw)) : "";
+};
+
+export const formatUnitRateLabel = (
+  unit: string,
+  rates: { mt?: number; doc?: number; lumpsum?: number },
+  currency?: "IDR" | "USD",
+): string => {
+  if (unit === "/MT") {
+    return `${formatContractMoney(rates.mt, currency)} / MT`;
+  }
+  if (unit === "/Document") {
+    return `${formatContractMoney(rates.doc, currency)} / Dokumen`;
+  }
+  if (unit === "/Lumpsum") {
+    return `${formatContractMoney(rates.lumpsum, currency)} (Borongan)`;
+  }
+  return `Sesuai Kontrak (${unit})`;
+};
+
+export const resolveContractRateLabelForOrder = (params: {
+  unit: string;
+  contractInfo: CustomerContractRate | null | undefined;
+  isPbm: boolean;
+  isRkbm: boolean;
+  selectedRkbmType?: string;
+  isCustoms: boolean;
+}): string => {
+  const { unit, contractInfo, isPbm, isRkbm, selectedRkbmType, isCustoms } =
+    params;
+  if (!contractInfo) {
+    return "Sesuai Database Kontrak";
+  }
+  if (isPbm) {
+    return formatUnitRateLabel(
+      unit,
+      {
+        mt: contractInfo.pbmRatePerTon ?? 11000,
+        doc: contractInfo.pbmRatePerDoc ?? 500000,
+        lumpsum: contractInfo.pbmRateLumpsum ?? 25000000,
+      },
+      contractInfo.currency,
+    );
+  }
+  if (
+    isRkbm &&
+    (selectedRkbmType === "Muat" ||
+      selectedRkbmType === "Muat / Bongkar" ||
+      !selectedRkbmType)
+  ) {
+    return formatUnitRateLabel(
+      unit,
+      {
+        mt:
+          contractInfo.rkbmMuatPerTon ?? contractInfo.rkbmBongkarPerTon ?? 250,
+        doc:
+          contractInfo.rkbmMuatPerDoc ??
+          contractInfo.rkbmMuatPublicFee ??
+          contractInfo.rkbmBongkarPerDoc ??
+          contractInfo.rkbmBongkarFee ??
+          350000,
+        lumpsum:
+          contractInfo.rkbmMuatLumpsum ??
+          contractInfo.rkbmBongkarLumpsum ??
+          15000000,
+      },
+      contractInfo.currency,
+    );
+  }
+  if (isRkbm && selectedRkbmType === "Bongkar") {
+    return formatUnitRateLabel(
+      unit,
+      {
+        mt: contractInfo.rkbmBongkarPerTon ?? 50,
+        doc:
+          contractInfo.rkbmBongkarPerDoc ??
+          contractInfo.rkbmBongkarFee ??
+          500000,
+        lumpsum: contractInfo.rkbmBongkarLumpsum ?? 15000000,
+      },
+      contractInfo.currency,
+    );
+  }
+  if (isCustoms) {
+    return formatUnitRateLabel(
+      unit,
+      {
+        mt: contractInfo.kepabeananPerTon ?? 100,
+        doc: contractInfo.kepabeananFee ?? 10000000,
+        lumpsum: contractInfo.kepabeananLumpsum ?? 15000000,
+      },
+      contractInfo.currency,
+    );
+  }
+  return `Sesuai Kontrak (${unit})`;
 };
 
 /**

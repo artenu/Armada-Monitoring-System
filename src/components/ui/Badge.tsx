@@ -1,48 +1,22 @@
-import type { ReactNode } from "react";
-import type { LucideIcon } from "lucide-react";
 import { cn } from "@/utils/cn";
+import type {
+  BadgeProps,
+  BadgeVariant,
+  ServiceBadgeProps,
+  StatusBadgeProps,
+} from "@/types/components/ui/uiTypes";
 import type { OrderStatus } from "@/types/jobs/jobTypes";
 import {
   getServiceCategory,
   SERVICE_SHORT_LABELS,
-  type ServiceCategory,
 } from "@/data/service-constants";
+import {
+  BADGE_DOT_STYLES,
+  BADGE_VARIANT_STYLES,
+  SERVICE_BADGE_VARIANTS,
+} from "@/constants/ui-constants";
 
-export type BadgeVariant =
-  | "neutral"
-  | "success"
-  | "warning"
-  | "danger"
-  | "info"
-  | "purple";
-
-export interface BadgeProps {
-  children: ReactNode;
-  variant?: BadgeVariant;
-  size?: "sm" | "md";
-  icon?: LucideIcon;
-  dot?: boolean;
-  className?: string;
-  title?: string;
-}
-
-const variantStyles: Record<BadgeVariant, string> = {
-  neutral: "bg-slate-100 text-slate-700 border-slate-200",
-  success: "bg-emerald-50 text-emerald-700 border-emerald-200",
-  warning: "bg-amber-50 text-amber-700 border-amber-200",
-  danger: "bg-red-50 text-red-700 border-red-200",
-  info: "bg-blue-50 text-blue-700 border-blue-200",
-  purple: "bg-purple-50 text-purple-700 border-purple-200",
-};
-
-const dotStyles: Record<BadgeVariant, string> = {
-  neutral: "bg-slate-400",
-  success: "bg-emerald-500",
-  warning: "bg-amber-500",
-  danger: "bg-red-500",
-  info: "bg-blue-500",
-  purple: "bg-purple-500",
-};
+export type { BadgeVariant, BadgeProps, ServiceBadgeProps, StatusBadgeProps };
 
 export const Badge = ({
   children,
@@ -61,14 +35,14 @@ export const Badge = ({
         size === "sm"
           ? "px-2 py-0.5 text-[10px] gap-1"
           : "px-2.5 py-0.5 text-[11px] gap-1.5",
-        variantStyles[variant],
+        BADGE_VARIANT_STYLES[variant],
         className,
       )}>
       {dot && (
         <span
           className={cn(
             "w-1.5 h-1.5 rounded-full shrink-0",
-            dotStyles[variant],
+            BADGE_DOT_STYLES[variant],
           )}
         />
       )}
@@ -81,14 +55,6 @@ export const Badge = ({
 // =========================================================================
 // REUSABLE BADGE DOMAIN: SERVICE BADGE & STATUS BADGE
 // =========================================================================
-
-const SERVICE_BADGE_VARIANTS: Record<ServiceCategory, BadgeVariant> = {
-  pbm: "success",
-  rkbm: "warning",
-  fender: "info",
-  customs: "purple",
-  other: "neutral",
-};
 
 const getServiceBadgeVariant = (service?: string): BadgeVariant =>
   SERVICE_BADGE_VARIANTS[getServiceCategory(service)];
@@ -119,14 +85,7 @@ export const ServiceBadge = ({
   dot = false,
   short = false,
   className,
-}: {
-  service?: string;
-  size?: "sm" | "md";
-  dot?: boolean;
-  /** Tampilkan label ringkas (mis. "Jasa PBM") alih-alih nama layanan lengkap */
-  short?: boolean;
-  className?: string;
-}) => {
+}: ServiceBadgeProps) => {
   const category = getServiceCategory(service);
   const label =
     short && category !== "other"
@@ -152,12 +111,7 @@ export const StatusBadge = ({
   size = "sm",
   dot = true,
   className,
-}: {
-  status: OrderStatus | string;
-  size?: "sm" | "md";
-  dot?: boolean;
-  className?: string;
-}) => (
+}: StatusBadgeProps) => (
   <Badge
     variant={getStatusBadgeVariant(status)}
     size={size}

@@ -9,18 +9,18 @@ import {
   type OrderFormData,
 } from "@/features/jobs/schema/order-schema";
 import { loadJobMasterOptions } from "@/data/job-data";
-import {
-  isCustomsService,
-  isPbmService,
-  isRkbmService,
-  isFenderMooringService,
-} from "@/data/service-constants";
+import { isPbmService, isRkbmService } from "@/data/service-constants";
 import {
   findCustomerPic,
   parseFleetPairs,
   getAutoPrivateJettyMatch,
 } from "@/features/jobs/utils/create-order-modal-utils";
-import { formatArmadaNomination } from "@/features/jobs/utils/job-utils";
+import {
+  formatArmadaNomination,
+  resolveOrderRouteAndLocation,
+} from "@/features/jobs/utils/job-utils";
+import { getErrorMessage } from "@/utils/error";
+import type { ReplacementDocEntry } from "@/types/jobs/jobTypes";
 import { masterService } from "@/features/master/services/master-service";
 import { toast } from "@/stores/toast-store";
 import { confirmDialog } from "@/stores/confirm-store";
@@ -40,7 +40,8 @@ export const useEditJob = () => {
   const fromState = (location.state as { from?: string } | null)?.from;
   const backTo =
     fromState ?? (user?.role === "operasional" ? "/operational" : "/jobs");
-  const { getOrderById, fetchOrders, updateOrder, sendToOperational } = useOrderStore();
+  const { getOrderById, fetchOrders, updateOrder, sendToOperational } =
+    useOrderStore();
 
   const order = id ? getOrderById(id) : undefined;
   const isEditable = order?.status === "Draft Sales";
@@ -52,7 +53,9 @@ export const useEditJob = () => {
   }, [order, fetchOrders]);
 
   // Data master opsi (Customer, POL, POD, dll)
-  const [masterOptions, setMasterOptions] = useState(() => loadJobMasterOptions());
+  const [masterOptions, setMasterOptions] = useState(() =>
+    loadJobMasterOptions(),
+  );
 
   useEffect(() => {
     void masterService.preloadAllMasterData().then(() => {
@@ -64,29 +67,31 @@ export const useEditJob = () => {
   const [isQuickMasterOpen, setIsQuickMasterOpen] = useState(false);
   const [quickMasterResource, setQuickMasterResource] =
     useState<MasterResourceKey>("customer");
-  const [quickMasterFieldName, setQuickMasterFieldName] = useState<string>("customer");
+  const [quickMasterFieldName, setQuickMasterFieldName] =
+    useState<keyof OrderFormData>("customer");
   const [onMasterCreatedCallback, setOnMasterCreatedCallback] = useState<
     ((createdName: string) => void) | null
   >(null);
   const [previewNpwp, setPreviewNpwp] = useState<NpwpPreviewData | null>(null);
-  const [quickMasterFormData, setQuickMasterFormData] = useState<MasterFormData>({
-    nama: "",
-    subDetail: "",
-    kontak: "",
-    picName: "",
-    npwpDocName: "",
-    npwpDocUrl: "",
-    status: "Aktif",
-  });
+  const [quickMasterFormData, setQuickMasterFormData] =
+    useState<MasterFormData>({
+      nama: "",
+      subDetail: "",
+      kontak: "",
+      picName: "",
+      npwpDocName: "",
+      npwpDocUrl: "",
+      status: "Aktif",
+    });
 
   const handleOpenAddNewMaster = (
     resource: MasterResourceKey,
     initialName = "",
-    targetField?: string,
+    targetField?: keyof OrderFormData,
     onCreated?: (createdName: string) => void,
   ) => {
     setQuickMasterResource(resource);
-    setQuickMasterFieldName(targetField || resource);
+    setQuickMasterFieldName(targetField || "customer");
     setOnMasterCreatedCallback(() => (onCreated ? onCreated : null));
     setQuickMasterFormData({
       nama: initialName || "",
@@ -132,11 +137,9 @@ export const useEditJob = () => {
       if (onMasterCreatedCallback) {
         onMasterCreatedCallback(createdItem.nama);
       } else if (quickMasterFieldName) {
-        setValue(
-          quickMasterFieldName as keyof OrderFormData,
-          createdItem.nama,
-          { shouldValidate: true },
-        );
+        setValue(quickMasterFieldName, createdItem.nama, {
+          shouldValidate: true,
+        });
         if (quickMasterResource === "customer") {
           setValue("customerPic", createdItem.picName || "", {
             shouldValidate: Boolean(createdItem.picName),
@@ -155,7 +158,7 @@ export const useEditJob = () => {
   const handleAddNewMaster = (
     resource: MasterResourceKey,
     name: string,
-    targetField?: string,
+    targetField?: keyof OrderFormData,
     onCreated?: (createdName: string) => void,
   ) => {
     handleOpenAddNewMaster(resource, name, targetField, onCreated);
@@ -179,8 +182,16 @@ export const useEditJob = () => {
   const [previewName, setPreviewName] = useState<string>(initialDocName);
   // Berkas pengganti yang baru dipilih per slot dokumen (diunggah permanen saat disimpan)
   const [replacementDocs, setReplacementDocs] = useState<
-    Record<string, { file: File; previewUrl: string; previewName: string }>
+    Record<string, ReplacementDocEntry>
   >({});
+  const objectUrlsRef = useRef<string[]>([]);
+
+  useEffect(() => {
+    const urls = objectUrlsRef.current;
+    return () => {
+      urls.forEach((u) => URL.revokeObjectURL(u));
+    };
+  }, []);
 
   const handleFileChange = (
     e: React.ChangeEvent<HTMLInputElement>,
@@ -191,14 +202,21 @@ export const useEditJob = () => {
       return;
     }
     const objUrl = URL.createObjectURL(file);
-    setReplacementDocs((prev) => ({
-      ...prev,
-      [docKey]: {
-        file,
-        previewUrl: objUrl,
-        previewName: file.name,
-      },
-    }));
+    objectUrlsRef.current.push(objUrl);
+    setReplacementDocs((prev) => {
+      const prevEntry = prev[docKey];
+      if (prevEntry?.previewUrl.startsWith("blob:")) {
+        URL.revokeObjectURL(prevEntry.previewUrl);
+      }
+      return {
+        ...prev,
+        [docKey]: {
+          file,
+          previewUrl: objUrl,
+          previewName: file.name,
+        },
+      };
+    });
     if (docKey === "spDoc") {
       setPreviewName(file.name);
       setPreviewUrl(objUrl);
@@ -244,6 +262,7 @@ export const useEditJob = () => {
           shipmentType: order.shipmentType || "Batu Bara",
           tugBoat: initialTug,
           bargeNomination: initialBarge,
+          fleetPairs: order.fleetPairs,
           rkbmType: order.rkbmType || "Muat / Bongkar",
           kegiatanLokasi: order.kegiatanLokasi || "",
           polJettyType: order.polJettyType || "Private",
@@ -264,6 +283,7 @@ export const useEditJob = () => {
   const selectedEndUser = useWatch({ control, name: "endUser" });
   const selectedPol = useWatch({ control, name: "pol" });
   const selectedKegiatanLokasi = useWatch({ control, name: "kegiatanLokasi" });
+  const selectedPod = useWatch({ control, name: "pod" });
   const selectedPolJettyType = useWatch({ control, name: "polJettyType" });
   const selectedCustomsTransportMode = useWatch({
     control,
@@ -280,6 +300,7 @@ export const useEditJob = () => {
     selectedPol ?? order?.pol,
     selectedKegiatanLokasi ?? order?.kegiatanLokasi,
     masterOptions.customerList,
+    selectedPod ?? order?.pod,
   );
 
   const prevEditJettyKeyRef = useRef<string | null>(null);
@@ -372,31 +393,26 @@ export const useEditJob = () => {
     }
 
     try {
-      const isCustoms = isCustomsService(data.service);
-      const isPbm = isPbmService(data.service);
-      const isFenderMooring = isFenderMooringService(data.service);
-      const isCustomsTongkang =
-        isCustoms && (data.customsTransportMode || "Tongkang") !== "Vessel";
-      const resolvedPol =
-        isFenderMooring || isCustomsTongkang ? "-" : data.pol || "-";
-      const resolvedPod =
-        isFenderMooring || isCustomsTongkang
-          ? "-"
-          : isCustoms || isPbm
-            ? data.pol || "-"
-            : data.pod || "-";
-      const resolvedDropPoint = isFenderMooring
-        ? "Area STS"
-        : isCustomsTongkang
-          ? "Via Tongkang"
-          : isCustoms || isPbm
-            ? data.pol || (isCustoms ? "Via Vessel" : "-")
-            : `${data.pol || "-"} → ${data.pod || "-"}`;
+      const {
+        isFenderMooring,
+        resolvedPol,
+        resolvedPod,
+        resolvedDropPoint,
+        resolvedKegiatanLokasi,
+      } = resolveOrderRouteAndLocation({
+        service: data.service,
+        pol: data.pol,
+        pod: data.pod,
+        kegiatanLokasi: data.kegiatanLokasi || order.kegiatanLokasi,
+        customsTransportMode: data.customsTransportMode,
+        vessel: data.vessel,
+      });
       const autoMatchSubmit = getAutoPrivateJettyMatch(
         data.endUser,
         resolvedPol,
-        data.kegiatanLokasi || order.kegiatanLokasi,
+        resolvedKegiatanLokasi,
         masterOptions.customerList,
+        data.pod,
       );
 
       await updateOrder(order.id, {
@@ -417,23 +433,19 @@ export const useEditJob = () => {
           | "Muat",
         pol: resolvedPol,
         pod: resolvedPod,
-        kegiatanLokasi:
-          isPbm && resolvedPol !== "-"
-            ? resolvedPol
-            : data.kegiatanLokasi || order.kegiatanLokasi,
+        kegiatanLokasi: resolvedKegiatanLokasi,
         dropPoint: resolvedDropPoint,
         startDate: data.startDate,
         estimatedTonnage:
           Number((data.estimatedTonnage || "").replace(/\./g, "")) || 0,
+        fleetPairs: data.fleetPairs,
         chargeUnit: data.chargeUnit || order.chargeUnit || "/MT",
         customerPic: data.customerPic,
         notes: data.notes,
         // --- Teruskan data adaptif layanan ---
-        polJettyType: (
-          autoMatchSubmit.isAutoPrivate
-            ? "Private"
-            : data.polJettyType || "Private"
-        ) as "Private" | "Public",
+        polJettyType: (autoMatchSubmit.isAutoPrivate
+          ? "Private"
+          : data.polJettyType || "Private") as "Private" | "Public",
         rateType: (data.rateType as "Contract" | "Spot") || "Contract",
         customsTransportMode: data.customsTransportMode || "Tongkang",
         includeCoo: Boolean(data.includeCoo),
@@ -445,9 +457,10 @@ export const useEditJob = () => {
     } catch (err) {
       console.error("Gagal menyimpan order:", err);
       toast.error(
-        err instanceof Error && err.message
-          ? err.message
-          : "Gagal menyimpan perubahan order. Silakan coba lagi.",
+        getErrorMessage(
+          err,
+          "Gagal menyimpan perubahan order. Silakan coba lagi.",
+        ),
       );
       return;
     }
@@ -473,9 +486,7 @@ export const useEditJob = () => {
       } catch (err) {
         console.error("Gagal mengirim order:", err);
         toast.error(
-          err instanceof Error && err.message
-            ? err.message
-            : "Gagal mengirim order ke Operasional.",
+          getErrorMessage(err, "Gagal mengirim order ke Operasional."),
         );
       }
     }

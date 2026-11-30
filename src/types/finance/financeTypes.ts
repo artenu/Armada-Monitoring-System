@@ -1,4 +1,7 @@
+import type { LucideIcon } from "lucide-react";
 import type { OrderItem } from "@/types";
+import type { calculatePnbp } from "@/data/pricing-data";
+import type { MasterItem } from "@/types/master/master-data";
 
 // 3 Status Proses Siklus Finance sesuai MOM
 export type BillingStatus =
@@ -6,6 +9,99 @@ export type BillingStatus =
   | "Terkirim"
   | "Diterima"
   | "Lunas";
+
+export type InvoiceStatus = "Terkirim" | "Diterima" | "Lunas" | "Batal";
+
+export interface OrderInvoiceSummary {
+  id: string;
+  invoiceNo: string;
+  billTo: string;
+  status: InvoiceStatus;
+  invoiceDate: string | null;
+  grandTotal: number;
+}
+
+export interface InvoiceLineItemPayload {
+  itemCode?: string;
+  description: string;
+  qty: number;
+  unit?: string;
+  unitPrice: number;
+  amount?: number;
+}
+
+export interface InvoiceDetail {
+  id: string;
+  invoiceNo: string;
+  orderNo: string;
+  billTo: string;
+  status: InvoiceStatus;
+  invoiceDate: string | null;
+  dueDate: string | null;
+  currency: string;
+  items: InvoiceLineItemPayload[];
+  subtotal: number;
+  discount: number;
+  ppnRate: number;
+  ppnAmount: number;
+  includePph23: boolean;
+  pph23Amount: number;
+  totalJasa: number;
+  pnbpAmount: number;
+  grandTotal: number;
+  sentDate: string | null;
+  receivedDate: string | null;
+  paymentDate: string | null;
+  paymentNotes?: string | null;
+  cancelledAt: string | null;
+  cancelReason?: string | null;
+  createdAt: string;
+  billedToAddress?: string;
+  invoiceTerms?: string;
+  invoiceDocUrl?: string;
+  invoiceDocName?: string;
+}
+
+export interface CreateOrderInvoicePayload {
+  invoiceNo: string;
+  invoiceDate: string;
+  dueDate?: string;
+  billTo?: string;
+  billedToAddress?: string;
+  invoiceTerms?: string;
+  items?: InvoiceLineItemPayload[];
+  itemDescription?: string;
+  subtotal?: number;
+  discount?: number;
+  includePph23?: boolean;
+  pnbpAmount?: number;
+  contractNo?: string;
+  chargeUnit?: string;
+  ratePerTon?: number;
+  kursFinal?: number;
+  pbmUsdRatePerTon?: number;
+  pnbpBarangAmount?: number;
+  pnbpPengawasanAmount?: number;
+  pnbpJasaPbmAmount?: number;
+  totalPnbpReimbursement?: number;
+  rkbmFee?: number;
+  kepabeananFee?: number;
+  cooFee?: number;
+  fenderFee?: number;
+  mooringFee?: number;
+  fenderMooringFee?: number;
+  invoiceDocUrl?: string;
+  invoiceDocName?: string;
+}
+
+export interface InvoiceNumberCheckResult {
+  available: boolean;
+  message: string;
+  usedBy?: {
+    invoiceId: string;
+    orderNo: string;
+  };
+}
 
 export type BillingTab =
   | "all"
@@ -16,6 +112,7 @@ export type BillingTab =
   | "paid";
 
 export interface FinanceOrderFields {
+  invoices?: OrderInvoiceSummary[];
   invoiceNo?: string;
   noDebitNote?: string;
   invoiceDate?: string;
@@ -191,15 +288,33 @@ export interface InvoicePaymentOption {
 export interface ProcessInvoiceModalProps {
   order: OrderItem;
   onClose: () => void;
-  onSave: (
+  onSave?: (
     payload: InvoicePayload,
     paymentOption?: InvoicePaymentOption,
   ) => Promise<void> | void;
+  onOrderUpdated?: () => Promise<void> | void;
 }
 
 export interface InvoiceSlipModalProps {
   order: OrderItem;
   onClose: () => void;
+}
+
+export interface InvoiceSummaryReportModalProps {
+  orders: OrderItem[];
+  onClose: () => void;
+}
+
+export interface InvoiceSummaryReportData {
+  uninvoicedOrders: OrderItem[];
+  invoicedOrders: OrderItem[];
+  paidOrders: OrderItem[];
+  totalUninvoicedCount: number;
+  totalUninvoicedEstimated: number;
+  totalInvoicedCount: number;
+  totalInvoicedAmount: number;
+  totalPaidAmount: number;
+  todayStr: string;
 }
 
 export interface ConfirmPaymentModalProps {
@@ -237,4 +352,117 @@ export interface BillingTableProps {
   onSelectForPrint: (order: OrderItem) => void;
   onSelectForPay: (order: OrderItem) => void;
   onMarkAsReceived: (orderId: string) => void;
+}
+
+export type SummaryKpiTone = "amber" | "blue" | "emerald";
+
+export interface SummaryKpiCardProps {
+  title: string;
+  amount: number;
+  subtitle: string;
+  icon: LucideIcon;
+  tone: SummaryKpiTone;
+}
+
+export interface InvoiceSummaryTableProps {
+  sectionIndex: 1 | 2;
+  title: string;
+  dotColorClass: string;
+  countLabel: string;
+  mode: "uninvoiced" | "invoiced";
+  orders: OrderItem[];
+}
+
+export interface InvoiceSlipLineItem {
+  key: string;
+  code: string;
+  description: string;
+  subDescription?: string;
+  italic?: boolean;
+  muted?: boolean;
+  volumeText: string;
+  unitPriceText: string;
+  amount: number;
+}
+
+export interface InvoiceSlipTotalsFooterProps {
+  order: OrderItem;
+  isGsbEntity: boolean;
+  subtotalJasa: number;
+  ppn: number;
+  pph23: number;
+  totalPnbp: number;
+  grandTotal: number;
+}
+
+export interface ProcessInvoiceSummaryBannerProps {
+  order: OrderItem;
+  tonase: number;
+  contract?: CustomerContractRate;
+  customerInfo?: MasterItem;
+  invoiceNo: string;
+  invoiceDate: string;
+  dueDate: string;
+  invoiceTerms: string;
+}
+
+export interface ProcessInvoiceKursSectionProps {
+  pbmUsdRatePerTon: number;
+  kursFinalInput: string;
+  setKursFinalInput: (val: string) => void;
+  kursFinal: number;
+  isLoadingLiveKurs: boolean;
+  onRefreshLiveKurs: () => void;
+  jasaPbm: number;
+  ratePerTon: number;
+  tonase: number;
+}
+
+export interface ProcessInvoiceFeeBreakdownProps {
+  order: OrderItem;
+  tonase: number;
+  location: string;
+  isPbm: boolean;
+  isRkbm: boolean;
+  isCustoms: boolean;
+  isFenderMooring: boolean;
+  kursFinal: number;
+  pbmUsdRatePerTon: number;
+  ratePerTon: number;
+  jasaPbm: number;
+  rkbmFee: number;
+  kepabeananFee: number;
+  cooFee: number;
+  fenderFee: number;
+  mooringFee: number;
+  fenderMooringFee: number;
+  subtotalJasa: number;
+  ppn: number;
+  pph23Amount: number;
+  totalJasaNetto: number;
+  isPnbpGratis: boolean;
+  isJettyCep: boolean;
+  pnbpCalc: ReturnType<typeof calculatePnbp>;
+  totalPnbp: number;
+  grandTotal: number;
+}
+
+export interface UploadedInvoiceLinkProps {
+  url?: string;
+  name?: string;
+}
+
+export interface BillingAmountRowProps {
+  label: string;
+  value: string;
+  valueClassName?: string;
+  labelClassName?: string;
+  indent?: boolean;
+  strong?: boolean;
+  dividerClassName?: string;
+}
+
+export interface BillingStatusBadgeProps {
+  status: string;
+  hasInvoice: boolean;
 }

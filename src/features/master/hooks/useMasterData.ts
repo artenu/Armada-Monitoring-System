@@ -1,16 +1,5 @@
 import { useState, useEffect, type FormEvent } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import {
-  Users,
-  Anchor,
-  Boxes,
-  MapPin,
-  Navigation,
-  Building2,
-  DollarSign,
-  Ship,
-  Landmark,
-} from "lucide-react";
 import type { CustomerContractRate } from "@/types/finance/financeTypes";
 import {
   getContractRatesFromStorage,
@@ -20,7 +9,6 @@ import type {
   MasterItem,
   MasterResourceKey,
   TabKey,
-  TabItem,
   MasterFormData,
   ContractRateFormData,
   NpwpPreviewData,
@@ -29,29 +17,32 @@ import type {
 } from "@/types/master/master-data";
 import { MASTER_CONFIGS } from "@/data/master-configs";
 import { readMasterStore, type MasterStore } from "@/data/master-storage";
+import { MASTER_TAB_ITEMS } from "@/features/master/constants/master-constants";
 import { masterService } from "@/features/master/services/master-service";
 import { uploadOrKeep } from "@/lib/file-storage";
 import { nextSequentialId } from "@/utils/id";
+import { getErrorMessage } from "@/utils/error";
 import { toast } from "@/stores/toast-store";
 import { confirmDialog } from "@/stores/confirm-store";
+import {
+  createEmptyContractForm,
+  createEmptyMasterForm,
+  createEmptyPnbpForm,
+  filterContractRates,
+  filterMasterItems,
+  filterPnbpRates,
+  generateLocationRowId,
+  hydrateContractForm,
+  resolveChargeUnitFromValues,
+  validateContractRateForm,
+} from "@/features/master/utils/master-contract-utils";
 
 const reportError = (fallback: string) => (err: unknown) => {
   console.error(fallback, err);
-  toast.error(err instanceof Error && err.message ? err.message : fallback);
+  toast.error(getErrorMessage(err, fallback));
 };
 
-export const TAB_ITEMS: TabItem[] = [
-  { key: "customer", label: "Customer", icon: Users },
-  { key: "tarif", label: "Tarif Kontrak", icon: DollarSign },
-  { key: "pnbp", label: "Tarif PNBP Pelabuhan", icon: Landmark },
-  { key: "vessel", label: "Mother Vessel", icon: Ship },
-  { key: "tug-boat", label: "Tug Boat", icon: Anchor },
-  { key: "barge", label: "Barge", icon: Boxes },
-  { key: "agen", label: "Agen Kapal", icon: Building2 },
-  { key: "lokasi", label: "Lokasi Operasional", icon: MapPin },
-  { key: "pol", label: "POL (Loading)", icon: Navigation },
-  { key: "pod", label: "POD (Discharge)", icon: MapPin },
-];
+export const TAB_ITEMS = MASTER_TAB_ITEMS;
 
 export const useMasterData = () => {
   const { resource } = useParams<{ resource?: string }>();
@@ -144,51 +135,14 @@ export const useMasterData = () => {
   const [editingPnbpRate, setEditingPnbpRate] = useState<PnbpPortRate | null>(
     null,
   );
-  const [pnbpForm, setPnbpForm] = useState<PnbpPortRateFormData>({
-    portName: "",
-    barangEksporPerTon: 1400,
-    barangDomestikPerTon: 700,
-    pengawasanPerTon: 58.94,
-    pbmPerTon: 62.31,
-    alatBeratLumpsum: 35000000,
-    skRef: "",
-    notes: "",
-    status: "Aktif",
-  });
+  const [pnbpForm, setPnbpForm] = useState<PnbpPortRateFormData>(
+    createEmptyPnbpForm,
+  );
 
   // Form state khusus Tarif Kontrak
-  // Form state khusus Tarif Kontrak
-  const [contractForm, setContractForm] = useState<ContractRateFormData>({
-    contractNo: "",
-    customerId: "",
-    customerName: "",
-    endCustomer: "",
-    service: "LAYANAN PBM",
-    location: "Muara Berau",
-    currency: undefined,
-    usdExchangeRate: 16000,
-    locationRates: [],
-    startDate: new Date().toISOString().split("T")[0],
-    endDate: "",
-    isPermanent: true,
-    pbmRatePerTon: undefined,
-    chargeUnit: "/MT",
-    pnbpBarangType: "Gratis",
-    pnbpPengawasanType: "Gratis",
-    rkbmBongkarFee: undefined,
-    rkbmBongkarChargeUnit: "/Document",
-    rkbmMuatPrivateFee: undefined,
-    rkbmMuatPublicFee: undefined,
-    rkbmMuatChargeUnit: "/Document",
-    fenderFee: undefined,
-    mooringFee: undefined,
-    kepabeananFee: undefined,
-    kepabeananChargeUnit: "/Document",
-    cooFee: undefined,
-    cooChargeUnit: "/Document",
-    notes: "",
-    status: "Aktif",
-  });
+  const [contractForm, setContractForm] = useState<ContractRateFormData>(
+    createEmptyContractForm,
+  );
 
   const [searchQuery, setSearchQuery] = useState("");
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -197,81 +151,27 @@ export const useMasterData = () => {
   const [previewNpwp, setPreviewNpwp] = useState<NpwpPreviewData | null>(null);
 
   // Form state reguler
-  const [formData, setFormData] = useState<MasterFormData>({
-    nama: "",
-    namaLengkap: "",
-    alamat: "",
-    alamatCabang: "",
-    subDetail: "",
-    kontak: "",
-    picName: "",
-    npwpDocName: "",
-    npwpDocUrl: "",
-    status: "Aktif",
-  });
+  const [formData, setFormData] = useState<MasterFormData>(
+    createEmptyMasterForm,
+  );
 
   const currentConfig = MASTER_CONFIGS[activeTab] || MASTER_CONFIGS.customer;
   const items = dataStore[activeTab] || [];
 
-  const filteredItems = items.filter(
-    (item) =>
-      item.nama.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      item.kode.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      (item.namaLengkap &&
-        item.namaLengkap.toLowerCase().includes(searchQuery.toLowerCase())) ||
-      (item.alamat &&
-        item.alamat.toLowerCase().includes(searchQuery.toLowerCase())) ||
-      (item.subDetail &&
-        item.subDetail.toLowerCase().includes(searchQuery.toLowerCase())),
-  );
-
-  const filteredContracts = contractRates.filter(
-    (cr) =>
-      cr.customerName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      cr.customerId.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      (cr.notes && cr.notes.toLowerCase().includes(searchQuery.toLowerCase())),
-  );
-
-  const filteredPnbpRates = pnbpRates.filter(
-    (pr) =>
-      pr.portName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      (pr.skRef &&
-        pr.skRef.toLowerCase().includes(searchQuery.toLowerCase())) ||
-      (pr.notes && pr.notes.toLowerCase().includes(searchQuery.toLowerCase())),
-  );
+  const filteredItems = filterMasterItems(items, searchQuery);
+  const filteredContracts = filterContractRates(contractRates, searchQuery);
+  const filteredPnbpRates = filterPnbpRates(pnbpRates, searchQuery);
 
   // Handlers Master Reguler
   const handleOpenAddModal = () => {
     setEditingItem(null);
-    setFormData({
-      nama: "",
-      namaLengkap: "",
-      alamat: "",
-      alamatCabang: "",
-      subDetail: "",
-      kontak: "",
-      picName: "",
-      npwpDocName: "",
-      npwpDocUrl: "",
-      status: "Aktif",
-    });
+    setFormData(createEmptyMasterForm());
     setIsModalOpen(true);
   };
 
   const handleOpenEditModal = (item: MasterItem) => {
     setEditingItem(item);
-    setFormData({
-      nama: item.nama,
-      namaLengkap: item.namaLengkap || "",
-      alamat: item.alamat || "",
-      alamatCabang: item.alamatCabang || "",
-      subDetail: item.subDetail || "",
-      kontak: item.kontak || "",
-      picName: item.picName || "",
-      npwpDocName: item.npwpDocName || "",
-      npwpDocUrl: item.npwpDocUrl || "",
-      status: item.status,
-    });
+    setFormData(createEmptyMasterForm(item));
     setIsModalOpen(true);
   };
 
@@ -301,7 +201,7 @@ export const useMasterData = () => {
     const savedItem: MasterItem = editingItem
       ? { ...editingItem, ...fields }
       : {
-          id: String(Date.now()),
+          id: generateLocationRowId(currentConfig.prefix),
           kode: nextSequentialId(
             items.map((it) => it.kode),
             `${currentConfig.prefix}-`,
@@ -342,227 +242,22 @@ export const useMasterData = () => {
   // Handlers Tarif Kontrak
   const handleOpenAddContract = () => {
     setEditingContract(null);
-    setContractForm({
-      contractNo: "",
-      customerId: "",
-      customerName: "",
-      endCustomer: "",
-      service: "LAYANAN PBM",
-      location: "",
-      currency: undefined,
-      usdExchangeRate: 16000,
-      locationRates: [{ id: `LOC-${Date.now()}`, location: "" }],
-      startDate: new Date().toISOString().split("T")[0],
-      endDate: "",
-      isPermanent: true,
-      pbmRatePerTon: undefined,
-      pbmRatePerDoc: undefined,
-      pbmRateLumpsum: undefined,
-      chargeUnit: "/MT",
-      pnbpBarangType: "Gratis",
-      pnbpPengawasanType: "Gratis",
-      rkbmBongkarFee: undefined,
-      rkbmBongkarPerTon: undefined,
-      rkbmBongkarPerDoc: undefined,
-      rkbmBongkarLumpsum: undefined,
-      rkbmBongkarChargeUnit: "/Document",
-      rkbmMuatPrivateFee: undefined,
-      rkbmMuatPublicFee: undefined,
-      rkbmMuatPerTon: undefined,
-      rkbmMuatPerDoc: undefined,
-      rkbmMuatLumpsum: undefined,
-      rkbmMuatChargeUnit: "/Document",
-      fenderFee: undefined,
-      mooringFee: undefined,
-      kepabeananFee: undefined,
-      kepabeananPerTon: undefined,
-      kepabeananPerDoc: undefined,
-      kepabeananLumpsum: undefined,
-      kepabeananChargeUnit: "/Document",
-      cooFee: undefined,
-      cooPerTon: undefined,
-      cooPerDoc: undefined,
-      cooLumpsum: undefined,
-      cooChargeUnit: "/Document",
-      notes: "",
-      status: "Aktif",
-    });
+    setContractForm(createEmptyContractForm());
     setIsContractModalOpen(true);
   };
 
   const handleOpenEditContract = (rate: CustomerContractRate) => {
     setEditingContract(rate);
-    const hydratedLocationRates =
-      rate.locationRates && rate.locationRates.length > 0
-        ? rate.locationRates.map((lr) => ({ ...lr }))
-        : [
-            {
-              id: `LOC-${Date.now()}`,
-              location: rate.location || "Muara Berau",
-              pbmRatePerTon: rate.pbmRatePerTon,
-              pbmRatePerDoc: rate.pbmRatePerDoc,
-              pbmRateLumpsum: rate.pbmRateLumpsum,
-              rkbmBongkarPerTon: rate.rkbmBongkarPerTon,
-              rkbmBongkarPerDoc: rate.rkbmBongkarPerDoc ?? rate.rkbmBongkarFee,
-              rkbmBongkarLumpsum: rate.rkbmBongkarLumpsum,
-              rkbmMuatPerTon: rate.rkbmMuatPerTon,
-              rkbmMuatPerDoc: rate.rkbmMuatPerDoc ?? rate.rkbmMuatPublicFee,
-              rkbmMuatLumpsum: rate.rkbmMuatLumpsum,
-              kepabeananPerTon: rate.kepabeananPerTon,
-              kepabeananFee: rate.kepabeananFee ?? rate.kepabeananPerDoc,
-              kepabeananLumpsum: rate.kepabeananLumpsum,
-              cooPerTon: rate.cooPerTon,
-              cooFee: rate.cooFee ?? rate.cooPerDoc,
-              cooLumpsum: rate.cooLumpsum,
-            },
-          ];
-
-    setContractForm({
-      contractNo: rate.contractNo || "",
-      customerId: rate.customerId,
-      customerName: rate.customerName,
-      endCustomer: rate.endCustomer || "",
-      service: rate.service || "LAYANAN PBM",
-      location: rate.location || hydratedLocationRates[0]?.location || "",
-      currency: rate.currency || "IDR",
-      usdExchangeRate: rate.usdExchangeRate ?? 16000,
-      locationRates: hydratedLocationRates,
-      startDate: rate.startDate || "",
-      endDate: rate.endDate || "",
-      isPermanent: rate.isPermanent ?? !rate.endDate,
-      pbmRatePerTon: rate.pbmRatePerTon,
-      pbmRatePerDoc: rate.pbmRatePerDoc,
-      pbmRateLumpsum: rate.pbmRateLumpsum,
-      chargeUnit: rate.chargeUnit || "/MT",
-      pnbpBarangType: rate.pnbpBarangType || "Gratis",
-      pnbpPengawasanType: rate.pnbpPengawasanType || "Gratis",
-      rkbmBongkarFee: rate.rkbmBongkarFee,
-      rkbmBongkarPerTon: rate.rkbmBongkarPerTon,
-      rkbmBongkarPerDoc: rate.rkbmBongkarPerDoc,
-      rkbmBongkarLumpsum: rate.rkbmBongkarLumpsum,
-      rkbmBongkarChargeUnit: rate.rkbmBongkarChargeUnit || "/Document",
-      rkbmMuatPrivateFee: rate.rkbmMuatPrivateFee,
-      rkbmMuatPublicFee: rate.rkbmMuatPublicFee,
-      rkbmMuatPerTon: rate.rkbmMuatPerTon,
-      rkbmMuatPerDoc: rate.rkbmMuatPerDoc,
-      rkbmMuatLumpsum: rate.rkbmMuatLumpsum,
-      rkbmMuatChargeUnit: rate.rkbmMuatChargeUnit || "/Document",
-      fenderMooringFee: rate.fenderMooringFee,
-      fenderFee: rate.fenderFee,
-      mooringFee: rate.mooringFee,
-      kepabeananFee: rate.kepabeananFee,
-      kepabeananPerTon: rate.kepabeananPerTon,
-      kepabeananPerDoc: rate.kepabeananPerDoc,
-      kepabeananLumpsum: rate.kepabeananLumpsum,
-      kepabeananChargeUnit: rate.kepabeananChargeUnit || "/Document",
-      cooFee: rate.cooFee,
-      cooPerTon: rate.cooPerTon,
-      cooPerDoc: rate.cooPerDoc,
-      cooLumpsum: rate.cooLumpsum,
-      cooChargeUnit: rate.cooChargeUnit || "/Document",
-      notes: rate.notes || "",
-      status: rate.status || "Aktif",
-    });
+    setContractForm(hydrateContractForm(rate));
     setIsContractModalOpen(true);
   };
 
   const handleSaveContract = (e: FormEvent) => {
     e.preventDefault();
-    if (!contractForm.contractNo.trim()) {
-      toast.error("Nomor Kontrak wajib diisi.");
-      return;
-    }
-    if (!contractForm.customerName.trim()) {
-      toast.error("Nama Customer wajib dipilih.");
-      return;
-    }
-
-    const isFenderMooring =
-      contractForm.service?.includes("FENDER") ||
-      contractForm.service?.includes("MOORING");
-
-    if (!isFenderMooring) {
-      if (contractForm.currency !== "IDR" && contractForm.currency !== "USD") {
-        toast.error(
-          "Validasi Mata Uang: Pilih Rupiah (IDR) atau Dollar (USD) sebelum menyimpan tarif kontrak.",
-        );
-        return;
-      }
-      if (
-        contractForm.currency === "USD" &&
-        (!contractForm.usdExchangeRate || contractForm.usdExchangeRate <= 0)
-      ) {
-        toast.error(
-          "Kurs Acuan Konversi USD ke Rupiah wajib diisi dan lebih dari 0.",
-        );
-        return;
-      }
-    }
-
-    const activeCurrency: "IDR" | "USD" = contractForm.currency || "IDR";
-    const validLocRates = isFenderMooring
-      ? []
-      : (contractForm.locationRates || [])
-          .map((lr) => ({
-            ...lr,
-            location: lr.location.trim(),
-            currency: activeCurrency,
-          }))
-          .filter((lr) => Boolean(lr.location));
-
-    if (!isFenderMooring && validLocRates.length === 0) {
-      toast.error("Minimal isi 1 lokasi pelabuhan kontrak.");
-      return;
-    }
-
-    const hasNegativeRate = validLocRates.some((lr) =>
-      [
-        lr.pbmRatePerTon,
-        lr.pbmRatePerDoc,
-        lr.pbmRateLumpsum,
-        lr.rkbmMuatPerTon,
-        lr.rkbmMuatPerDoc,
-        lr.rkbmMuatLumpsum,
-        lr.rkbmBongkarPerTon,
-        lr.rkbmBongkarPerDoc,
-        lr.rkbmBongkarLumpsum,
-        lr.kepabeananPerTon,
-        lr.kepabeananFee,
-        lr.kepabeananLumpsum,
-        lr.cooPerTon,
-        lr.cooFee,
-        lr.cooLumpsum,
-      ].some((val) => val !== undefined && val < 0),
-    );
-    if (hasNegativeRate) {
-      toast.error("Nominal harga tarif kontrak tidak boleh bernilai negatif.");
-      return;
-    }
-
-    const hasMissingRate = validLocRates.some((lr) => {
-      const vals = [
-        lr.pbmRatePerTon,
-        lr.pbmRatePerDoc,
-        lr.pbmRateLumpsum,
-        lr.rkbmMuatPerTon,
-        lr.rkbmMuatPerDoc,
-        lr.rkbmMuatLumpsum,
-        lr.rkbmBongkarPerTon,
-        lr.rkbmBongkarPerDoc,
-        lr.rkbmBongkarLumpsum,
-        lr.kepabeananPerTon,
-        lr.kepabeananFee,
-        lr.kepabeananLumpsum,
-        lr.cooPerTon,
-        lr.cooFee,
-        lr.cooLumpsum,
-      ];
-      return vals.every((val) => val === undefined || Number.isNaN(val));
-    });
-    if (!isFenderMooring && hasMissingRate) {
-      toast.error(
-        `Isi minimal 1 nominal tarif (${activeCurrency}) pada setiap lokasi kontrak (isi 0 jika gratis).`,
-      );
+    const { error, isFenderMooring, activeCurrency, validLocRates } =
+      validateContractRateForm(contractForm);
+    if (error) {
+      toast.error(error);
       return;
     }
 
@@ -571,46 +266,7 @@ export const useMasterData = () => {
       ? "Semua Lokasi"
       : primaryLoc?.location || contractForm.location?.trim() || "Muara Berau";
 
-    const resolveChargeUnit = (
-      perTon?: number,
-      perDoc?: number,
-      lumpsum?: number,
-      fallback?: string,
-    ) => {
-      if (perTon && perTon > 0 && !perDoc && !lumpsum) {
-        return "/MT";
-      }
-      if (perDoc && perDoc > 0 && !perTon && !lumpsum) {
-        return "/Document";
-      }
-      if (lumpsum && lumpsum > 0 && !perTon && !perDoc) {
-        return "/Lumpsum";
-      }
-      if (
-        perTon !== undefined &&
-        perDoc === undefined &&
-        lumpsum === undefined
-      ) {
-        return "/MT";
-      }
-      if (
-        perDoc !== undefined &&
-        perTon === undefined &&
-        lumpsum === undefined
-      ) {
-        return "/Document";
-      }
-      if (
-        lumpsum !== undefined &&
-        perTon === undefined &&
-        perDoc === undefined
-      ) {
-        return "/Lumpsum";
-      }
-      return fallback || "/Document";
-    };
-
-    const inferredBongkarUnit = resolveChargeUnit(
+    const inferredBongkarUnit = resolveChargeUnitFromValues(
       primaryLoc?.rkbmBongkarPerTon ?? contractForm.rkbmBongkarPerTon,
       primaryLoc?.rkbmBongkarPerDoc ??
         contractForm.rkbmBongkarPerDoc ??
@@ -618,7 +274,7 @@ export const useMasterData = () => {
       primaryLoc?.rkbmBongkarLumpsum ?? contractForm.rkbmBongkarLumpsum,
       contractForm.chargeUnit || contractForm.rkbmBongkarChargeUnit,
     );
-    const inferredMuatUnit = resolveChargeUnit(
+    const inferredMuatUnit = resolveChargeUnitFromValues(
       primaryLoc?.rkbmMuatPerTon ?? contractForm.rkbmMuatPerTon,
       primaryLoc?.rkbmMuatPerDoc ??
         contractForm.rkbmMuatPerDoc ??
@@ -741,39 +397,13 @@ export const useMasterData = () => {
   // Handlers Tarif PNBP Pelabuhan (MOM 24 & 25 Nov 2026)
   const handleOpenAddPnbp = () => {
     setEditingPnbpRate(null);
-    setPnbpForm({
-      portName: "",
-      barangEksporPerTon: 1400,
-      barangDomestikPerTon: 700,
-      pengawasanPerTon: 58.94,
-      pbmPerTon: 62.31,
-      alatBeratLumpsum: 35000000,
-      skRef: "",
-      notes: "",
-      docName: undefined,
-      docUrl: undefined,
-      pendingDocFile: null,
-      status: "Aktif",
-    });
+    setPnbpForm(createEmptyPnbpForm());
     setIsPnbpModalOpen(true);
   };
 
   const handleOpenEditPnbp = (rate: PnbpPortRate) => {
     setEditingPnbpRate(rate);
-    setPnbpForm({
-      portName: rate.portName,
-      barangEksporPerTon: rate.barangEksporPerTon,
-      barangDomestikPerTon: rate.barangDomestikPerTon,
-      pengawasanPerTon: rate.pengawasanPerTon,
-      pbmPerTon: rate.pbmPerTon,
-      alatBeratLumpsum: rate.alatBeratLumpsum,
-      skRef: rate.skRef || "",
-      notes: rate.notes || "",
-      docName: rate.docName,
-      docUrl: rate.docUrl,
-      pendingDocFile: null,
-      status: rate.status,
-    });
+    setPnbpForm(createEmptyPnbpForm(rate));
     setIsPnbpModalOpen(true);
   };
 
@@ -805,9 +435,9 @@ export const useMasterData = () => {
       ? {
           ...editingPnbpRate,
           portName: pnbpForm.portName.trim(),
-          barangEksporPerTon: pnbpForm.barangEksporPerTon || 1400,
-          barangDomestikPerTon: pnbpForm.barangDomestikPerTon || 700,
-          pengawasanPerTon: pnbpForm.pengawasanPerTon || 58.94,
+          barangEksporPerTon: pnbpForm.barangEksporPerTon ?? 1400,
+          barangDomestikPerTon: pnbpForm.barangDomestikPerTon ?? 700,
+          pengawasanPerTon: pnbpForm.pengawasanPerTon ?? 58.94,
           pbmPerTon: pnbpForm.pbmPerTon,
           alatBeratLumpsum: pnbpForm.alatBeratLumpsum,
           skRef: pnbpForm.skRef?.trim() || undefined,
@@ -822,9 +452,9 @@ export const useMasterData = () => {
             "PNBP-",
           ),
           portName: pnbpForm.portName.trim(),
-          barangEksporPerTon: pnbpForm.barangEksporPerTon || 1400,
-          barangDomestikPerTon: pnbpForm.barangDomestikPerTon || 700,
-          pengawasanPerTon: pnbpForm.pengawasanPerTon || 58.94,
+          barangEksporPerTon: pnbpForm.barangEksporPerTon ?? 1400,
+          barangDomestikPerTon: pnbpForm.barangDomestikPerTon ?? 700,
+          pengawasanPerTon: pnbpForm.pengawasanPerTon ?? 58.94,
           pbmPerTon: pnbpForm.pbmPerTon,
           alatBeratLumpsum: pnbpForm.alatBeratLumpsum,
           skRef: pnbpForm.skRef?.trim() || undefined,

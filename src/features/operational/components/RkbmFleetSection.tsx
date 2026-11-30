@@ -1,8 +1,17 @@
 import { Lock, Phone, Building2, MapPin, UserCheck } from "lucide-react";
 import { Badge, ServiceBadge } from "@/components/ui";
 import { Input, Select } from "@/components/forms";
+import { OperationalSectionCard } from "@/features/operational/components/atoms/OperationalSectionCard";
+import {
+  fromFleetPairData,
+  parseFleetPairs,
+} from "@/features/jobs/utils/create-order-modal-utils";
+import {
+  isPbmService,
+  isCustomsService,
+  isFenderMooringService,
+} from "@/data/service-constants";
 import type { RkbmFleetSectionProps } from "@/types";
-import { isPbmService, isCustomsService, isFenderMooringService } from "@/data/service-constants";
 
 export const RkbmFleetSection = ({
   order,
@@ -19,24 +28,23 @@ export const RkbmFleetSection = ({
   const isPbm = isPbmService(order.service);
   const isCustoms = isCustomsService(order.service);
   const isFenderMooring = isFenderMooringService(order.service);
+  const fleetPairs =
+    fromFleetPairData(order.fleetPairs) ??
+    parseFleetPairs(order.bargeNomination, order.tugBoat, order.estimatedTonnage);
+  const firstFleetPair = fleetPairs[0];
+  const hasMultiplePairs = fleetPairs.length > 1;
 
   return (
-    <div className="border border-slate-200 rounded-xl overflow-hidden bg-white shadow-2xs">
-      <div className="border-l-4 border-slate-700 px-4 py-2.5 bg-slate-50/80 flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <Lock className="w-3.5 h-3.5 text-slate-500" />
-          <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider">
-            1. Plotting Armada & Rute (Ditetapkan oleh Tim Sales)
-          </h4>
-        </div>
-        <Badge variant="neutral">Terkunci (Read-Only)</Badge>
-      </div>
-
+    <OperationalSectionCard
+      title="1. Plotting Armada & Rute (Ditetapkan oleh Tim Sales)"
+      icon={Lock}
+      tone="slate"
+      headerRight={<Badge variant="neutral">Terkunci (Read-Only)</Badge>}
+      bodyClassName="p-0">
       <div
-        className={`p-4 grid gap-3 border-t border-slate-100 text-xs text-start ${
+        className={`p-4 grid gap-3 text-xs text-start ${
           isPbm ? "grid-cols-1 sm:grid-cols-3" : "grid-cols-2 sm:grid-cols-4"
         }`}>
-        {/* Layanan Order */}
         <div>
           <span className="text-slate-400 block text-[10.5px]">
             Layanan Order:
@@ -46,17 +54,14 @@ export const RkbmFleetSection = ({
           </span>
         </div>
 
-        {/* Tug Boat & Barge: Dihapus/disembunyikan untuk Layanan PBM dan Fender & Mooring (MOM 23 & 24 Nov 2026) */}
-        {!isPbm && !isFenderMooring && (
+        {!isPbm && !isFenderMooring && !hasMultiplePairs && (
           <>
             <div>
               <span className="text-slate-400 block text-[10.5px]">
                 Nama Kapal / Tug Boat:
               </span>
               <span className="font-bold text-slate-800">
-                {order.tugBoat ||
-                  order.bargeNomination?.split("/")[0]?.trim() ||
-                  "-"}
+                {firstFleetPair?.tugBoat || order.tugBoat || "-"}
               </span>
             </div>
 
@@ -65,15 +70,12 @@ export const RkbmFleetSection = ({
                 Barge (Tongkang):
               </span>
               <span className="font-bold text-slate-800">
-                {order.bargeNomination?.includes("/")
-                  ? order.bargeNomination.split("/")[1]?.trim()
-                  : order.bargeNomination || "-"}
+                {firstFleetPair?.barge || order.bargeNomination || "-"}
               </span>
             </div>
           </>
         )}
 
-        {/* Mother Vessel */}
         <div>
           <span className="text-slate-400 block text-[10.5px]">
             Mother Vessel:
@@ -83,7 +85,6 @@ export const RkbmFleetSection = ({
           </span>
         </div>
 
-        {/* Rute / POL-POD */}
         {isPbm && (
           <div>
             <span className="text-slate-400 block text-[10.5px]">
@@ -99,10 +100,30 @@ export const RkbmFleetSection = ({
         )}
       </div>
 
-      {/* Input Koordinasi Lapangan:
-          - PIC Kepala Tim Mooring: Tampil khusus Fender & Mooring (MOM 24 Nov 2026)
-          - Agen Kapal & Kontak Agen: Tampil di semua layanan KECUALI Fender & Mooring (MOM 24 Nov Poin 7)
-          - No HP Kapten: Dihapus untuk PBM dan Kepabeanan (MOM 24 & 25 Nov Poin 5) */}
+      {!isPbm && !isFenderMooring && hasMultiplePairs && (
+        <div className="px-4 pb-3 pt-1 border-t border-slate-100/80 space-y-1.5 text-xs">
+          <span className="text-slate-400 block text-[10.5px]">
+            Daftar Pasangan Armada ({fleetPairs.length} Set):
+          </span>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+            {fleetPairs.map((pair, idx) => (
+              <div
+                key={`${pair.tugBoat}-${pair.barge}-${idx}`}
+                className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200/80">
+                <span className="font-semibold text-slate-800 truncate">
+                  #{idx + 1} {pair.tugBoat || "-"} / {pair.barge || "-"}
+                </span>
+                {pair.tonnage && (
+                  <span className="font-mono text-[11px] font-bold text-slate-600 shrink-0">
+                    {pair.tonnage} MT
+                  </span>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       <div
         className={`p-4 pt-2 grid grid-cols-1 gap-3 border-t border-slate-100 ${
           isFenderMooring
@@ -147,6 +168,6 @@ export const RkbmFleetSection = ({
           </>
         )}
       </div>
-    </div>
+    </OperationalSectionCard>
   );
 };

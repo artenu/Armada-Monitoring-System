@@ -10,42 +10,17 @@ import {
 import { Modal, Button } from "@/components/ui";
 import { Input, Select } from "@/components/forms";
 import type {
-  ManagedUser,
+  UserFormContentProps,
+  UserFormModalProps,
   UserRole,
-  UserInputPayload,
-} from "@/stores/user-store";
+} from "@/types/users/user";
+import { getDefaultDept, USER_ROLE_OPTIONS } from "../utils/user-utils";
 
-interface UserFormModalProps {
-  isOpen: boolean;
-  userToEdit: ManagedUser | null;
-  onClose: () => void;
-  onSave: (payload: UserInputPayload) => void;
-}
-
-interface FormContentProps {
-  userToEdit: ManagedUser | null;
-  onClose: () => void;
-  onSave: (payload: UserInputPayload) => void;
-}
-
-const getDefaultDept = (r: UserRole): string => {
-  switch (r) {
-    case "admin":
-      return "Divisi IT & Manajemen Sistem";
-    case "direktur":
-      return "Direksi";
-    case "sales":
-      return "Divisi Komersial & Sales";
-    case "operasional":
-      return "Divisi Operasional Lapangan";
-    case "finance":
-      return "Divisi Keuangan & Billing";
-    case "sales_ops":
-      return "Divisi Sales & Operasional Lapangan";
-  }
-};
-
-const UserFormContent = ({ userToEdit, onClose, onSave }: FormContentProps) => {
+const UserFormContent = ({
+  userToEdit,
+  onClose,
+  onSave,
+}: UserFormContentProps) => {
   const isEdit = Boolean(userToEdit);
 
   const [name, setName] = useState(userToEdit?.name || "");
@@ -134,14 +109,7 @@ const UserFormContent = ({ userToEdit, onClose, onSave }: FormContentProps) => {
               setRole(newRole);
               setDepartment(getDefaultDept(newRole));
             }}
-            options={[
-              { label: "Admin System", value: "admin" },
-              { label: "Direktur", value: "direktur" },
-              { label: "Sales & Komersial", value: "sales" },
-              { label: "Operasional & RKBM", value: "operasional" },
-              { label: "Finance & Billing", value: "finance" },
-              { label: "Sales & Operasional (Dual)", value: "sales_ops" },
-            ]}
+            options={USER_ROLE_OPTIONS}
           />
 
           <Select

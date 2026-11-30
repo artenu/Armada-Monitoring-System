@@ -80,58 +80,105 @@ export const formatArmadaNomination = (
     : tugBoat || bargeNomination || "Menunggu Plotting Tongkang";
 };
 
+const parseOptionalNumber = (raw?: string): number | undefined => {
+  if (!raw || !raw.trim()) {
+    return undefined;
+  }
+  const num = Number(raw);
+  return Number.isFinite(num) ? num : undefined;
+};
+
+export const resolveOrderRouteAndLocation = ({
+  service,
+  pol,
+  pod,
+  kegiatanLokasi,
+  customsTransportMode,
+  vessel,
+}: {
+  service: string;
+  pol?: string;
+  pod?: string;
+  kegiatanLokasi?: string;
+  customsTransportMode?: string;
+  vessel?: string;
+}) => {
+  const isFenderMooring = isFenderMooringService(service);
+  const isPbm = isPbmService(service);
+  const isCustoms = isCustomsService(service);
+  const resolvedMode = customsTransportMode || (vessel ? "Vessel" : "Tongkang");
+  const isCustomsTongkang = isCustoms && resolvedMode !== "Vessel";
+
+  const resolvedPol = isFenderMooring || isCustomsTongkang ? "-" : pol || "-";
+  const resolvedPod =
+    isFenderMooring || isCustomsTongkang
+      ? "-"
+      : isCustoms || isPbm
+        ? pol || "-"
+        : pod || "-";
+  const resolvedDropPoint = isFenderMooring
+    ? "Area STS"
+    : isCustomsTongkang
+      ? "Via Tongkang"
+      : isCustoms || isPbm
+        ? pol || (isCustoms ? "Via Vessel" : "-")
+        : `${resolvedPol} → ${resolvedPod}`;
+  const resolvedKegiatanLokasi = isFenderMooring
+    ? undefined
+    : isPbm
+      ? pol && pol !== "-"
+        ? pol.trim()
+        : kegiatanLokasi?.trim() || undefined
+      : kegiatanLokasi?.trim() || (pol && pol !== "-" ? pol.trim() : undefined);
+
+  return {
+    isFenderMooring,
+    isPbm,
+    isCustoms,
+    resolvedPol,
+    resolvedPod,
+    resolvedDropPoint,
+    resolvedKegiatanLokasi,
+  };
+};
+
 export const buildNewOrder = (
   data: OrderFormData,
   files: CreateOrderModalFiles,
   existingOrderIds: string[],
 ): OrderItem => {
-  const isFenderMooring = isFenderMooringService(data.service);
+  const {
+    isFenderMooring,
+    resolvedPol,
+    resolvedPod,
+    resolvedDropPoint,
+    resolvedKegiatanLokasi,
+  } = resolveOrderRouteAndLocation({
+    service: data.service,
+    pol: data.pol,
+    pod: data.pod,
+    kegiatanLokasi: data.kegiatanLokasi,
+    customsTransportMode: data.customsTransportMode,
+    vessel: data.vessel,
+  });
+
   const armadaName = isFenderMooring
     ? "-"
     : formatArmadaNomination(data.tugBoat, data.bargeNomination);
 
   // Lookup Kontrak Aktif Ketat Sesuai Customer + Layanan + Lokasi (PBM langsung mengacu ke POL/POD)
-  const isPbm = isPbmService(data.service);
-  const resolvedKegiatanLokasi = isFenderMooring
-    ? undefined
-    : isPbm
-      ? data.pol && data.pol !== "-"
-        ? data.pol.trim()
-        : data.kegiatanLokasi?.trim() || undefined
-      : data.kegiatanLokasi?.trim() ||
-        (data.pol && data.pol !== "-" ? data.pol.trim() : undefined);
   const contract = getContractRateByCustomerAndService(
     data.customer,
     data.service,
     resolvedKegiatanLokasi,
   );
 
-  const isCustoms = isCustomsService(data.service);
-  const isCustomsTongkang =
-    isCustoms && (data.customsTransportMode || "Tongkang") !== "Vessel";
-  const resolvedPol =
-    isFenderMooring || isCustomsTongkang
-      ? "-"
-      : data.pol || "-";
-  const resolvedPod =
-    isFenderMooring || isCustomsTongkang
-      ? "-"
-      : isCustoms || isPbm
-        ? data.pol || "-"
-        : data.pod || "-";
-  const resolvedDropPoint = isFenderMooring
-    ? "Area STS"
-    : isCustomsTongkang
-      ? "Via Tongkang"
-      : isCustoms || isPbm
-        ? data.pol || (isCustoms ? "Via Vessel" : "-")
-        : `${resolvedPol} → ${resolvedPod}`;
-
   const autoPrivateMatch = getAutoPrivateJettyMatch(
     data.endUser,
     resolvedPol,
     data.kegiatanLokasi,
     readMasterStore().customer || [],
+    data.pod,
   );
   const resolvedPolJettyType = (
     autoPrivateMatch.isAutoPrivate ? "Private" : data.polJettyType || "Private"
@@ -142,12 +189,8 @@ export const buildNewOrder = (
   const isSingleRkbmMuat =
     isRkbm && data.rkbmType !== "Bongkar" && data.rkbmType !== "Muat & Bongkar";
   const isSingleRkbmBongkar = isRkbm && data.rkbmType === "Bongkar";
-  const spotPerTon = data.spotRatePerTon
-    ? Number(data.spotRatePerTon)
-    : undefined;
-  const spotPerDocRate = data.spotRatePerDoc
-    ? Number(data.spotRatePerDoc)
-    : undefined;
+  const spotPerTon = parseOptionalNumber(data.spotRatePerTon);
+  const spotPerDocRate = parseOptionalNumber(data.spotRatePerDoc);
   const muatDocQty =
     Number(
       data.rkbmMuatDocQty || (isSingleRkbmMuat ? data.spotDocQty : undefined),
@@ -157,8 +200,9 @@ export const buildNewOrder = (
       data.rkbmBongkarDocQty ||
         (isSingleRkbmBongkar ? data.spotDocQty : undefined),
     ) || 1;
-  const spotLumpsumTotal = data.spotRateLumpsum
-    ? Number(data.spotRateLumpsum) * (Number(data.spotLumpsumQty) || 1)
+  const spotLumpsumRate = parseOptionalNumber(data.spotRateLumpsum);
+  const spotLumpsumTotal = spotLumpsumRate
+    ? spotLumpsumRate * (Number(data.spotLumpsumQty) || 1)
     : undefined;
 
   return {
@@ -343,6 +387,7 @@ export const buildNewOrder = (
         : contract?.cooFee,
     startDate: data.startDate,
     estimatedTonnage: Number(data.estimatedTonnage?.replace(/\./g, "") || 0),
+    fleetPairs: data.fleetPairs,
     customerPic: data.customerPic,
     notes: data.notes,
     status: "Draft Sales",

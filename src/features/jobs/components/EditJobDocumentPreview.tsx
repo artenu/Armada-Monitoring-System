@@ -7,11 +7,16 @@ import {
   CheckCircle2,
 } from "lucide-react";
 import type { UseEditJobReturn } from "@/features/jobs/hooks/useEditJob";
-import { DocumentViewer } from "@/components/ui";
+import type { RkbmPreviewTab } from "@/types/jobs/jobTypes";
+import { DocumentViewer, Button } from "@/components/ui";
 import { isRkbmService, isCustomsService } from "@/data/service-constants";
 import { useFileUrl } from "@/lib/file-storage";
+import {
+  buildRkbmPreviewTabs,
+  getInitialRkbmPreviewTab,
+  resolveEditJobPreviewDoc,
+} from "@/features/jobs/utils/edit-job-doc-utils";
 
-// Tombol "Buka di Tab Baru" & "Unduh" untuk berkas tersimpan
 const DocumentLinks = ({ url, name }: { url?: string; name: string }) => {
   const href = useFileUrl(url);
   if (!href) {
@@ -53,113 +58,28 @@ export const EditJobDocumentPreview = ({
     handleFileChange,
   } = state;
 
-  // State tab dokumen aktif untuk layanan RKBM
-  type RkbmPreviewTab =
-    | "penunjukan"
-    | "permohonan"
-    | "pernyataan"
-    | "rkbmMuat"
-    | "rkbmBongkar"
-    | "skab"
-    | "skb"
-    | "royalty"
-    | "lhv"
-    | "bo"
-    | "dsr";
-  const [activeRkbmTab, setActiveRkbmTab] = useState<RkbmPreviewTab>(() => {
-    if (order?.rkbmSuratPenunjukanDocUrl) {
-      return "penunjukan";
-    }
-    if (order?.rkbmSuratPermohonanDocUrl) {
-      return "permohonan";
-    }
-    if (order?.rkbmSuratPernyataanDocUrl) {
-      return "pernyataan";
-    }
-    if (order?.rkbmMuatDocUrl || order?.rkbmDocUrl) {
-      return "rkbmMuat";
-    }
-    if (order?.rkbmBongkarDocUrl) {
-      return "rkbmBongkar";
-    }
-    return "penunjukan";
-  });
+  const [activeRkbmTab, setActiveRkbmTab] = useState<RkbmPreviewTab>(() =>
+    getInitialRkbmPreviewTab(order),
+  );
 
   if (!order) {
     return null;
   }
 
-  // Gunakan helper standar agar cocok dengan nama layanan baru
   const isRkbm = isRkbmService(order.service);
   const isCustoms = isCustomsService(order.service);
 
-  // Tentukan file URL & nama yang aktif untuk dipratinjau (utamakan file pengganti jika baru dipilih)
-  const activeDocKey = isRkbm ? activeRkbmTab : "spDoc";
-  const pendingReplacement = replacementDocs[activeDocKey];
-  let currentUrl = pendingReplacement?.previewUrl || previewUrl;
-  let currentName = pendingReplacement?.previewName || previewName;
+  const { activeDocKey, currentUrl, currentName, hasReplacement } =
+    resolveEditJobPreviewDoc({
+      order,
+      isRkbm,
+      activeRkbmTab,
+      replacementDocs,
+      fallbackUrl: previewUrl,
+      fallbackName: previewName,
+    });
 
-  if (isRkbm && !pendingReplacement) {
-    const opsChecklistTabMap: Partial<
-      Record<RkbmPreviewTab, { url?: string; name?: string; fallback: string }>
-    > = {
-      skab: {
-        url: order.skabFileUrl,
-        name: order.skabFileName,
-        fallback: "SKAB.pdf",
-      },
-      skb: {
-        url: order.skbFileUrl,
-        name: order.skbFileName,
-        fallback: "SKB.pdf",
-      },
-      royalty: {
-        url: order.royaltyFileUrl,
-        name: order.royaltyFileName,
-        fallback: "Royalty_ESDM.pdf",
-      },
-      lhv: {
-        url: order.lhvFileUrl,
-        name: order.lhvFileName,
-        fallback: "LHV.pdf",
-      },
-      bo: {
-        url: order.boFileUrl,
-        name: order.boFileName,
-        fallback: "Booking_Order_BUP.pdf",
-      },
-      dsr: {
-        url: order.dsrFileUrl,
-        name: order.dsrFileName,
-        fallback: "DSR.pdf",
-      },
-    };
-    const opsEntry = opsChecklistTabMap[activeRkbmTab];
-    if (opsEntry) {
-      currentUrl = opsEntry.url || "";
-      currentName = opsEntry.name || opsEntry.fallback;
-    } else if (activeRkbmTab === "penunjukan") {
-      currentUrl = order.rkbmSuratPenunjukanDocUrl || previewUrl;
-      currentName =
-        order.rkbmSuratPenunjukanDocName || "1_Surat_Penunjukan.pdf";
-    } else if (activeRkbmTab === "permohonan") {
-      currentUrl = order.rkbmSuratPermohonanDocUrl || "";
-      currentName =
-        order.rkbmSuratPermohonanDocName || "2_Surat_Permohonan.pdf";
-    } else if (activeRkbmTab === "pernyataan") {
-      currentUrl = order.rkbmSuratPernyataanDocUrl || "";
-      currentName =
-        order.rkbmSuratPernyataanDocName || "3_Surat_Pernyataan.pdf";
-    } else if (activeRkbmTab === "rkbmMuat") {
-      currentUrl = order.rkbmMuatDocUrl || order.rkbmDocUrl || "";
-      currentName =
-        order.rkbmMuatDocName || order.rkbmDocName || "SK_RKBM_Muat.pdf";
-    } else if (activeRkbmTab === "rkbmBongkar") {
-      currentUrl = order.rkbmBongkarDocUrl || "";
-      currentName = order.rkbmBongkarDocName || "SK_RKBM_Bongkar.pdf";
-    }
-  }
-
+  const rkbmTabs = isRkbm ? buildRkbmPreviewTabs(order) : [];
   const headerTitle = isRkbm
     ? "Berkas Persyaratan RKBM (KSOP)"
     : isCustoms
@@ -191,7 +111,7 @@ export const EditJobDocumentPreview = ({
           {isEditable && (
             <label className="px-2.5 py-1.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-semibold rounded-lg cursor-pointer flex items-center gap-1 transition-colors shadow-2xs">
               <Upload className="w-3.5 h-3.5 text-red-600" />
-              <span>{pendingReplacement ? "Ganti Lagi" : "Ganti"}</span>
+              <span>{hasReplacement ? "Ganti Lagi" : "Ganti"}</span>
               <input
                 type="file"
                 className="hidden"
@@ -213,104 +133,31 @@ export const EditJobDocumentPreview = ({
             Pilih Berkas:
           </span>
 
-          <button
-            type="button"
-            onClick={() => setActiveRkbmTab("penunjukan")}
-            className={`px-2.5 py-1 rounded-lg font-semibold text-[11px] cursor-pointer transition-all whitespace-nowrap flex items-center gap-1 ${
-              activeRkbmTab === "penunjukan"
-                ? "bg-slate-900 text-white shadow-xs"
-                : "bg-white text-slate-600 hover:bg-slate-200/70 border border-slate-200"
-            }`}>
-            <span>1. Penunjukan</span>
-            {Boolean(order.rkbmSuratPenunjukanDocUrl) && (
-              <span className="text-emerald-400 font-bold">✓</span>
-            )}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveRkbmTab("permohonan")}
-            className={`px-2.5 py-1 rounded-lg font-semibold text-[11px] cursor-pointer transition-all whitespace-nowrap flex items-center gap-1 ${
-              activeRkbmTab === "permohonan"
-                ? "bg-slate-900 text-white shadow-xs"
-                : "bg-white text-slate-600 hover:bg-slate-200/70 border border-slate-200"
-            }`}>
-            <span>2. Permohonan</span>
-            {Boolean(order.rkbmSuratPermohonanDocUrl) && (
-              <span className="text-emerald-400 font-bold">✓</span>
-            )}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveRkbmTab("pernyataan")}
-            className={`px-2.5 py-1 rounded-lg font-semibold text-[11px] cursor-pointer transition-all whitespace-nowrap flex items-center gap-1 ${
-              activeRkbmTab === "pernyataan"
-                ? "bg-slate-900 text-white shadow-xs"
-                : "bg-white text-slate-600 hover:bg-slate-200/70 border border-slate-200"
-            }`}>
-            <span>3. Pernyataan</span>
-            {Boolean(order.rkbmSuratPernyataanDocUrl) && (
-              <span className="text-emerald-400 font-bold">✓</span>
-            )}
-          </button>
-
-          {/* Tab Tambahan jika SK RKBM sudah diterbitkan/diupload di operasional */}
-          {Boolean(order.rkbmMuatDocUrl || order.rkbmDocUrl) && (
-            <button
-              type="button"
-              onClick={() => setActiveRkbmTab("rkbmMuat")}
-              className={`px-2.5 py-1 rounded-lg font-semibold text-[11px] cursor-pointer transition-all whitespace-nowrap flex items-center gap-1 ${
-                activeRkbmTab === "rkbmMuat"
-                  ? "bg-emerald-800 text-white shadow-xs"
-                  : "bg-white text-emerald-700 hover:bg-emerald-50 border border-emerald-300"
-              }`}>
-              <span>SK RKBM Muat</span>
-              <span className="font-bold">✓</span>
-            </button>
-          )}
-
-          {Boolean(order.rkbmBongkarDocUrl) && (
-            <button
-              type="button"
-              onClick={() => setActiveRkbmTab("rkbmBongkar")}
-              className={`px-2.5 py-1 rounded-lg font-semibold text-[11px] cursor-pointer transition-all whitespace-nowrap flex items-center gap-1 ${
-                activeRkbmTab === "rkbmBongkar"
-                  ? "bg-emerald-800 text-white shadow-xs"
-                  : "bg-white text-emerald-700 hover:bg-emerald-50 border border-emerald-300"
-              }`}>
-              <span>SK RKBM Bongkar</span>
-              <span className="font-bold">✓</span>
-            </button>
-          )}
-
-          {[
-            { key: "skab" as const, label: "SKAB", url: order.skabFileUrl },
-            { key: "skb" as const, label: "SKB", url: order.skbFileUrl },
-            {
-              key: "royalty" as const,
-              label: "Royalty",
-              url: order.royaltyFileUrl,
-            },
-            { key: "lhv" as const, label: "LHV", url: order.lhvFileUrl },
-            { key: "bo" as const, label: "BO BUP", url: order.boFileUrl },
-            { key: "dsr" as const, label: "DSR", url: order.dsrFileUrl },
-          ]
-            .filter((doc) => Boolean(doc.url))
-            .map((doc) => (
-              <button
-                key={doc.key}
+          {rkbmTabs.map((tab) => {
+            const isActive = activeRkbmTab === tab.key;
+            return (
+              <Button
+                key={tab.key}
                 type="button"
-                onClick={() => setActiveRkbmTab(doc.key)}
-                className={`px-2.5 py-1 rounded-lg font-semibold text-[11px] cursor-pointer transition-all whitespace-nowrap flex items-center gap-1 ${
-                  activeRkbmTab === doc.key
-                    ? "bg-emerald-800 text-white shadow-xs"
-                    : "bg-white text-emerald-700 hover:bg-emerald-50 border border-emerald-300"
+                size="xs"
+                variant={
+                  isActive
+                    ? tab.isOperational
+                      ? "success"
+                      : "secondary"
+                    : "outline"
+                }
+                onClick={() => setActiveRkbmTab(tab.key)}
+                className={`whitespace-nowrap shrink-0 ${
+                  !isActive && tab.isOperational
+                    ? "text-emerald-700 border-emerald-300 hover:bg-emerald-50"
+                    : ""
                 }`}>
-                <span>{doc.label}</span>
-                <span className="font-bold">✓</span>
-              </button>
-            ))}
+                <span>{tab.label}</span>
+                {Boolean(tab.url) && <span className="font-bold">✓</span>}
+              </Button>
+            );
+          })}
         </div>
       )}
 

@@ -1,9 +1,4 @@
-import {
-  FileText,
-  Calculator,
-  ShieldCheck,
-  FileCheck2,
-} from "lucide-react";
+import { FileText, Calculator, ShieldCheck, FileCheck2 } from "lucide-react";
 import { FileUpload, Input, Radio } from "@/components/forms";
 import type { UseCreateOrderModalReturn } from "@/features/jobs/hooks/useCreateOrderModal";
 import {
@@ -20,7 +15,6 @@ export const OrderVolumeSection = ({
 }) => {
   const {
     register,
-    errors,
     selectedService,
     spFile,
     setSpFile,
@@ -90,7 +84,8 @@ export const OrderVolumeSection = ({
         !selectedRkbmType)
     ) {
       return formatUnitRate(unit, {
-        mt: contractInfo.rkbmMuatPerTon ?? contractInfo.rkbmBongkarPerTon ?? 250,
+        mt:
+          contractInfo.rkbmMuatPerTon ?? contractInfo.rkbmBongkarPerTon ?? 250,
         doc:
           contractInfo.rkbmMuatPerDoc ??
           contractInfo.rkbmMuatPublicFee ??
@@ -236,7 +231,8 @@ export const OrderVolumeSection = ({
               )}
 
               {/* Parameter Input Muat (Spot Rate & Qty Dokumen) */}
-              {(!isContractRate || selectedRkbmMuatChargeUnit === "/Document") && (
+              {(!isContractRate ||
+                selectedRkbmMuatChargeUnit === "/Document") && (
                 <div className="pt-2 border-t border-amber-200/80">
                   {selectedRkbmMuatChargeUnit === "/Document" ? (
                     <div
@@ -342,7 +338,8 @@ export const OrderVolumeSection = ({
               )}
 
               {/* Parameter Input Bongkar (Spot Rate & Qty Dokumen) */}
-              {(!isContractRate || selectedRkbmBongkarChargeUnit === "/Document") && (
+              {(!isContractRate ||
+                selectedRkbmBongkarChargeUnit === "/Document") && (
                 <div className="pt-2 border-t border-blue-200/80">
                   {selectedRkbmBongkarChargeUnit === "/Document" ? (
                     <div
@@ -535,37 +532,6 @@ export const OrderVolumeSection = ({
               )}
             </div>
           )
-        )}
-
-        {/* Form Input Field Estimasi Tonase Kargo (untuk Kepabeanan sudah dipindahkan ke Seksi 2 - MOM 25 Nov Poin 3) */}
-        {!isCustoms && (
-          <div className="p-3.5 bg-slate-50/90 border border-slate-200 rounded-xl space-y-2">
-            <div className="flex items-center gap-2">
-              <Calculator className="w-4 h-4 text-emerald-600" />
-              <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider">
-                Estimasi Tonase Kargo Muatan
-              </h4>
-            </div>
-            <div className="max-w-sm">
-              <Input
-                label="Estimasi Volume / Tonase Kargo (MT)"
-                required
-                placeholder="Contoh: 7.500"
-                badgeText="MT"
-                error={errors.estimatedTonnage?.message}
-                className="font-mono font-bold"
-                helperText={
-                  selectedChargeUnit === "/MT" ||
-                  (isHybridRkbm &&
-                    (selectedRkbmMuatChargeUnit === "/MT" ||
-                      selectedRkbmBongkarChargeUnit === "/MT"))
-                    ? "Wajib diisi: Dikalikan tarif per MT pada perhitungan tagihan."
-                    : "Estimasi tonase muatan kapal untuk manifes & operasional lapangan."
-                }
-                {...register("estimatedTonnage")}
-              />
-            </div>
-          </div>
         )}
 
         {/* 1. Layanan Jasa PBM: Upload SI */}

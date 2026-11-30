@@ -1,5 +1,6 @@
 import { forwardRef } from "react";
 import { cn } from "@/utils/cn";
+import { RADIO_COLOR_STYLES } from "@/constants/ui-constants";
 import type { RadioProps } from "@/types/components/forms/formsTypes";
 
 export const Radio = forwardRef<HTMLInputElement, RadioProps>(
@@ -18,38 +19,7 @@ export const Radio = forwardRef<HTMLInputElement, RadioProps>(
     },
     ref,
   ) => {
-    // Varian warna untuk aksen radio & highlight border/bg card saat terpilih
-    const colorStyles = {
-      amber: {
-        radio: "text-amber-600 focus:ring-amber-500 accent-amber-600",
-        cardActive:
-          "has-[:checked]:border-amber-400 has-[:checked]:bg-amber-50/40",
-        explicitChecked: "border-amber-400 bg-amber-50/40",
-      },
-      red: {
-        radio: "text-red-600 focus:ring-red-500 accent-red-600",
-        cardActive: "has-[:checked]:border-red-400 has-[:checked]:bg-red-50/40",
-        explicitChecked: "border-red-400 bg-red-50/40",
-      },
-      emerald: {
-        radio: "text-emerald-600 focus:ring-emerald-500 accent-emerald-600",
-        cardActive:
-          "has-[:checked]:border-emerald-400 has-[:checked]:bg-emerald-50/40",
-        explicitChecked: "border-emerald-400 bg-emerald-50/40",
-      },
-      blue: {
-        radio: "text-blue-600 focus:ring-blue-500 accent-blue-600",
-        cardActive:
-          "has-[:checked]:border-blue-400 has-[:checked]:bg-blue-50/40",
-        explicitChecked: "border-blue-400 bg-blue-50/40",
-      },
-      purple: {
-        radio: "text-purple-600 focus:ring-purple-500 accent-purple-600",
-        cardActive:
-          "has-[:checked]:border-purple-400 has-[:checked]:bg-purple-50/40",
-        explicitChecked: "border-purple-400 bg-purple-50/40",
-      },
-    }[colorScheme];
+    const colorStyles = RADIO_COLOR_STYLES[colorScheme];
 
     const content = (
       <>

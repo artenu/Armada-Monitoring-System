@@ -1,6 +1,19 @@
+import type { ReactNode } from "react";
+import type { LucideIcon } from "lucide-react";
+import type {
+  FieldErrors,
+  UseFormClearErrors,
+  UseFormRegister,
+  UseFormSetValue,
+} from "react-hook-form";
 import type { OperationalOrderFields } from "@/types/Operational/operationalTypes";
-import type { FinanceOrderFields } from "@/types/finance/financeTypes";
-import type { MasterItem } from "@/types/master/master-data";
+import type {
+  CustomerContractRate,
+  FinanceOrderFields,
+} from "@/types/finance/financeTypes";
+import type { SearchableOption } from "@/types/components/forms/formsTypes";
+import type { calculatePnbp } from "@/data/pricing-data";
+import type { MasterItem, MasterResourceKey } from "@/types/master/master-data";
 
 export interface SalesOrderFields {
   id: string;
@@ -95,6 +108,7 @@ export type OrderStatus =
 export interface OrderItem
   extends SalesOrderFields, OperationalOrderFields, FinanceOrderFields {
   status: OrderStatus;
+  fleetPairs?: FleetPairData[];
 }
 
 export interface JobStats {
@@ -175,4 +189,316 @@ export interface BuildFilesParams {
   suratPermohonanFile?: File | null;
   suratPernyataanFile?: File | null;
   initialData?: OrderItem | null;
+}
+
+export interface FleetPair {
+  barge: string;
+  tugBoat: string;
+  tonnage?: string;
+}
+
+export interface FleetPairData {
+  barge: string;
+  tugBoat: string;
+  tonnage?: number;
+}
+
+export interface AutoPrivateJettyMatch {
+  isAutoPrivate: boolean;
+  entityLabel?: string;
+  jettyLabel?: string;
+}
+
+export type RkbmPreviewTab =
+  | "penunjukan"
+  | "permohonan"
+  | "pernyataan"
+  | "rkbmMuat"
+  | "rkbmBongkar"
+  | "skab"
+  | "skb"
+  | "royalty"
+  | "lhv"
+  | "bo"
+  | "dsr";
+
+export interface ReplacementDocEntry {
+  file: File;
+  previewUrl: string;
+  previewName: string;
+}
+
+export interface CustomsTongkangTugSectionProps {
+  pairs: FleetPair[];
+  bargeList: string[];
+  tugList: string[];
+  disabled?: boolean;
+  bargeError?: string;
+  tugError?: string;
+  tonnageError?: string;
+  onAddPair: () => void;
+  onRemovePair: (index: number) => void;
+  onChangePair: (
+    index: number,
+    field: "barge" | "tugBoat" | "tonnage",
+    value: string,
+  ) => void;
+  onAddNewMaster: (
+    resource: MasterResourceKey,
+    name: string,
+    targetField?: keyof OrderFormData,
+    onCreated?: (createdName: string) => void,
+  ) => void;
+}
+
+export interface RkbmFleetPairsSectionProps {
+  pairs: FleetPair[];
+  bargeList: string[];
+  tugList: string[];
+  disabled?: boolean;
+  bargeError?: string;
+  tugError?: string;
+  tonnageError?: string;
+  onAddPair: () => void;
+  onRemovePair: (index: number) => void;
+  onChangePair: (
+    index: number,
+    field: "barge" | "tugBoat" | "tonnage",
+    value: string,
+  ) => void;
+  onAddNewMaster: (
+    resource: MasterResourceKey,
+    name: string,
+    targetField?: keyof OrderFormData,
+    onCreated?: (createdName: string) => void,
+  ) => void;
+}
+
+export type OrderSectionTone =
+  | "red"
+  | "blue"
+  | "amber"
+  | "purple"
+  | "emerald"
+  | "cyan"
+  | "slate";
+
+export interface OrderSectionCardProps {
+  title: string;
+  icon: LucideIcon;
+  tone?: OrderSectionTone;
+  badgeText?: string;
+  headerRight?: ReactNode;
+  animated?: boolean;
+  bodyClassName?: string;
+  children: ReactNode;
+}
+
+export interface ContractSummaryBannerProps {
+  tone: "amber" | "purple" | "emerald" | "cyan";
+  contractInfo: CustomerContractRate | null | undefined;
+  summaryText?: string;
+  missingMessage: string;
+}
+
+export interface JettyTypeFieldProps {
+  register: UseFormRegister<OrderFormData>;
+  selectedPolJettyType?: string;
+  autoPrivateJettyMatch: AutoPrivateJettyMatch;
+  disabled?: boolean;
+  colorScheme: "amber" | "emerald";
+  privateDesc: string;
+  publicDesc: string;
+  publicDescClass: string;
+}
+
+export interface RkbmTypeRadioGroupProps {
+  register: UseFormRegister<OrderFormData>;
+  disabled?: boolean;
+  labelClassName?: string;
+}
+
+export interface CustomsCooOptionBoxProps {
+  register: UseFormRegister<OrderFormData>;
+  errors: FieldErrors<OrderFormData>;
+  selectedIncludeCoo?: boolean;
+  selectedRateType?: string;
+  disabled?: boolean;
+  showSpotFeeInput?: boolean;
+  cooDescription: string;
+  cardCheckbox?: boolean;
+}
+
+export interface CustomsTransportModeFieldProps {
+  mode: "Tongkang" | "Vessel";
+  onChange: (mode: "Tongkang" | "Vessel") => void;
+  disabled?: boolean;
+  defaultCheckedTongkang?: boolean;
+  defaultCheckedVessel?: boolean;
+  register?: UseFormRegister<OrderFormData>;
+}
+
+export interface ChargeUnitRadioGridProps {
+  register: UseFormRegister<OrderFormData>;
+  fieldName: "chargeUnit" | "rkbmMuatChargeUnit" | "rkbmBongkarChargeUnit";
+  colorScheme: "emerald" | "amber" | "blue";
+  docDescription: string;
+}
+
+export interface OrderServiceDetailCardProps {
+  register: UseFormRegister<OrderFormData>;
+  errors: FieldErrors<OrderFormData>;
+  selectedRateType?: string;
+  contractInfo: CustomerContractRate | null | undefined;
+  formatMoney: (amount?: number) => string;
+}
+
+export interface OrderPbmDetailCardProps extends OrderServiceDetailCardProps {
+  selectedPolJettyType?: string;
+  selectedActivity?: string;
+  autoPrivateJettyMatch: AutoPrivateJettyMatch;
+  pnbpPreview: ReturnType<typeof calculatePnbp> | null;
+}
+
+export interface OrderContractLocationCardProps extends OrderServiceDetailCardProps {
+  selectedKegiatanLokasi?: string;
+  contractLocations: string[];
+  kegiatanLokasiOptions: (string | SearchableOption)[];
+  setValue: UseFormSetValue<OrderFormData>;
+  handleAddNewMaster: (
+    resource: MasterResourceKey,
+    name: string,
+    targetField?: keyof OrderFormData,
+    onCreated?: (createdName: string) => void,
+  ) => void;
+}
+
+export interface OrderRkbmDetailCardProps extends OrderContractLocationCardProps {
+  selectedRkbmType?: string;
+  selectedPolJettyType?: string;
+  autoPrivateJettyMatch: AutoPrivateJettyMatch;
+}
+
+export interface OrderCustomsDetailCardProps extends OrderContractLocationCardProps {
+  selectedIncludeCoo?: boolean;
+}
+
+export interface RkbmDirectionVolumeBlockProps {
+  direction: "muat" | "bongkar";
+  register: UseFormRegister<OrderFormData>;
+  isContractRate: boolean;
+  chargeUnit: string;
+  contractInfo: CustomerContractRate | null | undefined;
+}
+
+export interface OrderDocumentsSectionProps {
+  isPbm: boolean;
+  isRkbm: boolean;
+  isCustoms: boolean;
+  spFile: File | null;
+  setSpFile: (f: File | null) => void;
+  suratPenunjukanFile: File | null;
+  setSuratPenunjukanFile: (f: File | null) => void;
+  suratPermohonanFile: File | null;
+  setSuratPermohonanFile: (f: File | null) => void;
+  suratPernyataanFile: File | null;
+  setSuratPernyataanFile: (f: File | null) => void;
+}
+
+export interface UseCustomsFleetSyncParams {
+  orderId?: string;
+  isCustoms: boolean;
+  initialMode: "Tongkang" | "Vessel";
+  bargeSource?: string;
+  tugSource?: string;
+  tonnageSource?: string | number;
+  setValue: UseFormSetValue<OrderFormData>;
+  clearErrors: UseFormClearErrors<OrderFormData>;
+  syncTonnageOnlyWhenPresent?: boolean;
+  initialPairs?: FleetPairData[];
+}
+
+export interface OrderClientContractBannerProps {
+  contractInfo: CustomerContractRate;
+  selectedService: string;
+  isPbm: boolean;
+  isCustoms: boolean;
+  isRkbm: boolean;
+  isFenderMooring: boolean;
+}
+
+export interface ContractLocationFieldProps {
+  label: string;
+  selectedKegiatanLokasi?: string;
+  contractLocations: string[];
+  kegiatanLokasiOptions: (string | SearchableOption)[];
+  setValue: UseFormSetValue<OrderFormData>;
+  handleAddNewMaster: (
+    resource: MasterResourceKey,
+    name: string,
+    targetField?: keyof OrderFormData,
+  ) => void;
+}
+
+export interface StandardRateVolumeBlockProps {
+  register: UseFormRegister<OrderFormData>;
+  isContractRate: boolean;
+  selectedChargeUnit: string;
+  contractRateSummary: string;
+  contractDocRateText: string;
+}
+
+export interface EditJobServiceDetailSectionProps {
+  order?: OrderItem | null;
+  isPbm: boolean;
+  isRkbm: boolean;
+  isFenderMooring: boolean;
+  isCustoms: boolean;
+  isEditable: boolean;
+  selectedRateType?: string;
+  selectedIncludeCoo?: boolean;
+  selectedPolJettyType?: string;
+  autoPrivateJettyMatch: AutoPrivateJettyMatch;
+  transportMode: "Tongkang" | "Vessel";
+  register: UseFormRegister<OrderFormData>;
+  errors: FieldErrors<OrderFormData>;
+}
+
+export interface EditJobRouteAndFleetSectionProps {
+  order?: OrderItem | null;
+  isEditable: boolean;
+  isPbm: boolean;
+  isCustoms: boolean;
+  isFenderMooring: boolean;
+  transportMode: "Tongkang" | "Vessel";
+  masterOptions: JobMasterOptions;
+  firstFleetPair?: FleetPair;
+  customsFleetPairs: FleetPair[];
+  // RKBM: daftar baris Tug Boat + Tongkang + Tonase (sama seperti form buat order)
+  isRkbm: boolean;
+  rkbmFleetPairs: FleetPair[];
+  onAddRkbmPairRow: () => void;
+  onRemoveRkbmPairRow: (index: number) => void;
+  onRkbmPairChange: (
+    index: number,
+    field: "barge" | "tugBoat" | "tonnage",
+    val: string,
+  ) => void;
+  register: UseFormRegister<OrderFormData>;
+  setValue: UseFormSetValue<OrderFormData>;
+  errors: FieldErrors<OrderFormData>;
+  renderEstimatedTonnageField: () => ReactNode;
+  onAddPairRow: () => void;
+  onRemovePairRow: (index: number) => void;
+  onPairChange: (
+    index: number,
+    field: "barge" | "tugBoat" | "tonnage",
+    val: string,
+  ) => void;
+  handleAddNewMaster: (
+    resource: MasterResourceKey,
+    name: string,
+    targetField?: keyof OrderFormData,
+    onCreated?: (createdName: string) => void,
+  ) => void;
 }

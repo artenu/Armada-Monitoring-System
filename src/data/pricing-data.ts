@@ -33,7 +33,7 @@ export const getPnbpRateByPort = (
         (r.portName.toLowerCase() === q ||
           q.includes(r.portName.toLowerCase()) ||
           r.portName.toLowerCase().includes(q)),
-    ) || allRates.find((r) => r.status === "Aktif")
+    )
   );
 };
 

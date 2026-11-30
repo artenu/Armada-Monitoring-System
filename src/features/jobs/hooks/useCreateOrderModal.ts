@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect, useRef, type FormEvent } from "react";
-import { useForm, useWatch } from "react-hook-form";
+import { useForm, useWatch, type FieldErrors } from "react-hook-form";
 import { yupResolver } from "@hookform/resolvers/yup";
 import { orderSchema, type OrderFormData } from "../schema/order-schema";
 import type { CreateOrderModalProps } from "@/types";
@@ -78,7 +78,7 @@ export const useCreateOrderModal = ({
   const [quickMasterResource, setQuickMasterResource] =
     useState<MasterResourceKey>("customer");
   const [quickMasterFieldName, setQuickMasterFieldName] =
-    useState<string>("customer");
+    useState<keyof OrderFormData>("customer");
   const [onMasterCreatedCallback, setOnMasterCreatedCallback] = useState<
     ((createdName: string) => void) | null
   >(null);
@@ -97,11 +97,11 @@ export const useCreateOrderModal = ({
   const handleOpenAddNewMaster = (
     resource: MasterResourceKey,
     initialName = "",
-    targetField?: string,
+    targetField?: keyof OrderFormData,
     onCreated?: (createdName: string) => void,
   ) => {
     setQuickMasterResource(resource);
-    setQuickMasterFieldName(targetField || resource);
+    setQuickMasterFieldName(targetField || "customer");
     setOnMasterCreatedCallback(() => (onCreated ? onCreated : null));
     setQuickMasterFormData({
       nama: initialName || "",
@@ -147,7 +147,7 @@ export const useCreateOrderModal = ({
       if (onMasterCreatedCallback) {
         onMasterCreatedCallback(createdItem.nama);
       } else if (quickMasterFieldName) {
-        setValue(quickMasterFieldName as keyof OrderFormData, createdItem.nama, {
+        setValue(quickMasterFieldName, createdItem.nama, {
           shouldValidate: true,
         });
         if (quickMasterResource === "customer") {
@@ -168,7 +168,7 @@ export const useCreateOrderModal = ({
   const handleAddNewMaster = (
     resource: MasterResourceKey,
     name: string,
-    targetField?: string,
+    targetField?: keyof OrderFormData,
     onCreated?: (createdName: string) => void,
   ) => {
     handleOpenAddNewMaster(resource, name, targetField, onCreated);
@@ -213,6 +213,10 @@ export const useCreateOrderModal = ({
     name: "bargeNomination",
   });
   const selectedPolJettyType = useWatch({ control, name: "polJettyType" });
+  const selectedCustomsTransportMode = useWatch({
+    control,
+    name: "customsTransportMode",
+  });
 
   // Daftar seluruh lokasi yang terdaftar di Master Kontrak untuk Customer + Layanan ini
   const contractLocations = useMemo(
@@ -313,10 +317,12 @@ export const useCreateOrderModal = ({
         selectedPol,
         selectedKegiatanLokasi,
         masterOptions.customerList,
+        selectedPod,
       ),
     [
       selectedEndUser,
       selectedPol,
+      selectedPod,
       selectedKegiatanLokasi,
       masterOptions.customerList,
     ],
@@ -441,8 +447,7 @@ export const useCreateOrderModal = ({
     }
   };
 
-  const handleCustomerChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    const custName = e.target.value;
+  const handleCustomerChange = (custName: string) => {
     setValue("customer", custName, {
       shouldValidate: true,
       shouldDirty: true,
@@ -486,6 +491,27 @@ export const useCreateOrderModal = ({
       });
       return;
     }
+    // RKBM: tanpa input Lokasi Kegiatan. Pilih lokasi tarif kontrak yang cocok dengan
+    // POD (tujuan/drop point, mis. Muara Berau) atau POL; bila tidak ada yang cocok dan
+    // kontrak hanya punya 1 lokasi, pakai lokasi itu; selain itu pakai POD/POL apa adanya.
+    if (isRkbmService(selectedService)) {
+      const route = [selectedPod, selectedPol]
+        .filter((v): v is string => Boolean(v?.trim()))
+        .map((v) => v.trim().toLowerCase());
+      const matched = contractLocations.find((loc) => {
+        const l = loc.trim().toLowerCase();
+        return Boolean(l) && route.some((r) => r.includes(l) || l.includes(r));
+      });
+      setValue(
+        "kegiatanLokasi",
+        matched ??
+          (contractLocations.length === 1
+            ? contractLocations[0]
+            : selectedPod || selectedPol || ""),
+        { shouldValidate: false },
+      );
+      return;
+    }
     if (contractLocations.length === 1) {
       setValue("kegiatanLokasi", contractLocations[0], {
         shouldValidate: false,
@@ -498,6 +524,7 @@ export const useCreateOrderModal = ({
     selectedEndUser,
     selectedService,
     selectedPol,
+    selectedPod,
     contractLocations,
     initialData,
     setValue,
@@ -555,7 +582,8 @@ export const useCreateOrderModal = ({
 
   // Auto-sync satuan charge saat kontrak atau layanan berubah
   useEffect(() => {
-    const contractBasis = contractInfo?.chargeUnit || contractInfo?.contractBasis;
+    const contractBasis =
+      contractInfo?.chargeUnit || contractInfo?.contractBasis;
     if (contractBasis) {
       setValue("chargeUnit", contractBasis);
     } else if (isRkbmService(selectedService)) {
@@ -576,6 +604,20 @@ export const useCreateOrderModal = ({
     useWatch({ control, name: "rkbmMuatChargeUnit" }) || "/MT";
   const selectedRkbmBongkarChargeUnit =
     useWatch({ control, name: "rkbmBongkarChargeUnit" }) || "/Document";
+
+  // Saat tombol Simpan ditekan tapi validasi gagal: beri tahu field yang kurang
+  // (sebelumnya form diam saja bila pesan error tidak terlihat di layar)
+  const handleFormInvalid = (formErrors: FieldErrors<OrderFormData>) => {
+    const messages = Object.values(formErrors)
+      .map((e) => e?.message)
+      .filter((m): m is string => typeof m === "string" && m.length > 0);
+    console.warn("Validasi Job Sales gagal:", formErrors);
+    toast.error(
+      messages.length > 0
+        ? `Lengkapi dulu: ${messages.slice(0, 3).join(" • ")}`
+        : "Masih ada data yang belum lengkap.",
+    );
+  };
 
   return {
     register,
@@ -602,6 +644,8 @@ export const useCreateOrderModal = ({
     selectedTugBoat,
     selectedBargeNomination,
     selectedPolJettyType,
+    selectedCustomsTransportMode,
+    rawTonnage,
     selectedKegiatanLokasi,
     contractLocations,
     kegiatanLokasiOptions,
@@ -636,6 +680,7 @@ export const useCreateOrderModal = ({
     handleCloseQuickMaster,
     previewNpwp,
     setPreviewNpwp,
+    handleFormInvalid,
   };
 };
 

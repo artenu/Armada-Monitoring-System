@@ -39,6 +39,7 @@ export const BillingPage = () => {
     handleProcessInvoice,
     handleMarkAsReceived,
     handleConfirmPayment,
+    refreshOrders,
   } = useBilling();
 
   return (
@@ -124,6 +125,7 @@ export const BillingPage = () => {
         <ProcessInvoiceModal
           order={selectedForInvoice}
           onClose={() => setSelectedForInvoice(null)}
+          onOrderUpdated={() => void refreshOrders()}
           onSave={async (payload, paymentOption) => {
             const ok = await handleProcessInvoice(
               selectedForInvoice.id,

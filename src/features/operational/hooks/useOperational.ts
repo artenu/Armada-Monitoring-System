@@ -6,14 +6,12 @@ import type {
   OperationalTab,
   OperationalUpdatePayload,
 } from "@/types";
+import { getErrorMessage } from "@/utils/error";
 import {
   getOperationalOrders,
   computeOperationalStats,
   filterOperationalOrders,
 } from "../utils/operational-utils";
-
-const getErrorMessage = (err: unknown, fallback: string) =>
-  err instanceof Error && err.message ? err.message : fallback;
 
 export const useOperational = () => {
   const { orders, fetchOrders, saveOperational, completeOperation } =

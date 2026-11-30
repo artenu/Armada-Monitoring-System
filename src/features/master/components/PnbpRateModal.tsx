@@ -1,14 +1,8 @@
-import {
-  Landmark,
-  ShieldCheck,
-  FileText,
-  CheckCircle2,
-  Upload,
-  X,
-} from "lucide-react";
+import { Landmark, ShieldCheck, FileText, CheckCircle2 } from "lucide-react";
 import { Modal, Button } from "@/components/ui";
-import { Input, Select } from "@/components/forms";
+import { Input, Select, FileUpload } from "@/components/forms";
 import type { PnbpRateModalProps } from "@/types/master/master-data";
+import { MASTER_STATUS_OPTIONS } from "@/features/master/constants/master-constants";
 
 export const PnbpRateModal = ({
   isOpen,
@@ -35,20 +29,15 @@ export const PnbpRateModal = ({
         {/* Section 1: Informasi Pelabuhan & Legalitas */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">
-              Nama Pelabuhan / Wilayah STS{" "}
-              <span className="text-red-500">*</span>
-            </label>
-            <input
-              type="text"
-              list="pnbp-port-options"
+            <Input
+              label="Nama Pelabuhan / Wilayah STS"
               required
+              list="pnbp-port-options"
               placeholder="Contoh: Muara Berau / Muara Jawa / Jetty CEP"
               value={formData.portName}
               onChange={(e) =>
                 onFormChange({ ...formData, portName: e.target.value })
               }
-              className="w-full text-xs sm:text-sm px-3 py-2 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500 font-medium text-slate-900 bg-white"
             />
             <datalist id="pnbp-port-options">
               {ports.map((p) => (
@@ -165,10 +154,9 @@ export const PnbpRateModal = ({
                   ...formData,
                   status: e.target.value as "Aktif" | "Nonaktif",
                 })
-              }>
-              <option value="Aktif">Aktif</option>
-              <option value="Nonaktif">Nonaktif</option>
-            </Select>
+              }
+              options={MASTER_STATUS_OPTIONS}
+            />
           </div>
 
           <div className="sm:col-span-2">
@@ -187,52 +175,32 @@ export const PnbpRateModal = ({
           </div>
         </div>
 
-        {/* Section 5: Upload Dokumen SK / Surat Edaran PNBP (MOM 24 Nov 2026 Poin 9) */}
+        {/* Section 5: Upload Dokumen SK / Surat Edaran PNBP (memakai FileUpload reusable) */}
         <div className="p-3.5 bg-blue-50/50 border border-blue-200/80 rounded-xl space-y-2">
-          <label className="block text-xs font-semibold text-slate-800">
-            Dokumen SK KSOP / Surat Edaran Tarif PNBP (PDF / Gambar)
-          </label>
-          <div className="flex items-center gap-2">
-            <label className="flex-1 flex items-center gap-2 px-3 py-2 border border-dashed border-blue-300 hover:border-blue-500 rounded-lg cursor-pointer bg-white transition-colors">
-              <Upload className="w-4 h-4 text-blue-600 shrink-0" />
-              <span className="text-xs text-slate-700 truncate">
-                {formData.docName ||
-                  "Pilih dokumen SK / Surat Edaran (PDF/Gambar)..."}
-              </span>
-              <input
-                type="file"
-                accept=".pdf,.jpg,.jpeg,.png,.webp"
-                className="hidden"
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  if (file) {
-                    onFormChange({
-                      ...formData,
-                      docName: file.name,
-                      docUrl: URL.createObjectURL(file),
-                      pendingDocFile: file,
-                    });
-                  }
-                }}
-              />
-            </label>
-            {formData.docName && (
-              <button
-                type="button"
-                onClick={() =>
-                  onFormChange({
-                    ...formData,
-                    docName: undefined,
-                    docUrl: undefined,
-                    pendingDocFile: null,
-                  })
-                }
-                title="Hapus Dokumen"
-                className="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors cursor-pointer">
-                <X className="w-4 h-4" />
-              </button>
-            )}
-          </div>
+          <FileUpload
+            label="Dokumen SK KSOP / Surat Edaran Tarif PNBP (PDF / Gambar)"
+            file={formData.pendingDocFile ?? null}
+            existingFileName={formData.docName}
+            existingFileUrl={formData.docUrl}
+            placeholder="Pilih dokumen SK / Surat Edaran (PDF/Gambar)..."
+            showClear={Boolean(formData.docName || formData.pendingDocFile)}
+            onFileChange={(file) => {
+              if (!file) {
+                onFormChange({
+                  ...formData,
+                  docName: undefined,
+                  docUrl: undefined,
+                  pendingDocFile: null,
+                });
+                return;
+              }
+              onFormChange({
+                ...formData,
+                docName: file.name,
+                pendingDocFile: file,
+              });
+            }}
+          />
           <p className="text-[11px] text-slate-500">
             Unggah salinan dokumen resmi dari KSOP sebagai dasar penagihan
             reimbursement PNBP kepada customer.

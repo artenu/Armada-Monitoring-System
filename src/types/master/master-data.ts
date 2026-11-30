@@ -1,9 +1,10 @@
-import type { SubmitEvent } from "react";
+import type { Dispatch, FormEvent, SetStateAction, SubmitEvent } from "react";
 import type { LucideIcon } from "lucide-react";
 import type {
   CustomerContractRate,
   ContractLocationRate,
 } from "../finance/financeTypes";
+import type { LiveExchangeRateResult } from "@/lib/exchange-rate";
 
 export type MasterResourceKey =
   | "customer"
@@ -188,4 +189,165 @@ export interface PnbpRateModalProps {
   onFormChange: (data: PnbpPortRateFormData) => void;
   onSave: (e: SubmitEvent) => void;
   onClose: () => void;
+}
+
+export interface MasterItemModalProps {
+  isOpen: boolean;
+  editingItem: MasterItem | null;
+  activeTab: MasterResourceKey;
+  currentConfig: MasterConfig;
+  formData: MasterFormData;
+  onFormDataChange: Dispatch<SetStateAction<MasterFormData>>;
+  onSave: (e: FormEvent) => void;
+  onClose: () => void;
+  onPreviewNpwp: (data: NpwpPreviewData) => void;
+}
+
+export interface CurrencyRateInputProps {
+  label: string;
+  currency?: "IDR" | "USD";
+  placeholderIdr: string;
+  placeholderUsd: string;
+  value?: number;
+  onChange: (val: number | undefined) => void;
+}
+
+export interface ConverterEntry {
+  label: string;
+  value?: number;
+}
+
+export interface RateCurrencyConverterBoxProps {
+  currency?: "IDR" | "USD";
+  exchangeRate: number;
+  onExchangeRateChange: (rate: number | undefined) => void;
+  onRefreshLiveRate: () => void;
+  isLoadingLiveRate: boolean;
+  liveRateInfo: LiveExchangeRateResult | null;
+  entries: ConverterEntry[];
+}
+
+export interface ContractRateGroup {
+  service: string;
+  location: string;
+  items: CustomerContractRate[];
+}
+
+export type ContractSchemeTone = "pbm" | "rkbm" | "customs";
+
+export type ContractNumericLocationKey = keyof Omit<
+  ContractLocationRate,
+  "id" | "location" | "currency" | "notes"
+>;
+
+export interface ContractRateFieldDef {
+  field: ContractNumericLocationKey;
+  label: string;
+  converterLabel: string;
+  placeholderIdr: string;
+  placeholderUsd: string;
+}
+
+export interface ContractRateSubBlockProps {
+  title?: string;
+  tone?: "amber" | "indigo";
+  currency?: "IDR" | "USD";
+  exchangeRate: number;
+  onExchangeRateChange: (rate: number | undefined) => void;
+  onRefreshLiveRate: () => void;
+  isLoadingLiveRate: boolean;
+  liveRateInfo: LiveExchangeRateResult | null;
+  locRate: ContractLocationRate;
+  fields: ContractRateFieldDef[];
+  onUpdateLoc: (patch: Partial<ContractLocationRate>) => void;
+}
+
+export interface ContractLocationRateCardProps {
+  index: number;
+  totalLocations: number;
+  locRate: ContractLocationRate;
+  serviceFlags: { isPbm: boolean; isRkbm: boolean; isCustoms: boolean };
+  selectedCurrency?: "IDR" | "USD";
+  exchangeRate: number;
+  onExchangeRateChange: (rate: number | undefined) => void;
+  onRefreshLiveRate: () => void;
+  isLoadingLiveRate: boolean;
+  liveRateInfo: LiveExchangeRateResult | null;
+  onUpdateLoc: (patch: Partial<ContractLocationRate>) => void;
+  onRemoveLoc: () => void;
+}
+
+export interface ContractCurrencySelectorProps {
+  selectedCurrency?: "IDR" | "USD";
+  onSelectCurrency: (currency: "IDR" | "USD") => void;
+}
+
+export interface ContractValiditySectionProps {
+  contractForm: ContractRateFormData;
+  onFormChange: (data: ContractRateFormData) => void;
+}
+
+export interface ContractRateFilterBarProps {
+  selectedService: string;
+  selectedLocation: string;
+  onServiceChange: (val: string) => void;
+  onLocationChange: (val: string) => void;
+}
+
+export interface ContractServiceRateCellProps {
+  rate: CustomerContractRate;
+  isPbm: boolean;
+  isRkbm: boolean;
+  isFenderMooring: boolean;
+  isCustoms: boolean;
+}
+
+export interface MasterHeaderProps {
+  isTarifTab: boolean;
+  isPnbpTab?: boolean;
+  currentConfig: MasterConfig;
+  onAdd: () => void;
+}
+
+export interface MasterTabBarProps {
+  tabItems: TabItem[];
+  isTarifTab: boolean;
+  isPnbpTab?: boolean;
+  activeTab: MasterResourceKey;
+  onSelectTab: (tabKey: TabKey) => void;
+  getTabCount: (tabKey: TabKey) => number;
+}
+
+export interface MasterSearchBarProps {
+  isTarifTab: boolean;
+  isPnbpTab?: boolean;
+  currentConfig: MasterConfig;
+  searchQuery: string;
+  onSearchChange: (val: string) => void;
+}
+
+export interface MasterItemTableProps {
+  items: MasterItem[];
+  activeTab: MasterResourceKey;
+  currentConfig: MasterConfig;
+  onEdit: (item: MasterItem) => void;
+  onDelete: (id: string) => void;
+}
+
+export interface NpwpPreviewModalProps {
+  previewData: NpwpPreviewData | null;
+  onClose: () => void;
+}
+
+export interface MasterRowActionsProps {
+  onEdit: () => void;
+  onDelete: () => void;
+  editTitle?: string;
+  deleteTitle?: string;
+  editClassName?: string;
+  iconSize?: "sm" | "md";
+}
+
+export interface PnbpDocLinkProps {
+  rate: PnbpPortRate;
 }

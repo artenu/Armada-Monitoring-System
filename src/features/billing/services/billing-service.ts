@@ -1,7 +1,12 @@
 import { apiClient } from "@/lib/api-client";
 import type { ApiResponse } from "@/types/api";
 import type { OrderItem } from "@/types";
-import type { InvoicePayload } from "@/types/finance/financeTypes";
+import type {
+  CreateOrderInvoicePayload,
+  InvoiceDetail,
+  InvoiceNumberCheckResult,
+  InvoicePayload,
+} from "@/types/finance/financeTypes";
 
 export const billingService = {
   // 1. Ambil Order yang masuk ke pipeline Finance
@@ -11,7 +16,7 @@ export const billingService = {
     return response.data.data;
   },
 
-  // 2. Terbitkan Faktur & Kirim ke Customer (Status -> Terkirim)
+  // 2. Terbitkan Faktur & Kirim ke Customer (Jalur lama per order -> Terkirim)
   async processInvoice(
     orderId: string,
     payload: InvoicePayload,
@@ -23,7 +28,7 @@ export const billingService = {
     return response.data.data;
   },
 
-  // 3. Konfirmasi Faktur Diterima Customer (Status -> Diterima)
+  // 3. Konfirmasi Faktur Diterima Customer (Jalur lama per order -> Diterima)
   async markAsReceived(
     orderId: string,
     receivedDate?: string,
@@ -35,7 +40,7 @@ export const billingService = {
     return response.data.data;
   },
 
-  // 4. Konfirmasi Pembayaran Lunas (Status -> Lunas)
+  // 4. Konfirmasi Pembayaran Lunas (Jalur lama per order -> Lunas)
   async confirmPayment(
     orderId: string,
     payload: {
@@ -46,6 +51,78 @@ export const billingService = {
     const response = await apiClient.post<ApiResponse<OrderItem>>(
       `/billing/orders/${orderId}/payment`,
       payload,
+    );
+    return response.data.data;
+  },
+
+  // --- Jalur Baru: Multi-Invoice per Order ---
+
+  // 5. Ambil semua invoice milik satu order
+  async getOrderInvoices(orderId: string): Promise<InvoiceDetail[]> {
+    const response = await apiClient.get<ApiResponse<InvoiceDetail[]>>(
+      `/billing/orders/${orderId}/invoices`,
+    );
+    return response.data.data;
+  },
+
+  // 6. Terbitkan invoice baru (bisa lebih dari satu per order, ke pihak berbeda)
+  async createOrderInvoice(
+    orderId: string,
+    payload: CreateOrderInvoicePayload,
+  ): Promise<InvoiceDetail> {
+    const response = await apiClient.post<ApiResponse<InvoiceDetail>>(
+      `/billing/orders/${orderId}/invoices`,
+      payload,
+    );
+    return response.data.data;
+  },
+
+  // 7. Cek ketersediaan nomor invoice manual saat mengetik
+  async checkInvoiceNumber(
+    invoiceNo: string,
+  ): Promise<InvoiceNumberCheckResult> {
+    const response = await apiClient.get<ApiResponse<InvoiceNumberCheckResult>>(
+      "/billing/invoices/check-number",
+      { params: { invoiceNo } },
+    );
+    return response.data.data;
+  },
+
+  // 8. Tandai satu invoice Diterima
+  async markInvoiceAsReceived(
+    invoiceId: string,
+    receivedDate?: string,
+  ): Promise<InvoiceDetail> {
+    const response = await apiClient.patch<ApiResponse<InvoiceDetail>>(
+      `/billing/invoices/${invoiceId}/received`,
+      { receivedDate },
+    );
+    return response.data.data;
+  },
+
+  // 9. Konfirmasi pelunasan satu invoice
+  async confirmInvoicePayment(
+    invoiceId: string,
+    payload: {
+      paymentDate: string;
+      paymentNotes?: string;
+    },
+  ): Promise<InvoiceDetail> {
+    const response = await apiClient.post<ApiResponse<InvoiceDetail>>(
+      `/billing/invoices/${invoiceId}/payment`,
+      payload,
+    );
+    return response.data.data;
+  },
+
+  // 10. Batalkan satu invoice (nomor dapat dipakai ulang)
+  async cancelInvoice(
+    invoiceId: string,
+    reason: string,
+  ): Promise<InvoiceDetail> {
+    const response = await apiClient.post<ApiResponse<InvoiceDetail>>(
+      `/billing/invoices/${invoiceId}/cancel`,
+      { reason },
     );
     return response.data.data;
   },
