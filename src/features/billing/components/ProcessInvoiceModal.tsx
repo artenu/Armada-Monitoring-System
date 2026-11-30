@@ -18,6 +18,8 @@ export const ProcessInvoiceModal = (props: ProcessInvoiceModalProps) => {
     kursFinalInput,
     setKursFinalInput,
     kursFinal,
+    isLoadingLiveKurs,
+    handleFetchLiveKurs,
     pbmUsdRatePerTon,
     isRkbm,
     isCustoms,
@@ -141,15 +143,28 @@ export const ProcessInvoiceModal = (props: ProcessInvoiceModalProps) => {
         {/* 2. Kurs Final (Hanya muncul untuk PBM Ekspor USD jika diisi) */}
         {isPbmEkspor && (
           <div className="p-3 bg-blue-50/70 border border-blue-200 rounded-xl grid grid-cols-1 sm:grid-cols-2 gap-3 items-end text-xs">
-            <Input
-              type="number"
-              step="any"
-              label={`Kurs Final BI / Kontrak (${pbmUsdRatePerTon} USD/MT • Opsional)`}
-              placeholder="Contoh: 17962 (kosongkan jika tarif IDR)"
-              value={kursFinalInput}
-              onChange={(e) => setKursFinalInput(e.target.value)}
-              className="font-mono"
-            />
+            <div className="flex items-end gap-2">
+              <div className="flex-1">
+                <Input
+                  type="number"
+                  step="any"
+                  label={`Kurs Final BI / Kontrak (${pbmUsdRatePerTon} USD/MT • Opsional)`}
+                  placeholder="Contoh: 17962 (kosongkan jika tarif IDR)"
+                  value={kursFinalInput}
+                  onChange={(e) => setKursFinalInput(e.target.value)}
+                  className="font-mono"
+                />
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={isLoadingLiveKurs}
+                onClick={() => void handleFetchLiveKurs(true)}
+                title="Ambil kurs USD → IDR real-time saat ini">
+                {isLoadingLiveKurs ? "Memuat..." : "Kurs Live"}
+              </Button>
+            </div>
             <div className="p-2 bg-white border border-blue-200 rounded-lg text-[11px] text-slate-600 font-mono">
               {kursFinal > 0
                 ? `${tonase.toLocaleString("id-ID")} MT × Rp ${kursFinal.toLocaleString("id-ID")} × $${pbmUsdRatePerTon} = ${formatRupiah(jasaPbm)}`
@@ -291,7 +306,7 @@ export const ProcessInvoiceModal = (props: ProcessInvoiceModalProps) => {
 
             {isRkbm && (
               <div className="flex justify-between text-slate-600 pl-2">
-                <span>• Fee Dokumen RKBM ({order.rkbmType || "Muat"}):</span>
+                <span>• Fee Dokumen RKBM ({order.rkbmType || "Muat / Bongkar"}):</span>
                 <span className="font-mono font-medium">
                   {formatRupiah(rkbmFee)}
                 </span>

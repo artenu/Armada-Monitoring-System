@@ -1,4 +1,4 @@
-import { useState, useMemo, type SubmitEvent, type ChangeEvent } from "react";
+import { useState, useMemo, useEffect, useCallback, type SubmitEvent, type ChangeEvent } from "react";
 import type { ProcessInvoiceModalProps } from "@/types";
 import {
   calculatePnbp,
@@ -12,6 +12,8 @@ import {
 } from "@/data/service-constants";
 import { readMasterStore } from "@/data/master-storage";
 import { uploadOrKeep } from "@/lib/file-storage";
+import { fetchLiveUsdToIdr } from "@/lib/exchange-rate";
+import { getAutoPrivateJettyMatch } from "@/features/jobs/utils/create-order-modal-utils";
 
 const formatInvoiceDateDdMmYyyy = (isoDate: string): string => {
   const parts = isoDate.split("-");
@@ -102,12 +104,48 @@ export const useProcessInvoiceModal = ({
   }, [isFenderMooring, order.customer, order.service, order.kegiatanLokasi, order.pol]);
 
   const isPbmEkspor = isPbm && order.activityType === "Ekspor";
+  const isUsdContract = contract?.currency === "USD";
 
-  // State Kurs Final & Skema USD (Masterdata Excel: Ekspor USD 0,75/MT x Kurs Final)
-  const defaultUsdRate = contract?.pbmEksporUsdPerTon ?? (isPbmEkspor ? 0.75 : 0);
+  // State Kurs Final & Skema USD (mendukung kontrak USD maupun Ekspor USD 0,75/MT x Kurs Final)
+  const defaultUsdRate =
+    (isUsdContract ? contract?.pbmRatePerTon : undefined) ??
+    contract?.pbmEksporUsdPerTon ??
+    (isPbmEkspor ? 0.75 : 0);
   const [kursFinalInput, setKursFinalInput] = useState<string>(
-    order.kursFinal ? String(order.kursFinal) : "",
+    order.kursFinal
+      ? String(order.kursFinal)
+      : contract?.usdExchangeRate
+        ? String(contract.usdExchangeRate)
+        : "",
   );
+  const [isLoadingLiveKurs, setIsLoadingLiveKurs] = useState(false);
+
+  const handleFetchLiveKurs = useCallback(async (forceRefresh = true) => {
+    setIsLoadingLiveKurs(true);
+    try {
+      const res = await fetchLiveUsdToIdr(forceRefresh);
+      if (res.isLive) {
+        setKursFinalInput(String(res.rate));
+      }
+    } finally {
+      setIsLoadingLiveKurs(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!isUsdContract || order.kursFinal || contract?.usdExchangeRate) {
+      return;
+    }
+    let active = true;
+    void fetchLiveUsdToIdr(false).then((res) => {
+      if (active && res.isLive) {
+        setKursFinalInput(String(res.rate));
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [isUsdContract, order.kursFinal, contract?.usdExchangeRate]);
   const kursFinal = useMemo(() => {
     const parsed = Number(kursFinalInput);
     return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
@@ -530,14 +568,23 @@ export const useProcessInvoiceModal = ({
     return includePph23 ? Math.floor(subtotalJasa * 0.02) : 0;
   }, [includePph23, subtotalJasa]);
 
-  // G. PNBP Reimbursement Otomatis (Jetty Private di Job Sales & BUP PTB = Gratis; Jetty Public = Berbayar sesuai lokasi pelabuhan)
+  // G. PNBP Reimbursement Otomatis (Jetty Private di Job Sales, End Customer di Jetty Private miliknya, & BUP PTB = Gratis)
+  const autoPrivateMatch = getAutoPrivateJettyMatch(
+    order.endUser,
+    order.pol,
+    order.kegiatanLokasi,
+    readMasterStore().customer || [],
+  );
   const isPnbpGratis =
     order.polJettyType === "Private" ||
+    autoPrivateMatch.isAutoPrivate ||
     order.customer.toUpperCase().includes("PTB");
   const isJettyCep = Boolean(
     order.pol?.toLowerCase().includes("jetty cep") ||
       order.kegiatanLokasi?.toLowerCase().includes("jetty cep") ||
-      (isPbm && order.customer.toUpperCase().includes("CEP")),
+      (isPbm &&
+        (order.customer.toUpperCase().includes("CEP") ||
+          (order.endUser || "").toUpperCase().includes("CEP"))),
   );
 
   const pnbpCalc = useMemo(() => {
@@ -721,6 +768,8 @@ export const useProcessInvoiceModal = ({
     kursFinalInput,
     setKursFinalInput,
     kursFinal,
+    isLoadingLiveKurs,
+    handleFetchLiveKurs,
     pbmUsdRatePerTon,
     isRkbm,
     isCustoms,

@@ -1,12 +1,15 @@
 import type { OrderItem, JobStats, CreateOrderModalFiles } from "@/types";
 import { nextSequentialId } from "@/utils/id";
 import { getContractRateByCustomerAndService } from "@/data/pricing-data";
+import { readMasterStore } from "@/data/master-storage";
 import {
   isFenderMooringService,
+  isPbmService,
   isRkbmService,
   isCustomsService,
 } from "@/data/service-constants";
 import type { OrderFormData } from "@/features/jobs/schema/order-schema";
+import { getAutoPrivateJettyMatch } from "@/features/jobs/utils/create-order-modal-utils";
 
 /**
  * 1. Hitung 4 Metrik KPI Cepat Divisi Sales
@@ -82,39 +85,57 @@ export const buildNewOrder = (
   files: CreateOrderModalFiles,
   existingOrderIds: string[],
 ): OrderItem => {
-  const armadaName = formatArmadaNomination(data.tugBoat, data.bargeNomination);
+  const isFenderMooring = isFenderMooringService(data.service);
+  const armadaName = isFenderMooring
+    ? "-"
+    : formatArmadaNomination(data.tugBoat, data.bargeNomination);
 
-  // Lookup Kontrak Aktif Ketat Sesuai Customer + Layanan + Lokasi
-  const location = isFenderMooringService(data.service)
+  // Lookup Kontrak Aktif Ketat Sesuai Customer + Layanan + Lokasi (PBM langsung mengacu ke POL/POD)
+  const isPbm = isPbmService(data.service);
+  const resolvedKegiatanLokasi = isFenderMooring
     ? undefined
-    : data.kegiatanLokasi?.trim() ||
-      (data.pol && data.pol !== "-" ? data.pol.trim() : undefined);
+    : isPbm
+      ? data.pol && data.pol !== "-"
+        ? data.pol.trim()
+        : data.kegiatanLokasi?.trim() || undefined
+      : data.kegiatanLokasi?.trim() ||
+        (data.pol && data.pol !== "-" ? data.pol.trim() : undefined);
   const contract = getContractRateByCustomerAndService(
     data.customer,
     data.service,
-    location,
+    resolvedKegiatanLokasi,
   );
 
   const isCustoms = isCustomsService(data.service);
   const isCustomsTongkang =
     isCustoms && (data.customsTransportMode || "Tongkang") !== "Vessel";
   const resolvedPol =
-    isFenderMooringService(data.service) || isCustomsTongkang
+    isFenderMooring || isCustomsTongkang
       ? "-"
       : data.pol || "-";
   const resolvedPod =
-    isFenderMooringService(data.service) || isCustomsTongkang
+    isFenderMooring || isCustomsTongkang
       ? "-"
-      : isCustoms
+      : isCustoms || isPbm
         ? data.pol || "-"
         : data.pod || "-";
-  const resolvedDropPoint = isFenderMooringService(data.service)
+  const resolvedDropPoint = isFenderMooring
     ? "Area STS"
     : isCustomsTongkang
       ? "Via Tongkang"
-      : isCustoms
-        ? data.pol || "Via Vessel"
+      : isCustoms || isPbm
+        ? data.pol || (isCustoms ? "Via Vessel" : "-")
         : `${resolvedPol} → ${resolvedPod}`;
+
+  const autoPrivateMatch = getAutoPrivateJettyMatch(
+    data.endUser,
+    resolvedPol,
+    data.kegiatanLokasi,
+    readMasterStore().customer || [],
+  );
+  const resolvedPolJettyType = (
+    autoPrivateMatch.isAutoPrivate ? "Private" : data.polJettyType || "Private"
+  ) as "Private" | "Public";
 
   const isSpot = data.rateType === "Spot";
   const isRkbm = isRkbmService(data.service);
@@ -144,7 +165,7 @@ export const buildNewOrder = (
     // ID berdasarkan nomor terbesar tahun berjalan (aman walau ada order yang dihapus)
     id: nextSequentialId(existingOrderIds, `JOB-${new Date().getFullYear()}-`),
     vessel: data.vessel || "",
-    tugBoat: data.tugBoat,
+    tugBoat: isFenderMooring ? undefined : data.tugBoat,
     bargeNomination: armadaName,
     shipmentType: data.shipmentType || "Batu Bara",
     customer: data.customer,
@@ -154,10 +175,11 @@ export const buildNewOrder = (
       | "Domestik"
       | "Impor",
     service: data.service,
-    rkbmType: (data.rkbmType || "Muat") as
+    rkbmType: (data.rkbmType || "Muat / Bongkar") as
+      | "Muat / Bongkar"
+      | "Muat & Bongkar"
       | "Bongkar"
-      | "Muat"
-      | "Muat & Bongkar",
+      | "Muat",
     spDocName: files.spDocName,
     spDocUrl: files.spDocUrl,
     siDocName: files.siDocName || files.spDocName,
@@ -192,8 +214,8 @@ export const buildNewOrder = (
     pol: resolvedPol,
     pod: resolvedPod,
     dropPoint: resolvedDropPoint,
-    polJettyType: data.polJettyType as "Private" | "Public",
-    kegiatanLokasi: data.kegiatanLokasi,
+    polJettyType: resolvedPolJettyType,
+    kegiatanLokasi: resolvedKegiatanLokasi,
     rateType: data.rateType as "Contract" | "Spot",
     customRatePerTon: isSpot
       ? (spotPerTon ??
@@ -206,7 +228,7 @@ export const buildNewOrder = (
           ? spotPerDocRate
           : isSpot
             ? undefined
-            : data.polJettyType === "Public"
+            : resolvedPolJettyType === "Public"
               ? contract?.rkbmMuatPublicFee
               : contract?.rkbmMuatPrivateFee,
     rkbmBongkarFee:

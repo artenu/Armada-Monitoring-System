@@ -26,10 +26,19 @@ export const OrderServiceDetailsSection = ({
     contractLocations,
     kegiatanLokasiOptions,
     contractInfo,
+    autoPrivateJettyMatch,
     pnbpPreview,
     setValue,
     handleAddNewMaster,
   } = form;
+
+  const isUsdContract = contractInfo?.currency === "USD";
+  const formatContractMoney = (amount?: number) => {
+    const val = amount || 0;
+    return isUsdContract
+      ? `$ ${val.toLocaleString("en-US", { maximumFractionDigits: 4 })}`
+      : `Rp ${val.toLocaleString("id-ID")}`;
+  };
 
   const isPbm = isPbmService(selectedService);
   const isRkbm = isRkbmService(selectedService);
@@ -78,13 +87,25 @@ export const OrderServiceDetailsSection = ({
     publicDescClass: string;
   }) => (
     <div className={`space-y-2 pt-2 border-t ${borderClass}`}>
-      <label className={`block text-xs font-semibold ${labelClass}`}>
-        Tipe Jetty Muat (POL) <span className="text-red-500">*</span>
-      </label>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <label className={`block text-xs font-semibold ${labelClass}`}>
+          Tipe Jetty Muat (POL) <span className="text-red-500">*</span>
+        </label>
+        {autoPrivateJettyMatch.isAutoPrivate && (
+          <span className="text-[10.5px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200">
+            Auto-Private ({autoPrivateJettyMatch.entityLabel} •{" "}
+            {autoPrivateJettyMatch.jettyLabel})
+          </span>
+        )}
+      </div>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
         <Radio
           card
           value="Private"
+          checked={
+            autoPrivateJettyMatch.isAutoPrivate ||
+            selectedPolJettyType === "Private"
+          }
           colorScheme={colorScheme}
           label="Jetty Private (Milik Sendiri)"
           description={privateDesc}
@@ -94,13 +115,29 @@ export const OrderServiceDetailsSection = ({
         <Radio
           card
           value="Public"
+          checked={
+            !autoPrivateJettyMatch.isAutoPrivate &&
+            selectedPolJettyType === "Public"
+          }
+          disabled={autoPrivateJettyMatch.isAutoPrivate}
           colorScheme={colorScheme}
           label="Jetty Public (Umum)"
-          description={publicDesc}
+          description={
+            autoPrivateJettyMatch.isAutoPrivate
+              ? `Dinonaktifkan otomatis (End Customer ${autoPrivateJettyMatch.entityLabel} di ${autoPrivateJettyMatch.jettyLabel})`
+              : publicDesc
+          }
           descriptionClassName={publicDescClass}
           {...register("polJettyType")}
         />
       </div>
+      {autoPrivateJettyMatch.isAutoPrivate && (
+        <p className="text-[11px] text-emerald-700 font-medium">
+          Opsi Jetty Private terpilih otomatis &amp; PNBP Gratis (Rp 0) karena
+          End Customer <strong>{autoPrivateJettyMatch.entityLabel}</strong>{" "}
+          beroperasi di <strong>{autoPrivateJettyMatch.jettyLabel}</strong>.
+        </p>
+      )}
     </div>
   );
 
@@ -120,34 +157,26 @@ export const OrderServiceDetailsSection = ({
           </span>
         </div>
         <div className="p-4 space-y-4 border-t border-amber-100">
-          {/* Pilihan Jenis RKBM Sesuai MOM 23 Nov 2026 */}
+          {/* Pilihan Jenis RKBM: Hanya 2 opsi (RKBM Muat / Bongkar atau RKBM Muat & Bongkar) */}
           <div className="space-y-2">
             <label className="block text-xs font-semibold text-amber-950">
               Jenis Pengurusan RKBM <span className="text-red-500">*</span>
             </label>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <Radio
                 card
-                value="Muat"
+                value="Muat / Bongkar"
                 colorScheme="amber"
-                label="RKBM Muat Saja"
-                description="Hanya dokumen SK Muat di operasional"
-                {...register("rkbmType")}
-              />
-              <Radio
-                card
-                value="Bongkar"
-                colorScheme="amber"
-                label="RKBM Bongkar Saja"
-                description="Hanya dokumen SK Bongkar di operasional"
+                label="RKBM Muat / Bongkar"
+                description="Pengurusan 1 dokumen SK RKBM (Muat atau Bongkar)"
                 {...register("rkbmType")}
               />
               <Radio
                 card
                 value="Muat & Bongkar"
                 colorScheme="amber"
-                label="RKBM Bongkar & Muat"
-                description="Dokumen Muat & Bongkar di operasional"
+                label="RKBM Muat & Bongkar"
+                description="Pengurusan 2 dokumen SK RKBM sekaligus (Muat & Bongkar)"
                 {...register("rkbmType")}
               />
             </div>
@@ -201,9 +230,12 @@ export const OrderServiceDetailsSection = ({
                       {contractInfo.customerName})
                     </span>
                     <p className="text-[11px] text-amber-800">
-                      Muat Private: Rp {contractInfo.rkbmMuatPrivateFee || 0}/MT
-                      • Muat Public: Rp {contractInfo.rkbmMuatPublicFee || 0} •
-                      Bongkar: Rp {contractInfo.rkbmBongkarFee || 0}
+                      Muat Private:{" "}
+                      {formatContractMoney(contractInfo.rkbmMuatPrivateFee)}/MT
+                      • Muat Public:{" "}
+                      {formatContractMoney(contractInfo.rkbmMuatPublicFee)} •
+                      Bongkar:{" "}
+                      {formatContractMoney(contractInfo.rkbmBongkarFee)}
                     </p>
                   </div>
                 ) : (
@@ -305,10 +337,10 @@ export const OrderServiceDetailsSection = ({
                     ({contractInfo.customerName})
                   </span>
                   <p className="text-[11px] text-purple-800">
-                    Tarif PPJK: Rp{" "}
-                    {(contractInfo.kepabeananFee || 0).toLocaleString("id-ID")}
-                    /dokumen • Tarif COO: Rp{" "}
-                    {(contractInfo.cooFee || 0).toLocaleString("id-ID")}/dokumen
+                    Tarif PPJK:{" "}
+                    {formatContractMoney(contractInfo.kepabeananFee)}
+                    /dokumen • Tarif COO:{" "}
+                    {formatContractMoney(contractInfo.cooFee)}/dokumen
                   </p>
                 </div>
               ) : (
@@ -379,8 +411,8 @@ export const OrderServiceDetailsSection = ({
           </span>
         </div>
         <div className="p-4 space-y-4 border-t border-emerald-100">
-          {/* Skema Tarif Contract / Spot & Lokasi Acuan Kontrak */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          {/* Skema Tarif Contract / Spot (lokasi mengacu langsung ke POL/POD di Seksi 2) */}
+          <div className="max-w-sm">
             <Select
               label="Skema Tarif PBM"
               error={errors.rateType?.message}
@@ -388,16 +420,12 @@ export const OrderServiceDetailsSection = ({
               <option value="Contract">
                 Contract Rate (
                 {contractInfo?.pbmRatePerTon
-                  ? `Rp ${contractInfo.pbmRatePerTon.toLocaleString("id-ID")} / MT`
+                  ? `${formatContractMoney(contractInfo.pbmRatePerTon)} / MT`
                   : "Sesuai Database Kontrak"}
                 )
               </option>
               <option value="Spot">Spot Rate (Input Tarif Khusus)</option>
             </Select>
-
-            {renderContractLocationField(
-              "Lokasi Kegiatan PBM (Acuan Tarif Kontrak)",
-            )}
           </div>
 
           {renderJettyTypeField({
@@ -434,8 +462,7 @@ export const OrderServiceDetailsSection = ({
                     ({contractInfo.customerName})
                   </span>
                   <p className="text-[11px] text-emerald-800">
-                    Tarif PBM: Rp{" "}
-                    {(contractInfo.pbmRatePerTon || 0).toLocaleString("id-ID")}
+                    Tarif PBM: {formatContractMoney(contractInfo.pbmRatePerTon)}
                     /MT • Fender: Rp{" "}
                     {(contractInfo.fenderFee || 0).toLocaleString("id-ID")} •
                     Mooring: Rp{" "}
@@ -463,7 +490,8 @@ export const OrderServiceDetailsSection = ({
                 <span className="font-bold text-slate-700">
                   Estimasi Reimbursement PNBP (Kas Negara):
                 </span>
-                {selectedPolJettyType === "Private" || pnbpPreview.totalPnbp === 0 ? (
+                {selectedPolJettyType === "Private" ||
+                pnbpPreview.totalPnbp === 0 ? (
                   <span className="text-[10.5px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
                     GRATIS (Jetty Private / Bebas PNBP)
                   </span>

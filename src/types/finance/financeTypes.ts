@@ -98,6 +98,7 @@ export interface InvoicePayload {
 export interface ContractLocationRate {
   id: string;
   location: string;
+  currency?: "IDR" | "USD";
   rkbmMuatPerTon?: number;
   rkbmMuatPerDoc?: number;
   rkbmMuatLumpsum?: number;
@@ -124,6 +125,8 @@ export interface CustomerContractRate {
   endCustomer?: string; // MOM 25 Nov Poin 9: Default End Customer / End User
   service?: string;
   location?: string;
+  currency?: "IDR" | "USD";
+  usdExchangeRate?: number;
   locationRates?: ContractLocationRate[]; // MOM 25 Nov Poin 6: Variasi tarif per lokasi (mis. Jetty ADP vs Muara Berau)
 
   // Periode Kontrak (MOM 16 Nov)

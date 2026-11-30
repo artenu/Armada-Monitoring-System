@@ -40,6 +40,8 @@ export const EditJobForm = ({ state }: { state: UseEditJobReturn }) => {
     selectedCustomsTransportMode,
     selectedTugBoat,
     selectedBargeNomination,
+    selectedPolJettyType,
+    autoPrivateJettyMatch,
     setValue,
     clearErrors,
     handleCustomerChange,
@@ -291,13 +293,25 @@ export const EditJobForm = ({ state }: { state: UseEditJobReturn }) => {
               )}
             </div>
             <div className="space-y-2 pt-2 border-t border-emerald-200">
-              <label className="block text-xs font-bold text-emerald-950">
-                Tipe Jetty Muat (POL) <span className="text-red-500">*</span>
-              </label>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label className="block text-xs font-bold text-emerald-950">
+                  Tipe Jetty Muat (POL) <span className="text-red-500">*</span>
+                </label>
+                {autoPrivateJettyMatch.isAutoPrivate && (
+                  <span className="text-[10.5px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200">
+                    Auto-Private ({autoPrivateJettyMatch.entityLabel} •{" "}
+                    {autoPrivateJettyMatch.jettyLabel})
+                  </span>
+                )}
+              </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <Radio
                   card
                   value="Private"
+                  checked={
+                    autoPrivateJettyMatch.isAutoPrivate ||
+                    selectedPolJettyType === "Private"
+                  }
                   colorScheme="emerald"
                   disabled={!isEditable}
                   label="Jetty Private (Milik Sendiri)"
@@ -308,10 +322,18 @@ export const EditJobForm = ({ state }: { state: UseEditJobReturn }) => {
                 <Radio
                   card
                   value="Public"
+                  checked={
+                    !autoPrivateJettyMatch.isAutoPrivate &&
+                    selectedPolJettyType === "Public"
+                  }
                   colorScheme="emerald"
-                  disabled={!isEditable}
+                  disabled={!isEditable || autoPrivateJettyMatch.isAutoPrivate}
                   label="Jetty Public (Umum)"
-                  description="PNBP Berbayar (Sesuai Lokasi Pelabuhan)"
+                  description={
+                    autoPrivateJettyMatch.isAutoPrivate
+                      ? `Dinonaktifkan otomatis (End Customer ${autoPrivateJettyMatch.entityLabel} di ${autoPrivateJettyMatch.jettyLabel})`
+                      : "PNBP Berbayar (Sesuai Lokasi Pelabuhan)"
+                  }
                   descriptionClassName="text-slate-600 font-medium"
                   {...register("polJettyType")}
                 />
@@ -320,12 +342,37 @@ export const EditJobForm = ({ state }: { state: UseEditJobReturn }) => {
           </div>
         )}
 
-        {/* Detail Khusus: Pengurusan RKBM (Tipe Jetty Muat & Skema Tarif) */}
+        {/* Detail Khusus: Pengurusan RKBM (Jenis Layanan RKBM & Tipe Jetty Muat) */}
         {isRkbm && (
           <div className="sm:col-span-2 p-3.5 bg-amber-50/70 border border-amber-200 rounded-xl space-y-3">
             <span className="text-xs font-bold text-amber-950 block">
-              Skema Tarif & Jetty Pengurusan RKBM
+              Skema Tarif &amp; Jetty Pengurusan RKBM
             </span>
+            <div className="space-y-1.5">
+              <label className="block text-xs font-bold text-amber-950">
+                Jenis Pengurusan RKBM <span className="text-red-500">*</span>
+              </label>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <Radio
+                  card
+                  value="Muat / Bongkar"
+                  colorScheme="amber"
+                  disabled={!isEditable}
+                  label="RKBM Muat / Bongkar"
+                  description="Pengurusan 1 dokumen SK RKBM (Muat atau Bongkar)"
+                  {...register("rkbmType")}
+                />
+                <Radio
+                  card
+                  value="Muat & Bongkar"
+                  colorScheme="amber"
+                  disabled={!isEditable}
+                  label="RKBM Muat & Bongkar"
+                  description="Pengurusan 2 dokumen SK RKBM sekaligus (Muat & Bongkar)"
+                  {...register("rkbmType")}
+                />
+              </div>
+            </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <Select
                 label="Skema Tarif RKBM"
@@ -349,14 +396,27 @@ export const EditJobForm = ({ state }: { state: UseEditJobReturn }) => {
               )}
             </div>
             <div className="space-y-2 pt-2 border-t border-amber-200">
-              <label className="block text-xs font-bold text-amber-950">
-                Tipe Jetty Muat (POL) <span className="text-red-500">*</span>
-              </label>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label className="block text-xs font-bold text-amber-950">
+                  Tipe Jetty Muat (POL) <span className="text-red-500">*</span>
+                </label>
+                {autoPrivateJettyMatch.isAutoPrivate && (
+                  <span className="text-[10.5px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200">
+                    Auto-Private ({autoPrivateJettyMatch.entityLabel} •{" "}
+                    {autoPrivateJettyMatch.jettyLabel})
+                  </span>
+                )}
+              </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <Radio
                   card
                   value="Private"
+                  checked={
+                    autoPrivateJettyMatch.isAutoPrivate ||
+                    selectedPolJettyType === "Private"
+                  }
                   colorScheme="amber"
+                  disabled={!isEditable}
                   label="Jetty Private (Milik Sendiri)"
                   description="Fee PNBP: Rp 0 (FREE)"
                   descriptionClassName="text-emerald-700 font-semibold"
@@ -365,9 +425,18 @@ export const EditJobForm = ({ state }: { state: UseEditJobReturn }) => {
                 <Radio
                   card
                   value="Public"
+                  checked={
+                    !autoPrivateJettyMatch.isAutoPrivate &&
+                    selectedPolJettyType === "Public"
+                  }
                   colorScheme="amber"
+                  disabled={!isEditable || autoPrivateJettyMatch.isAutoPrivate}
                   label="Jetty Public (Umum)"
-                  description="Fee PNBP: Rp 350.000"
+                  description={
+                    autoPrivateJettyMatch.isAutoPrivate
+                      ? `Dinonaktifkan otomatis (End Customer ${autoPrivateJettyMatch.entityLabel} di ${autoPrivateJettyMatch.jettyLabel})`
+                      : "Fee PNBP: Rp 350.000"
+                  }
                   descriptionClassName="text-amber-800 font-medium"
                   {...register("polJettyType")}
                 />
@@ -508,16 +577,21 @@ export const EditJobForm = ({ state }: { state: UseEditJobReturn }) => {
           </div>
         )}
 
-        {/* POL & POD & Estimasi Tonase untuk Kepabeanan By Vessel */}
-        {isCustoms && transportMode === "Vessel" && (
+        {/* POL/POD Terpadu untuk PBM maupun Kepabeanan By Vessel */}
+        {(isPbm || (isCustoms && transportMode === "Vessel")) && (
           <>
             <Select
-              label="POL / POD"
+              label={isPbm ? "POL/POD" : "POL / POD"}
+              required={isPbm}
               disabled={!isEditable}
               defaultValue={order?.pol || ""}
               error={errors.pol?.message}
-              {...register("pol")}>
-              <option value="">Pilih POL / POD...</option>
+              {...register("pol", {
+                onChange: (e: React.ChangeEvent<HTMLSelectElement>) => {
+                  setValue("pod", e.target.value, { shouldValidate: false });
+                },
+              })}>
+              <option value="">Pilih POL/POD...</option>
               {Array.from(
                 new Set([...masterOptions.polList, ...masterOptions.podList]),
               ).map((p) => (
@@ -526,11 +600,11 @@ export const EditJobForm = ({ state }: { state: UseEditJobReturn }) => {
                 </option>
               ))}
             </Select>
-            {renderEstimatedTonnageField()}
+            {isCustoms && renderEstimatedTonnageField()}
           </>
         )}
 
-        {!isFenderMooring && !isCustoms && (
+        {!isFenderMooring && !isCustoms && !isPbm && (
           <>
             {/* POL */}
             <Select
@@ -608,7 +682,7 @@ export const EditJobForm = ({ state }: { state: UseEditJobReturn }) => {
           {...register("notes")}
         />
 
-        {!isPbm && !isCustoms && (
+        {!isPbm && !isCustoms && !isFenderMooring && (
           <>
             <Select
               label="Nama Kapal"

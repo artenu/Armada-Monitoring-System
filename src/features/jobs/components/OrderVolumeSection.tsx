@@ -48,18 +48,26 @@ export const OrderVolumeSection = ({
   const isHybridRkbm = isRkbm && selectedRkbmType === "Muat & Bongkar";
 
   // Helper menampilkan teks tarif kontrak acuan berdasarkan satuan yang dipilih
+  const isUsdContract = contractInfo?.currency === "USD";
+  const formatContractMoney = (val?: number) => {
+    const num = val || 0;
+    return isUsdContract
+      ? `$ ${num.toLocaleString("en-US", { maximumFractionDigits: 4 })}`
+      : `Rp ${num.toLocaleString("id-ID")}`;
+  };
+
   const formatUnitRate = (
     unit: string,
     rates: { mt?: number; doc?: number; lumpsum?: number },
   ) => {
     if (unit === "/MT") {
-      return `Rp ${(rates.mt || 0).toLocaleString("id-ID")} / MT`;
+      return `${formatContractMoney(rates.mt)} / MT`;
     }
     if (unit === "/Document") {
-      return `Rp ${(rates.doc || 0).toLocaleString("id-ID")} / Dokumen`;
+      return `${formatContractMoney(rates.doc)} / Dokumen`;
     }
     if (unit === "/Lumpsum") {
-      return `Rp ${(rates.lumpsum || 0).toLocaleString("id-ID")} (Borongan)`;
+      return `${formatContractMoney(rates.lumpsum)} (Borongan)`;
     }
     return `Sesuai Kontrak (${unit})`;
   };
@@ -70,36 +78,46 @@ export const OrderVolumeSection = ({
     }
     if (isPbm) {
       return formatUnitRate(unit, {
-        mt: contractInfo.pbmRatePerTon || 11000,
-        doc: contractInfo.pbmRatePerDoc || 500000,
-        lumpsum: contractInfo.pbmRateLumpsum || 25000000,
+        mt: contractInfo.pbmRatePerTon ?? 11000,
+        doc: contractInfo.pbmRatePerDoc ?? 500000,
+        lumpsum: contractInfo.pbmRateLumpsum ?? 25000000,
       });
     }
-    if (isRkbm && selectedRkbmType === "Muat") {
+    if (
+      isRkbm &&
+      (selectedRkbmType === "Muat" ||
+        selectedRkbmType === "Muat / Bongkar" ||
+        !selectedRkbmType)
+    ) {
       return formatUnitRate(unit, {
-        mt: contractInfo.rkbmMuatPerTon || 250,
+        mt: contractInfo.rkbmMuatPerTon ?? contractInfo.rkbmBongkarPerTon ?? 250,
         doc:
-          contractInfo.rkbmMuatPerDoc ||
-          contractInfo.rkbmMuatPublicFee ||
+          contractInfo.rkbmMuatPerDoc ??
+          contractInfo.rkbmMuatPublicFee ??
+          contractInfo.rkbmBongkarPerDoc ??
+          contractInfo.rkbmBongkarFee ??
           350000,
-        lumpsum: contractInfo.rkbmMuatLumpsum || 15000000,
+        lumpsum:
+          contractInfo.rkbmMuatLumpsum ??
+          contractInfo.rkbmBongkarLumpsum ??
+          15000000,
       });
     }
     if (isRkbm && selectedRkbmType === "Bongkar") {
       return formatUnitRate(unit, {
-        mt: contractInfo.rkbmBongkarPerTon || 50,
+        mt: contractInfo.rkbmBongkarPerTon ?? 50,
         doc:
-          contractInfo.rkbmBongkarPerDoc ||
-          contractInfo.rkbmBongkarFee ||
+          contractInfo.rkbmBongkarPerDoc ??
+          contractInfo.rkbmBongkarFee ??
           500000,
-        lumpsum: contractInfo.rkbmBongkarLumpsum || 15000000,
+        lumpsum: contractInfo.rkbmBongkarLumpsum ?? 15000000,
       });
     }
     if (isCustoms) {
       return formatUnitRate(unit, {
-        mt: contractInfo.kepabeananPerTon || 100,
-        doc: contractInfo.kepabeananFee || 10000000,
-        lumpsum: contractInfo.kepabeananLumpsum || 15000000,
+        mt: contractInfo.kepabeananPerTon ?? 100,
+        doc: contractInfo.kepabeananFee ?? 10000000,
+        lumpsum: contractInfo.kepabeananLumpsum ?? 15000000,
       });
     }
     return `Sesuai Kontrak (${unit})`;

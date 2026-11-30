@@ -41,7 +41,7 @@ const reportError = (fallback: string) => (err: unknown) => {
 };
 
 export const TAB_ITEMS: TabItem[] = [
-  { key: "customer", label: "Customer & End User", icon: Users },
+  { key: "customer", label: "Customer", icon: Users },
   { key: "tarif", label: "Tarif Kontrak", icon: DollarSign },
   { key: "pnbp", label: "Tarif PNBP Pelabuhan", icon: Landmark },
   { key: "vessel", label: "Mother Vessel", icon: Ship },
@@ -165,6 +165,8 @@ export const useMasterData = () => {
     endCustomer: "",
     service: "LAYANAN PBM",
     location: "Muara Berau",
+    currency: undefined,
+    usdExchangeRate: 16000,
     locationRates: [],
     startDate: new Date().toISOString().split("T")[0],
     endDate: "",
@@ -233,7 +235,8 @@ export const useMasterData = () => {
   const filteredPnbpRates = pnbpRates.filter(
     (pr) =>
       pr.portName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      (pr.skRef && pr.skRef.toLowerCase().includes(searchQuery.toLowerCase())) ||
+      (pr.skRef &&
+        pr.skRef.toLowerCase().includes(searchQuery.toLowerCase())) ||
       (pr.notes && pr.notes.toLowerCase().includes(searchQuery.toLowerCase())),
   );
 
@@ -346,6 +349,8 @@ export const useMasterData = () => {
       endCustomer: "",
       service: "LAYANAN PBM",
       location: "",
+      currency: undefined,
+      usdExchangeRate: 16000,
       locationRates: [{ id: `LOC-${Date.now()}`, location: "" }],
       startDate: new Date().toISOString().split("T")[0],
       endDate: "",
@@ -419,6 +424,8 @@ export const useMasterData = () => {
       endCustomer: rate.endCustomer || "",
       service: rate.service || "LAYANAN PBM",
       location: rate.location || hydratedLocationRates[0]?.location || "",
+      currency: rate.currency || "IDR",
+      usdExchangeRate: rate.usdExchangeRate ?? 16000,
       locationRates: hydratedLocationRates,
       startDate: rate.startDate || "",
       endDate: rate.endDate || "",
@@ -474,14 +481,88 @@ export const useMasterData = () => {
       contractForm.service?.includes("FENDER") ||
       contractForm.service?.includes("MOORING");
 
+    if (!isFenderMooring) {
+      if (contractForm.currency !== "IDR" && contractForm.currency !== "USD") {
+        toast.error(
+          "Validasi Mata Uang: Pilih Rupiah (IDR) atau Dollar (USD) sebelum menyimpan tarif kontrak.",
+        );
+        return;
+      }
+      if (
+        contractForm.currency === "USD" &&
+        (!contractForm.usdExchangeRate || contractForm.usdExchangeRate <= 0)
+      ) {
+        toast.error(
+          "Kurs Acuan Konversi USD ke Rupiah wajib diisi dan lebih dari 0.",
+        );
+        return;
+      }
+    }
+
+    const activeCurrency: "IDR" | "USD" = contractForm.currency || "IDR";
     const validLocRates = isFenderMooring
       ? []
       : (contractForm.locationRates || [])
-          .map((lr) => ({ ...lr, location: lr.location.trim() }))
+          .map((lr) => ({
+            ...lr,
+            location: lr.location.trim(),
+            currency: activeCurrency,
+          }))
           .filter((lr) => Boolean(lr.location));
 
     if (!isFenderMooring && validLocRates.length === 0) {
       toast.error("Minimal isi 1 lokasi pelabuhan kontrak.");
+      return;
+    }
+
+    const hasNegativeRate = validLocRates.some((lr) =>
+      [
+        lr.pbmRatePerTon,
+        lr.pbmRatePerDoc,
+        lr.pbmRateLumpsum,
+        lr.rkbmMuatPerTon,
+        lr.rkbmMuatPerDoc,
+        lr.rkbmMuatLumpsum,
+        lr.rkbmBongkarPerTon,
+        lr.rkbmBongkarPerDoc,
+        lr.rkbmBongkarLumpsum,
+        lr.kepabeananPerTon,
+        lr.kepabeananFee,
+        lr.kepabeananLumpsum,
+        lr.cooPerTon,
+        lr.cooFee,
+        lr.cooLumpsum,
+      ].some((val) => val !== undefined && val < 0),
+    );
+    if (hasNegativeRate) {
+      toast.error("Nominal harga tarif kontrak tidak boleh bernilai negatif.");
+      return;
+    }
+
+    const hasMissingRate = validLocRates.some((lr) => {
+      const vals = [
+        lr.pbmRatePerTon,
+        lr.pbmRatePerDoc,
+        lr.pbmRateLumpsum,
+        lr.rkbmMuatPerTon,
+        lr.rkbmMuatPerDoc,
+        lr.rkbmMuatLumpsum,
+        lr.rkbmBongkarPerTon,
+        lr.rkbmBongkarPerDoc,
+        lr.rkbmBongkarLumpsum,
+        lr.kepabeananPerTon,
+        lr.kepabeananFee,
+        lr.kepabeananLumpsum,
+        lr.cooPerTon,
+        lr.cooFee,
+        lr.cooLumpsum,
+      ];
+      return vals.every((val) => val === undefined || Number.isNaN(val));
+    });
+    if (!isFenderMooring && hasMissingRate) {
+      toast.error(
+        `Isi minimal 1 nominal tarif (${activeCurrency}) pada setiap lokasi kontrak (isi 0 jika gratis).`,
+      );
       return;
     }
 
@@ -552,15 +633,20 @@ export const useMasterData = () => {
       endCustomer: contractForm.endCustomer?.trim() || undefined,
       service: contractForm.service,
       location: resolvedLocation,
+      currency: activeCurrency,
+      usdExchangeRate: contractForm.usdExchangeRate || 16000,
       locationRates: validLocRates,
       startDate: contractForm.startDate,
       endDate: contractForm.isPermanent ? "" : contractForm.endDate,
       isPermanent: contractForm.isPermanent,
       pbmRatePerTon:
         primaryLoc?.pbmRatePerTon ?? contractForm.pbmRatePerTon ?? 0,
+      pbmEksporUsdPerTon:
+        activeCurrency === "USD"
+          ? (primaryLoc?.pbmRatePerTon ?? contractForm.pbmRatePerTon)
+          : contractForm.pbmEksporUsdPerTon,
       pbmRatePerDoc: primaryLoc?.pbmRatePerDoc ?? contractForm.pbmRatePerDoc,
-      pbmRateLumpsum:
-        primaryLoc?.pbmRateLumpsum ?? contractForm.pbmRateLumpsum,
+      pbmRateLumpsum: primaryLoc?.pbmRateLumpsum ?? contractForm.pbmRateLumpsum,
       chargeUnit: contractForm.chargeUnit || "/MT",
       contractBasis: (contractForm.contractBasis ||
         contractForm.chargeUnit ||
@@ -580,10 +666,8 @@ export const useMasterData = () => {
         primaryLoc?.rkbmMuatPerTon ?? contractForm.rkbmMuatPrivateFee ?? 0,
       rkbmMuatPublicFee:
         primaryLoc?.rkbmMuatPerDoc ?? contractForm.rkbmMuatPublicFee ?? 0,
-      rkbmMuatPerTon:
-        primaryLoc?.rkbmMuatPerTon ?? contractForm.rkbmMuatPerTon,
-      rkbmMuatPerDoc:
-        primaryLoc?.rkbmMuatPerDoc ?? contractForm.rkbmMuatPerDoc,
+      rkbmMuatPerTon: primaryLoc?.rkbmMuatPerTon ?? contractForm.rkbmMuatPerTon,
+      rkbmMuatPerDoc: primaryLoc?.rkbmMuatPerDoc ?? contractForm.rkbmMuatPerDoc,
       rkbmMuatLumpsum:
         primaryLoc?.rkbmMuatLumpsum ?? contractForm.rkbmMuatLumpsum,
       rkbmMuatChargeUnit: inferredMuatUnit,
@@ -648,7 +732,9 @@ export const useMasterData = () => {
       setContractRates((prev) => prev.filter((c) => c.id !== id));
       masterService
         .deleteContractRate(id)
-        .catch(reportError("Gagal menghapus tarif kontrak. Silakan coba lagi."));
+        .catch(
+          reportError("Gagal menghapus tarif kontrak. Silakan coba lagi."),
+        );
     }
   };
 

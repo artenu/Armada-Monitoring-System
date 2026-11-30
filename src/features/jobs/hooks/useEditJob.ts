@@ -1,4 +1,4 @@
-import { useState, useEffect, type FormEvent } from "react";
+import { useState, useEffect, useRef, type FormEvent } from "react";
 import { useParams, useNavigate, useLocation } from "react-router-dom";
 import { useAuthStore } from "@/stores/auth-store";
 import { useForm, useWatch, type Resolver } from "react-hook-form";
@@ -9,10 +9,16 @@ import {
   type OrderFormData,
 } from "@/features/jobs/schema/order-schema";
 import { loadJobMasterOptions } from "@/data/job-data";
-import { isCustomsService } from "@/data/service-constants";
+import {
+  isCustomsService,
+  isPbmService,
+  isRkbmService,
+  isFenderMooringService,
+} from "@/data/service-constants";
 import {
   findCustomerPic,
   parseFleetPairs,
+  getAutoPrivateJettyMatch,
 } from "@/features/jobs/utils/create-order-modal-utils";
 import { formatArmadaNomination } from "@/features/jobs/utils/job-utils";
 import { masterService } from "@/features/master/services/master-service";
@@ -238,6 +244,8 @@ export const useEditJob = () => {
           shipmentType: order.shipmentType || "Batu Bara",
           tugBoat: initialTug,
           bargeNomination: initialBarge,
+          rkbmType: order.rkbmType || "Muat / Bongkar",
+          kegiatanLokasi: order.kegiatanLokasi || "",
           polJettyType: order.polJettyType || "Private",
           rateType: order.rateType || "Contract",
           customsTransportMode: order.customsTransportMode || "Tongkang",
@@ -253,6 +261,10 @@ export const useEditJob = () => {
   const selectedRateType = useWatch({ control, name: "rateType" });
   const selectedIncludeCoo = useWatch({ control, name: "includeCoo" });
   const selectedVessel = useWatch({ control, name: "vessel" });
+  const selectedEndUser = useWatch({ control, name: "endUser" });
+  const selectedPol = useWatch({ control, name: "pol" });
+  const selectedKegiatanLokasi = useWatch({ control, name: "kegiatanLokasi" });
+  const selectedPolJettyType = useWatch({ control, name: "polJettyType" });
   const selectedCustomsTransportMode = useWatch({
     control,
     name: "customsTransportMode",
@@ -262,6 +274,58 @@ export const useEditJob = () => {
     control,
     name: "bargeNomination",
   });
+
+  const autoPrivateJettyMatch = getAutoPrivateJettyMatch(
+    selectedEndUser ?? order?.endUser,
+    selectedPol ?? order?.pol,
+    selectedKegiatanLokasi ?? order?.kegiatanLokasi,
+    masterOptions.customerList,
+  );
+
+  const prevEditJettyKeyRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!isEditable) {
+      return;
+    }
+    const hasJettyField =
+      isPbmService(selectedService) || isRkbmService(selectedService);
+    if (!hasJettyField) {
+      return;
+    }
+
+    const currEndUser = selectedEndUser ?? order?.endUser ?? "";
+    const currPol = selectedPol ?? order?.pol ?? "";
+    const currLok = selectedKegiatanLokasi ?? order?.kegiatanLokasi ?? "";
+    const triggerKey = `${currEndUser}|${currPol}|${currLok}`;
+    const triggerChanged =
+      prevEditJettyKeyRef.current !== null &&
+      prevEditJettyKeyRef.current !== triggerKey;
+    prevEditJettyKeyRef.current = triggerKey;
+
+    if (autoPrivateJettyMatch.isAutoPrivate) {
+      if (selectedPolJettyType !== "Private") {
+        setValue("polJettyType", "Private", { shouldValidate: true });
+      }
+      return;
+    }
+
+    if (triggerChanged && selectedPolJettyType !== "Public") {
+      setValue("polJettyType", "Public", { shouldValidate: true });
+    }
+  }, [
+    isEditable,
+    selectedService,
+    selectedEndUser,
+    selectedPol,
+    selectedKegiatanLokasi,
+    order?.endUser,
+    order?.pol,
+    order?.kegiatanLokasi,
+    autoPrivateJettyMatch.isAutoPrivate,
+    selectedPolJettyType,
+    setValue,
+  ]);
 
   const handleCustomerChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
     const custName = e.target.value;
@@ -309,34 +373,54 @@ export const useEditJob = () => {
 
     try {
       const isCustoms = isCustomsService(data.service);
+      const isPbm = isPbmService(data.service);
+      const isFenderMooring = isFenderMooringService(data.service);
       const isCustomsTongkang =
         isCustoms && (data.customsTransportMode || "Tongkang") !== "Vessel";
-      const resolvedPol = isCustomsTongkang ? "-" : data.pol || "-";
-      const resolvedPod = isCustomsTongkang
-        ? "-"
-        : isCustoms
-          ? data.pol || "-"
-          : data.pod || "-";
-      const resolvedDropPoint = isCustomsTongkang
-        ? "Via Tongkang"
-        : isCustoms
-          ? data.pol || "Via Vessel"
-          : `${data.pol || "-"} → ${data.pod || "-"}`;
+      const resolvedPol =
+        isFenderMooring || isCustomsTongkang ? "-" : data.pol || "-";
+      const resolvedPod =
+        isFenderMooring || isCustomsTongkang
+          ? "-"
+          : isCustoms || isPbm
+            ? data.pol || "-"
+            : data.pod || "-";
+      const resolvedDropPoint = isFenderMooring
+        ? "Area STS"
+        : isCustomsTongkang
+          ? "Via Tongkang"
+          : isCustoms || isPbm
+            ? data.pol || (isCustoms ? "Via Vessel" : "-")
+            : `${data.pol || "-"} → ${data.pod || "-"}`;
+      const autoMatchSubmit = getAutoPrivateJettyMatch(
+        data.endUser,
+        resolvedPol,
+        data.kegiatanLokasi || order.kegiatanLokasi,
+        masterOptions.customerList,
+      );
 
       await updateOrder(order.id, {
         vessel: data.vessel,
-        tugBoat: data.tugBoat,
-        bargeNomination: formatArmadaNomination(
-          data.tugBoat,
-          data.bargeNomination,
-        ),
+        tugBoat: isFenderMooring ? undefined : data.tugBoat,
+        bargeNomination: isFenderMooring
+          ? "-"
+          : formatArmadaNomination(data.tugBoat, data.bargeNomination),
         shipmentType: data.shipmentType,
         customer: data.customer,
         endUser: data.endUser,
         activityType: data.activityType as "Ekspor" | "Domestik" | "Impor",
         service: data.service,
+        rkbmType: (data.rkbmType || order.rkbmType || "Muat / Bongkar") as
+          | "Muat / Bongkar"
+          | "Muat & Bongkar"
+          | "Bongkar"
+          | "Muat",
         pol: resolvedPol,
         pod: resolvedPod,
+        kegiatanLokasi:
+          isPbm && resolvedPol !== "-"
+            ? resolvedPol
+            : data.kegiatanLokasi || order.kegiatanLokasi,
         dropPoint: resolvedDropPoint,
         startDate: data.startDate,
         estimatedTonnage:
@@ -345,7 +429,11 @@ export const useEditJob = () => {
         customerPic: data.customerPic,
         notes: data.notes,
         // --- Teruskan data adaptif layanan ---
-        polJettyType: (data.polJettyType as "Private" | "Public") || "Private",
+        polJettyType: (
+          autoMatchSubmit.isAutoPrivate
+            ? "Private"
+            : data.polJettyType || "Private"
+        ) as "Private" | "Public",
         rateType: (data.rateType as "Contract" | "Spot") || "Contract",
         customsTransportMode: data.customsTransportMode || "Tongkang",
         includeCoo: Boolean(data.includeCoo),
@@ -418,6 +506,8 @@ export const useEditJob = () => {
     selectedCustomsTransportMode,
     selectedTugBoat,
     selectedBargeNomination,
+    selectedPolJettyType,
+    autoPrivateJettyMatch,
     setValue,
     clearErrors,
     handleCustomerChange,

@@ -23,6 +23,22 @@ import { formatRupiah } from "@/utils/formatters";
 import type { CustomerContractRate } from "@/types/finance/financeTypes";
 import type { ContractRateTableProps } from "../../../types/master/master-data";
 
+const formatContractAmount = (
+  val?: number | null,
+  currency?: "IDR" | "USD",
+): string => {
+  if (val === undefined || val === null || isNaN(val)) {
+    return currency === "USD" ? "$ 0" : "Rp 0";
+  }
+  if (currency === "USD") {
+    return `$ ${val.toLocaleString("en-US", {
+      minimumFractionDigits: val % 1 === 0 ? 0 : 2,
+      maximumFractionDigits: 4,
+    })}`;
+  }
+  return formatRupiah(val);
+};
+
 export const ContractRateTable = ({
   contracts,
   onEdit,
@@ -176,6 +192,8 @@ export const ContractRateTable = ({
                     const isFenderMooring =
                       cr.service?.includes("FENDER") ||
                       cr.service?.includes("MOORING");
+                    const fmtMoney = (val?: number | null) =>
+                      formatContractAmount(val, cr.currency);
                     return (
                       <TR key={cr.id || cr.customerId}>
                         <TD>
@@ -197,6 +215,16 @@ export const ContractRateTable = ({
                               Basis:{" "}
                               {cr.chargeUnit || cr.contractBasis || "/MT"}
                             </span>
+                            {cr.currency && (
+                              <span
+                                className={`inline-block px-1.5 py-0.5 rounded text-[10px] font-mono font-bold border ml-1 ${
+                                  cr.currency === "USD"
+                                    ? "bg-blue-50 text-blue-700 border-blue-200"
+                                    : "bg-emerald-50 text-emerald-700 border-emerald-200"
+                                }`}>
+                                {cr.currency}
+                              </span>
+                            )}
                             <div className="text-[10px] text-slate-500">
                               Masa Berlaku:{" "}
                               <span className="font-medium text-slate-700">
@@ -240,81 +268,81 @@ export const ContractRateTable = ({
                                   if (isPbm) {
                                     if (lr.pbmRatePerTon !== undefined) {
                                       parts.push(
-                                        `${formatRupiah(lr.pbmRatePerTon)}/MT`,
+                                        `${fmtMoney(lr.pbmRatePerTon)}/MT`,
                                       );
                                     }
                                     if (lr.pbmRatePerDoc !== undefined) {
                                       parts.push(
-                                        `${formatRupiah(lr.pbmRatePerDoc)}/Doc`,
+                                        `${fmtMoney(lr.pbmRatePerDoc)}/Doc`,
                                       );
                                     }
                                     if (lr.pbmRateLumpsum !== undefined) {
                                       parts.push(
-                                        `${formatRupiah(lr.pbmRateLumpsum)} LS`,
+                                        `${fmtMoney(lr.pbmRateLumpsum)} LS`,
                                       );
                                     }
                                   } else if (isRkbm) {
                                     if (lr.rkbmMuatPerTon !== undefined) {
                                       parts.push(
-                                        `M ${formatRupiah(lr.rkbmMuatPerTon)}/MT`,
+                                        `M ${fmtMoney(lr.rkbmMuatPerTon)}/MT`,
                                       );
                                     } else if (
                                       lr.rkbmMuatPerDoc !== undefined
                                     ) {
                                       parts.push(
-                                        `M ${formatRupiah(lr.rkbmMuatPerDoc)}/Doc`,
+                                        `M ${fmtMoney(lr.rkbmMuatPerDoc)}/Doc`,
                                       );
                                     } else if (
                                       lr.rkbmMuatLumpsum !== undefined
                                     ) {
                                       parts.push(
-                                        `M ${formatRupiah(lr.rkbmMuatLumpsum)} LS`,
+                                        `M ${fmtMoney(lr.rkbmMuatLumpsum)} LS`,
                                       );
                                     }
                                     if (lr.rkbmBongkarPerTon !== undefined) {
                                       parts.push(
-                                        `B ${formatRupiah(lr.rkbmBongkarPerTon)}/MT`,
+                                        `B ${fmtMoney(lr.rkbmBongkarPerTon)}/MT`,
                                       );
                                     } else if (
                                       lr.rkbmBongkarPerDoc !== undefined
                                     ) {
                                       parts.push(
-                                        `B ${formatRupiah(lr.rkbmBongkarPerDoc)}/Doc`,
+                                        `B ${fmtMoney(lr.rkbmBongkarPerDoc)}/Doc`,
                                       );
                                     } else if (
                                       lr.rkbmBongkarLumpsum !== undefined
                                     ) {
                                       parts.push(
-                                        `B ${formatRupiah(lr.rkbmBongkarLumpsum)} LS`,
+                                        `B ${fmtMoney(lr.rkbmBongkarLumpsum)} LS`,
                                       );
                                     }
                                   } else if (isCustoms) {
                                     if (lr.kepabeananPerTon !== undefined) {
                                       parts.push(
-                                        `PPJK ${formatRupiah(lr.kepabeananPerTon)}/MT`,
+                                        `PPJK ${fmtMoney(lr.kepabeananPerTon)}/MT`,
                                       );
                                     } else if (lr.kepabeananFee !== undefined) {
                                       parts.push(
-                                        `PPJK ${formatRupiah(lr.kepabeananFee)}/Doc`,
+                                        `PPJK ${fmtMoney(lr.kepabeananFee)}/Doc`,
                                       );
                                     } else if (
                                       lr.kepabeananLumpsum !== undefined
                                     ) {
                                       parts.push(
-                                        `PPJK ${formatRupiah(lr.kepabeananLumpsum)} LS`,
+                                        `PPJK ${fmtMoney(lr.kepabeananLumpsum)} LS`,
                                       );
                                     }
                                     if (lr.cooPerTon !== undefined) {
                                       parts.push(
-                                        `COO ${formatRupiah(lr.cooPerTon)}/MT`,
+                                        `COO ${fmtMoney(lr.cooPerTon)}/MT`,
                                       );
                                     } else if (lr.cooFee !== undefined) {
                                       parts.push(
-                                        `COO ${formatRupiah(lr.cooFee)}/Doc`,
+                                        `COO ${fmtMoney(lr.cooFee)}/Doc`,
                                       );
                                     } else if (lr.cooLumpsum !== undefined) {
                                       parts.push(
-                                        `COO ${formatRupiah(lr.cooLumpsum)} LS`,
+                                        `COO ${fmtMoney(lr.cooLumpsum)} LS`,
                                       );
                                     }
                                   }
@@ -336,9 +364,10 @@ export const ContractRateTable = ({
                         <TD className="font-mono text-xs">
                           {isPbm && (
                             <div>
-                              {cr.pbmRatePerTon && cr.pbmRatePerTon > 0 ? (
+                              {cr.pbmRatePerTon !== undefined &&
+                              cr.pbmRatePerTon >= 0 ? (
                                 <span className="font-bold text-slate-900">
-                                  {formatRupiah(cr.pbmRatePerTon)}{" "}
+                                  {fmtMoney(cr.pbmRatePerTon)}{" "}
                                   <span className="text-slate-500 font-sans text-[11px]">
                                     {cr.chargeUnit || "/ MT"}
                                   </span>
@@ -364,7 +393,7 @@ export const ContractRateTable = ({
                                           ? cr.rkbmBongkarLumpsum
                                           : cr.rkbmBongkarPerDoc ?? cr.rkbmBongkarFee;
                                     return val !== undefined
-                                      ? formatRupiah(val)
+                                      ? fmtMoney(val)
                                       : "-";
                                   })()}
                                 </span>{" "}
@@ -383,7 +412,7 @@ export const ContractRateTable = ({
                                           ? cr.rkbmMuatLumpsum
                                           : cr.rkbmMuatPerDoc ?? cr.rkbmMuatPublicFee;
                                     return val !== undefined
-                                      ? formatRupiah(val)
+                                      ? fmtMoney(val)
                                       : "-";
                                   })()}
                                 </span>{" "}
@@ -421,7 +450,7 @@ export const ContractRateTable = ({
                                 Pabean:{" "}
                                 <span className="font-semibold text-slate-900">
                                   {cr.kepabeananFee
-                                    ? formatRupiah(cr.kepabeananFee)
+                                    ? fmtMoney(cr.kepabeananFee)
                                     : "-"}
                                 </span>{" "}
                                 <span className="text-slate-500 font-sans text-[10px]">
@@ -431,7 +460,7 @@ export const ContractRateTable = ({
                               <div>
                                 COO:{" "}
                                 <span className="font-semibold text-slate-900">
-                                  {cr.cooFee ? formatRupiah(cr.cooFee) : "-"}
+                                  {cr.cooFee ? fmtMoney(cr.cooFee) : "-"}
                                 </span>{" "}
                                 <span className="text-slate-500 font-sans text-[10px]">
                                   {cr.cooChargeUnit || "/Document"}

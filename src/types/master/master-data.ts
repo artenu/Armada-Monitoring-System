@@ -66,6 +66,8 @@ export interface ContractRateFormData {
   endCustomer?: string;
   service?: string;
   location?: string;
+  currency?: "IDR" | "USD";
+  usdExchangeRate?: number;
   locationRates?: ContractLocationRate[];
 
   // Periode Kontrak

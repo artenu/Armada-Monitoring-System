@@ -10,7 +10,7 @@ export const MASTER_CONFIGS: Record<
   }
 > = {
   customer: {
-    label: "Customer & End User",
+    label: "Customer",
     prefix: "CUST",
     subDetailLabel: "NPWP",
     subDetailPlaceholder: "Contoh: 01.234.567.8-901.000",

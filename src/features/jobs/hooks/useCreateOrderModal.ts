@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect, type FormEvent } from "react";
+import { useState, useMemo, useEffect, useRef, type FormEvent } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { yupResolver } from "@hookform/resolvers/yup";
 import { orderSchema, type OrderFormData } from "../schema/order-schema";
@@ -15,8 +15,10 @@ import {
   buildOrderFilesPayload,
   computePnbpPreview,
   findCustomerPic,
+  getAutoPrivateJettyMatch,
 } from "@/features/jobs/utils/create-order-modal-utils";
 import {
+  isPbmService,
   isRkbmService,
   isFenderMooringService,
 } from "@/data/service-constants";
@@ -192,6 +194,7 @@ export const useCreateOrderModal = ({
 
   // 4. Form Watches
   const selectedCustomer = useWatch({ control, name: "customer" });
+  const selectedEndUser = useWatch({ control, name: "endUser" });
   const selectedService = useWatch({ control, name: "service" });
   const selectedActivity = useWatch({ control, name: "activityType" });
   const rawTonnage = useWatch({ control, name: "estimatedTonnage" });
@@ -278,8 +281,11 @@ export const useCreateOrderModal = ({
     selectedKegiatanLokasi,
   ]);
 
-  // 5. Derived Values dari Utilitas (prioritaskan lokasi kegiatan lalu POL untuk tarif kontrak per lokasi)
+  // 5. Derived Values dari Utilitas (untuk PBM pakai POL/POD langsung; layanan lain pakai Lokasi Kegiatan lalu POL)
   const contractLocation = useMemo(() => {
+    if (isPbmService(selectedService)) {
+      return selectedPol?.trim() || undefined;
+    }
     if (selectedKegiatanLokasi?.trim()) {
       return selectedKegiatanLokasi.trim();
     }
@@ -287,7 +293,7 @@ export const useCreateOrderModal = ({
       return selectedPol.trim();
     }
     return undefined;
-  }, [selectedKegiatanLokasi, selectedPol]);
+  }, [selectedService, selectedKegiatanLokasi, selectedPol]);
 
   const contractInfo = useMemo(() => {
     if (!selectedCustomer) {
@@ -300,26 +306,90 @@ export const useCreateOrderModal = ({
     );
   }, [selectedCustomer, selectedService, contractLocation]);
 
+  const autoPrivateJettyMatch = useMemo(
+    () =>
+      getAutoPrivateJettyMatch(
+        selectedEndUser,
+        selectedPol,
+        selectedKegiatanLokasi,
+        masterOptions.customerList,
+      ),
+    [
+      selectedEndUser,
+      selectedPol,
+      selectedKegiatanLokasi,
+      masterOptions.customerList,
+    ],
+  );
+
+  // Auto-selector Tipe Jetty Muat:
+  // - Jika POL/POD di Jetty Private sesuai End Customer -> auto-select Private & kunci Public
+  // - Jika End Customer / POL/POD berubah dan tidak cocok -> auto-select Public (user tetap bisa ubah manual)
+  const prevJettyTriggerKeyRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    const hasJettyField =
+      isPbmService(selectedService) || isRkbmService(selectedService);
+    if (!hasJettyField) {
+      return;
+    }
+
+    const triggerKey = `${selectedEndUser || ""}|${selectedPol || ""}|${selectedKegiatanLokasi || ""}`;
+    const triggerChanged =
+      prevJettyTriggerKeyRef.current !== null &&
+      prevJettyTriggerKeyRef.current !== triggerKey;
+    prevJettyTriggerKeyRef.current = triggerKey;
+
+    if (autoPrivateJettyMatch.isAutoPrivate) {
+      if (selectedPolJettyType !== "Private") {
+        setValue("polJettyType", "Private", { shouldValidate: true });
+      }
+      return;
+    }
+
+    if (triggerChanged || (!initialData && !selectedPolJettyType)) {
+      if (selectedPolJettyType !== "Public") {
+        setValue("polJettyType", "Public", { shouldValidate: true });
+      }
+    }
+  }, [
+    selectedService,
+    selectedEndUser,
+    selectedPol,
+    selectedKegiatanLokasi,
+    autoPrivateJettyMatch.isAutoPrivate,
+    selectedPolJettyType,
+    initialData,
+    setValue,
+  ]);
+
   const pnbpPreview = useMemo(
     () =>
       computePnbpPreview(
         selectedActivity,
         rawTonnage,
-        contractLocation,
-        selectedPolJettyType,
+        selectedPol || contractLocation,
+        autoPrivateJettyMatch.isAutoPrivate ? "Private" : selectedPolJettyType,
         selectedCustomer,
+        selectedEndUser,
+        masterOptions.customerList,
       ),
     [
       selectedActivity,
       rawTonnage,
+      selectedPol,
       contractLocation,
+      autoPrivateJettyMatch.isAutoPrivate,
       selectedPolJettyType,
       selectedCustomer,
+      selectedEndUser,
+      masterOptions.customerList,
     ],
   );
 
   // 6. Action Handlers
   const handleClose = () => {
+    prevJettyTriggerKeyRef.current = null;
     reset();
     setSpFile(null);
     setRkbmFile(null);
@@ -401,9 +471,19 @@ export const useCreateOrderModal = ({
     }
   };
 
-  // Auto-isi Lokasi Kegiatan saat Customer atau Layanan berubah berdasarkan Master Kontrak
+  // Auto-isi Lokasi Kegiatan saat Customer atau Layanan berubah berdasarkan Master Kontrak (kecuali PBM yang memakai POL/POD langsung)
   useEffect(() => {
-    if (initialData || !selectedCustomer || isFenderMooringService(selectedService)) {
+    if (
+      initialData ||
+      !selectedCustomer ||
+      isFenderMooringService(selectedService)
+    ) {
+      return;
+    }
+    if (isPbmService(selectedService)) {
+      setValue("kegiatanLokasi", selectedPol || "", {
+        shouldValidate: false,
+      });
       return;
     }
     if (contractLocations.length === 1) {
@@ -415,7 +495,9 @@ export const useCreateOrderModal = ({
     }
   }, [
     selectedCustomer,
+    selectedEndUser,
     selectedService,
+    selectedPol,
     contractLocations,
     initialData,
     setValue,
@@ -506,6 +588,7 @@ export const useCreateOrderModal = ({
     fileError,
     ...masterOptions,
     selectedCustomer,
+    selectedEndUser,
     selectedService,
     selectedActivity,
     selectedRateType,
@@ -524,6 +607,7 @@ export const useCreateOrderModal = ({
     kegiatanLokasiOptions,
     handleAddNewMaster,
     contractInfo,
+    autoPrivateJettyMatch,
     pnbpPreview,
     spFile,
     selectedChargeUnit,

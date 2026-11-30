@@ -1,4 +1,11 @@
-import { Pencil, Trash2, Landmark, ShieldCheck, FileText, ExternalLink } from "lucide-react";
+import {
+  Pencil,
+  Trash2,
+  Landmark,
+  ShieldCheck,
+  FileText,
+  ExternalLink,
+} from "lucide-react";
 import {
   TableCard,
   Table,
@@ -12,7 +19,10 @@ import {
 } from "@/components/ui";
 import { formatRupiah } from "@/utils/formatters";
 import { useFileUrl } from "@/lib/file-storage";
-import type { PnbpPortRate, PnbpRateTableProps } from "@/types/master/master-data";
+import type {
+  PnbpPortRate,
+  PnbpRateTableProps,
+} from "@/types/master/master-data";
 import { toast } from "@/stores/toast-store";
 
 const PnbpDocLink = ({ rate }: { rate: PnbpPortRate }) => {
@@ -62,13 +72,12 @@ export const PnbpRateTable = ({
               Tarif Resmi PNBP Berdasarkan Pelabuhan & Wilayah Kerja
             </span>
             <p className="text-[11.5px] text-blue-700 mt-0.5">
-              3 Lokasi PNBP resmi: Muara Berau (BUP PTB - PBM), Muara Jawa (CEP &amp; AMP - PBM), dan Jetty CEP (KS).
+              3 Lokasi PNBP resmi: Muara Berau (BUP PTB - PBM), Muara Jawa (CEP
+              &amp; AMP - PBM), dan Jetty CEP (KS).
             </p>
           </div>
         </div>
-        <Badge variant="info">
-          {rates.length} Wilayah Pelabuhan
-        </Badge>
+        <Badge variant="info">{rates.length} Wilayah Pelabuhan</Badge>
       </div>
 
       <TableCard>
@@ -76,11 +85,11 @@ export const PnbpRateTable = ({
           <THead>
             <TR>
               <TH>Pelabuhan / Wilayah</TH>
-              <TH className="text-right">Jasa Barang Ekspor</TH>
-              <TH className="text-right">Jasa Barang Domestik</TH>
-              <TH className="text-right">Pengawasan STS</TH>
-              <TH className="text-right">Jasa PBM</TH>
-              <TH className="text-right">Alat Berat</TH>
+              <TH className="text-right">PNBP Jasa Barang Ekspor</TH>
+              <TH className="text-right">PNBP Jasa Barang Domestik</TH>
+
+              <TH className="text-right">PNBP Jasa PBM</TH>
+              <TH className="text-right">PNBP Alat Berat</TH>
               <TH className="text-center">Status</TH>
               <TH className="text-right">Aksi</TH>
             </TR>
@@ -94,7 +103,9 @@ export const PnbpRateTable = ({
               />
             ) : (
               rates.map((rate) => (
-                <TR key={rate.id} className="hover:bg-slate-50/80 transition-colors">
+                <TR
+                  key={rate.id}
+                  className="hover:bg-slate-50/80 transition-colors">
                   {/* Pelabuhan & Acuan Hukum */}
                   <TD>
                     <div className="flex items-start gap-2.5">
@@ -117,7 +128,9 @@ export const PnbpRateTable = ({
                         {rate.notes && (
                           <div className="flex items-center gap-1 text-[11px] text-slate-500 mt-0.5">
                             <FileText className="w-3 h-3 text-slate-400 shrink-0" />
-                            <span className="truncate max-w-xs">{rate.notes}</span>
+                            <span className="truncate max-w-xs">
+                              {rate.notes}
+                            </span>
                           </div>
                         )}
                         <PnbpDocLink rate={rate} />
@@ -130,7 +143,9 @@ export const PnbpRateTable = ({
                     <span className="font-mono font-bold text-slate-900 text-xs">
                       {formatRupiah(rate.barangEksporPerTon)}
                     </span>
-                    <span className="text-[10.5px] text-slate-500 block">/ MT</span>
+                    <span className="text-[10.5px] text-slate-500 block">
+                      / MT
+                    </span>
                   </TD>
 
                   {/* Barang Domestik */}
@@ -138,15 +153,9 @@ export const PnbpRateTable = ({
                     <span className="font-mono font-bold text-slate-900 text-xs">
                       {formatRupiah(rate.barangDomestikPerTon)}
                     </span>
-                    <span className="text-[10.5px] text-slate-500 block">/ MT</span>
-                  </TD>
-
-                  {/* Pengawasan STS */}
-                  <TD className="text-right">
-                    <span className="font-mono font-bold text-blue-700 text-xs">
-                      Rp {rate.pengawasanPerTon.toLocaleString("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    <span className="text-[10.5px] text-slate-500 block">
+                      / MT
                     </span>
-                    <span className="text-[10.5px] text-slate-500 block">/ MT</span>
                   </TD>
 
                   {/* Jasa PBM */}
@@ -154,9 +163,15 @@ export const PnbpRateTable = ({
                     {rate.pbmPerTon ? (
                       <>
                         <span className="font-mono font-bold text-slate-800 text-xs">
-                          Rp {rate.pbmPerTon.toLocaleString("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                          Rp{" "}
+                          {rate.pbmPerTon.toLocaleString("id-ID", {
+                            minimumFractionDigits: 2,
+                            maximumFractionDigits: 2,
+                          })}
                         </span>
-                        <span className="text-[10.5px] text-slate-500 block">/ MT</span>
+                        <span className="text-[10.5px] text-slate-500 block">
+                          / MT
+                        </span>
                       </>
                     ) : (
                       <span className="text-slate-400 text-xs">-</span>
@@ -170,7 +185,9 @@ export const PnbpRateTable = ({
                         <span className="font-mono font-bold text-slate-800 text-xs">
                           {formatRupiah(rate.alatBeratLumpsum)}
                         </span>
-                        <span className="text-[10.5px] text-slate-500 block">Flat</span>
+                        <span className="text-[10.5px] text-slate-500 block">
+                          Flat
+                        </span>
                       </>
                     ) : (
                       <span className="text-slate-400 text-xs">-</span>
@@ -179,7 +196,8 @@ export const PnbpRateTable = ({
 
                   {/* Status */}
                   <TD className="text-center">
-                    <Badge variant={rate.status === "Aktif" ? "success" : "neutral"}>
+                    <Badge
+                      variant={rate.status === "Aktif" ? "success" : "neutral"}>
                       {rate.status}
                     </Badge>
                   </TD>

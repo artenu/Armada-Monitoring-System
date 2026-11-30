@@ -121,7 +121,7 @@ export const getDefaultOrderFormValues = (
       tugBoat: initialData.tugBoat || "",
       bargeNomination: initialData.bargeNomination || "",
       shipmentType: initialData.shipmentType || "Batu Bara",
-      rkbmType: initialData.rkbmType || "Muat",
+      rkbmType: initialData.rkbmType || "Muat / Bongkar",
       kegiatanLokasi: initialData.kegiatanLokasi || "Muara Berau",
       polJettyType: initialData.polJettyType || "Private",
       rateType: initialData.rateType || "Contract",
@@ -183,9 +183,9 @@ export const getDefaultOrderFormValues = (
     tugBoat: "",
     bargeNomination: "",
     shipmentType: "Batu Bara",
-    rkbmType: "Muat",
+    rkbmType: "Muat / Bongkar",
     kegiatanLokasi: "",
-    polJettyType: "Private",
+    polJettyType: "Public",
     rateType: "Contract",
     customRatePerTon: "",
     rkbmMuatFee: "",
@@ -277,6 +277,149 @@ export const buildOrderFilesPayload = async ({
   };
 };
 
+export interface AutoPrivateJettyMatch {
+  isAutoPrivate: boolean;
+  entityLabel?: string;
+  jettyLabel?: string;
+}
+
+const LEGAL_PREFIXES = new Set(["PT", "CV", "TBK", "LTD", "INC", "CORP"]);
+
+const normalizeWords = (text?: string): string[] =>
+  (text || "")
+    .toUpperCase()
+    .replace(/[^A-Z0-9]+/g, " ")
+    .trim()
+    .split(/\s+/)
+    .filter((w) => w && !LEGAL_PREFIXES.has(w));
+
+const buildCustomerTokens = (
+  endUser?: string,
+  customerList: MasterItem[] = [],
+): { tokens: string[]; displayLabel: string } => {
+  const rawEnd = (endUser || "").trim();
+  if (!rawEnd) {
+    return { tokens: [], displayLabel: "" };
+  }
+
+  const normalizedEnd = rawEnd.toLowerCase();
+  const matchedCustomer = customerList.find(
+    (c) =>
+      c.nama.trim().toLowerCase() === normalizedEnd ||
+      c.kode.trim().toLowerCase() === normalizedEnd ||
+      c.namaLengkap?.trim().toLowerCase() === normalizedEnd,
+  );
+
+  const sources = [
+    rawEnd,
+    matchedCustomer?.kode || "",
+    matchedCustomer?.nama || "",
+    matchedCustomer?.namaLengkap || "",
+  ].filter(Boolean);
+
+  const tokenSet = new Set<string>();
+  for (const src of sources) {
+    const words = normalizeWords(src);
+    if (words.length === 0) {
+      continue;
+    }
+    const joined = words.join(" ");
+    if (joined.length >= 2) {
+      tokenSet.add(joined);
+    }
+    if (words.length >= 2) {
+      const initials = words.map((w) => w[0]).join("");
+      if (initials.length >= 2) {
+        tokenSet.add(initials);
+      }
+    }
+    for (const w of words) {
+      if (w.length >= 3) {
+        tokenSet.add(w);
+      }
+    }
+  }
+
+  const upperSources = sources.join(" ").toUpperCase();
+  if (upperSources.includes("CAHAYA ENERGI")) {
+    tokenSet.add("CEP");
+  }
+  if (upperSources.includes("ALFARA DELTA") || upperSources.includes("ALFARA")) {
+    tokenSet.add("ADP");
+  }
+
+  return {
+    tokens: Array.from(tokenSet),
+    displayLabel: matchedCustomer?.kode || rawEnd,
+  };
+};
+
+/**
+ * Deteksi otomatis Jetty Private (PNBP Gratis Rp 0) secara dinamis berdasarkan End Customer & POL/POD:
+ * - Jika POL/POD menunjuk ke Jetty Private yang cocok dengan nama/kode/inisial End Customer
+ *   (misal CEP ↔ Jetty CEP, ADP ↔ Jetty ADP, atau PT XYZ ↔ Jetty XYZ), otomatis Jetty Private.
+ * - Jika tidak cocok (misal Muara Berau / Muara Jawa atau jetty customer lain), kembalikan isAutoPrivate: false.
+ */
+export const getAutoPrivateJettyMatch = (
+  endUser?: string,
+  pol?: string,
+  kegiatanLokasi?: string,
+  customerList: MasterItem[] = [],
+): AutoPrivateJettyMatch => {
+  const primaryPort = (pol && pol !== "-" ? pol : kegiatanLokasi || "").trim();
+  if (!primaryPort) {
+    return { isAutoPrivate: false };
+  }
+
+  const upperPort = primaryPort.toUpperCase();
+  const isPublicExplicit = upperPort.includes("PUBLIC") || upperPort.includes("UMUM");
+  if (isPublicExplicit) {
+    return { isAutoPrivate: false };
+  }
+
+  const isJettyPort = upperPort.includes("JETTY");
+  if (!isJettyPort) {
+    return { isAutoPrivate: false };
+  }
+
+  if (upperPort.includes("PRIVATE")) {
+    return {
+      isAutoPrivate: true,
+      entityLabel: (endUser || "").trim() || "End Customer",
+      jettyLabel: primaryPort,
+    };
+  }
+
+  const { tokens, displayLabel } = buildCustomerTokens(endUser, customerList);
+  if (tokens.length === 0) {
+    return { isAutoPrivate: false };
+  }
+
+  const portWords = normalizeWords(primaryPort).filter((w) => w !== "JETTY");
+  const portJoined = portWords.join(" ");
+  if (!portJoined) {
+    return { isAutoPrivate: false };
+  }
+
+  const matched = tokens.some((token) => {
+    if (portJoined === token) {
+      return true;
+    }
+    const regex = new RegExp(`\\b${token.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`);
+    return regex.test(portJoined);
+  });
+
+  if (matched) {
+    return {
+      isAutoPrivate: true,
+      entityLabel: displayLabel,
+      jettyLabel: primaryPort,
+    };
+  }
+
+  return { isAutoPrivate: false };
+};
+
 /**
  * 3. Hitung estimasi PNBP untuk preview
  */
@@ -286,13 +429,22 @@ export const computePnbpPreview = (
   location?: string,
   polJettyType?: string,
   customerName?: string,
+  endUser?: string,
+  customerList: MasterItem[] = [],
 ) => {
   const numTonnage = Number((rawTonnage || "").replace(/\./g, "")) || 0;
   if (numTonnage <= 0) {
     return null;
   }
+  const autoPrivateMatch = getAutoPrivateJettyMatch(
+    endUser,
+    location,
+    location,
+    customerList,
+  );
   const isGratis =
     polJettyType === "Private" ||
+    autoPrivateMatch.isAutoPrivate ||
     (customerName || "").toUpperCase().includes("PTB");
   if (isGratis) {
     return {

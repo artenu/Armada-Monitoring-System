@@ -123,7 +123,7 @@ export interface OperationalUpdatePayload {
   bargeNomination?: string;
   shipmentType?: string;
   status?: OrderStatus;
-  rkbmType?: "Bongkar" | "Muat" | "Muat & Bongkar";
+  rkbmType?: "Muat / Bongkar" | "Muat & Bongkar" | "Bongkar" | "Muat";
 
   // Dokumen Trigger Finance
   rkbmMuatDocName?: string;

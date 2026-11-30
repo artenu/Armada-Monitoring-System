@@ -83,15 +83,17 @@ export const RkbmFleetSection = ({
           </span>
         </div>
 
-        {/* Rute Muat - Bongkar (POL - POD) */}
+        {/* Rute / POL-POD */}
         {isPbm && (
           <div>
             <span className="text-slate-400 block text-[10.5px]">
-              Rute (POL → POD):
+              POL / POD:
             </span>
             <span className="font-medium text-slate-700 flex items-center gap-1">
               <MapPin className="w-3 h-3 text-slate-400" />
-              {order.pol || "-"} → {order.pod || "-"}
+              {order.pod && order.pod !== "-" && order.pod !== order.pol
+                ? `${order.pol || "-"} → ${order.pod}`
+                : order.pol || "-"}
             </span>
           </div>
         )}

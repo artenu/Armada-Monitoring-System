@@ -36,6 +36,7 @@ export const OrderFleetSection = ({
     selectedVessel,
     selectedTugBoat,
     selectedBargeNomination,
+    contractLocations,
     handleAddNewMaster,
   } = form;
 
@@ -64,10 +65,17 @@ export const OrderFleetSection = ({
     },
   );
 
-  // Daftar gabungan POL / POD khusus Kepabeanan (MOM 25 Nov Poin 2)
+  // Daftar gabungan POL / POD (prioritaskan lokasi kontrak untuk PBM)
   const combinedPolPodOptions = useMemo(
-    () => Array.from(new Set([...polList, ...podList])),
-    [polList, podList],
+    () =>
+      Array.from(
+        new Set([
+          ...(isPbm ? contractLocations : []),
+          ...polList,
+          ...podList,
+        ]),
+      ),
+    [isPbm, contractLocations, polList, podList],
   );
 
   // Sinkronkan perubahan moda kepabeanan & pasangan Tongkang-Tug Boat ke react-hook-form
@@ -144,7 +152,7 @@ export const OrderFleetSection = ({
         </div>
         {isPbm && (
           <span className="text-[11px] text-blue-700 font-semibold bg-blue-50 px-2 py-0.5 rounded-md border border-blue-200">
-            Fokus Mother Vessel
+            Mother Vessel &amp; POL/POD
           </span>
         )}
         {isCustoms && (
@@ -156,7 +164,7 @@ export const OrderFleetSection = ({
         )}
         {isFenderMooring && (
           <span className="text-[11px] text-amber-700 font-semibold bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200">
-            Lokasi Kerja STS (Tanpa POL & POD)
+            Mother Vessel &amp; Lokasi Kerja STS
           </span>
         )}
       </div>
@@ -223,8 +231,8 @@ export const OrderFleetSection = ({
             />
           )}
 
-          {/* Tug Boat: Tampil untuk layanan non-PBM dan non-Kepabeanan (Kepabeanan pakai pasangan Tongkang & Tug Boat) */}
-          {!isPbm && !isCustoms && (
+          {/* Tug Boat: Tampil hanya untuk layanan non-PBM, non-Kepabeanan, dan non-Fender/Mooring (i.e. RKBM) */}
+          {!isPbm && !isCustoms && !isFenderMooring && (
             <SearchableSelect
               label="Nama Kapal"
               placeholder="Pilih Kapal / Tug Boat"
@@ -242,8 +250,8 @@ export const OrderFleetSection = ({
             />
           )}
 
-          {/* Single Barge untuk Layanan Non-Kepabeanan & Non-PBM */}
-          {!isPbm && !isCustoms && (
+          {/* Single Barge untuk Layanan Non-Kepabeanan, Non-PBM, dan Non-Fender/Mooring (i.e. RKBM) */}
+          {!isPbm && !isCustoms && !isFenderMooring && (
             <SearchableSelect
               label="Barge (Tongkang)"
               placeholder="Pilih Tongkang (Barge)"
@@ -288,30 +296,40 @@ export const OrderFleetSection = ({
             />
           )}
 
-          {/* POL & POD:
-              - Untuk Kepabeanan By Tongkang: dihapus sesuai MOM 25 Nov Poin 3
-              - Untuk Kepabeanan By Vessel: digabung jadi 1 form field "POL / POD" sesuai MOM 25 Nov Poin 2
-              - Untuk Fender & Mooring: disembunyikan sesuai MOM 24 Nov */}
-          {isCustoms && transportMode === "Vessel" && (
+          {/* POL/POD Terpadu:
+              - Untuk Layanan Jasa PBM: hanya satu form input berlabel POL/POD
+              - Untuk Kepabeanan By Vessel: 1 form input POL / POD
+              - Untuk RKBM: terpisah POL (Loading) dan POD (Discharge)
+              - Untuk Kepabeanan By Tongkang & Fender/Mooring: disembunyikan */}
+          {(isPbm || (isCustoms && transportMode === "Vessel")) && (
             <SearchableSelect
-              label="POL / POD"
-              placeholder="Pilih atau cari POL / POD"
+              label={isPbm ? "POL/POD" : "POL / POD"}
+              required={isPbm}
+              placeholder="Pilih atau cari POL/POD"
               options={combinedPolPodOptions}
               value={selectedPol}
               onValueChange={(val) => {
                 setValue("pol", val, { shouldValidate: true });
-                setValue("pod", val, { shouldValidate: false });
+                setValue("pod", val, { shouldValidate: isPbm });
+                if (isPbm) {
+                  setValue("kegiatanLokasi", val, { shouldValidate: false });
+                }
               }}
               canAddNew
               addNewLabel="+ Tambah Lokasi POL / POD"
               onAddNew={(val) => {
                 handleAddNewMaster("pol", val, "pol");
               }}
+              helperText={
+                isPbm && contractLocations.length > 0
+                  ? `Lokasi kontrak customer: ${contractLocations.join(", ")}`
+                  : undefined
+              }
               error={errors.pol?.message}
             />
           )}
 
-          {!isFenderMooring && !isCustoms && (
+          {!isFenderMooring && !isCustoms && !isPbm && (
             <>
               {/* POL (Port of Loading) */}
               <SearchableSelect

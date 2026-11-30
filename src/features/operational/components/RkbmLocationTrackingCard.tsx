@@ -7,6 +7,8 @@ import {
   Ship,
   RefreshCw,
   Radio,
+  Navigation,
+  Calendar,
 } from "lucide-react";
 import {
   Badge,
@@ -60,6 +62,68 @@ const isOrderFinished = (order: OrderItem): boolean =>
     "Diterima",
     "Lunas",
   ].includes(order.status);
+
+interface DeadlineInfo {
+  formattedDate: string;
+  badgeText?: string;
+  badgeVariant?: "danger" | "warning" | "neutral";
+}
+
+const getDeadlineInfo = (
+  etaPod: string | undefined,
+  finished: boolean,
+): DeadlineInfo | null => {
+  if (!etaPod) {
+    return null;
+  }
+  const parsed = new Date(`${etaPod}T00:00:00`);
+  if (Number.isNaN(parsed.getTime())) {
+    return { formattedDate: etaPod };
+  }
+
+  const formattedDate = parsed.toLocaleDateString("id-ID", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  });
+
+  if (finished) {
+    return { formattedDate };
+  }
+
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const diffDays = Math.round(
+    (parsed.getTime() - today.getTime()) / (1000 * 60 * 60 * 24),
+  );
+
+  if (diffDays < 0) {
+    return {
+      formattedDate,
+      badgeText: `Lewat ${Math.abs(diffDays)} hari`,
+      badgeVariant: "danger",
+    };
+  }
+  if (diffDays === 0) {
+    return {
+      formattedDate,
+      badgeText: "Hari ini",
+      badgeVariant: "warning",
+    };
+  }
+  if (diffDays <= 3) {
+    return {
+      formattedDate,
+      badgeText: `H-${diffDays}`,
+      badgeVariant: "warning",
+    };
+  }
+  return {
+    formattedDate,
+    badgeText: `H-${diffDays}`,
+    badgeVariant: "neutral",
+  };
+};
 
 export const RkbmLocationTrackingCard = ({
   orders,
@@ -130,6 +194,8 @@ export const RkbmLocationTrackingCard = ({
             o.id.toLowerCase().includes(q) ||
             o.customer.toLowerCase().includes(q) ||
             (o.vessel || "").toLowerCase().includes(q) ||
+            (o.pod || "").toLowerCase().includes(q) ||
+            (o.etaPod || "").toLowerCase().includes(q) ||
             historyText.includes(q)
           );
         })
@@ -222,7 +288,7 @@ export const RkbmLocationTrackingCard = ({
             <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
-              placeholder="Cari order, vessel, customer, lokasi..."
+              placeholder="Cari order, vessel, customer, tujuan, lokasi..."
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               className="w-full pl-8 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-xl outline-none focus:border-red-600 focus:bg-white transition-all"
@@ -237,6 +303,7 @@ export const RkbmLocationTrackingCard = ({
             <tr>
               <TH>Order &amp; Vessel</TH>
               <TH>Customer &amp; Tipe</TH>
+              <TH>Tujuan &amp; Deadline</TH>
               <TH>Posisi Terakhir</TH>
               <TH>Log Perpindahan Lokasi</TH>
               <TH>Status</TH>
@@ -247,7 +314,7 @@ export const RkbmLocationTrackingCard = ({
               <EmptyState
                 message="Belum ada log tracking lokasi untuk filter yang dipilih."
                 icon={MapPin}
-                colSpan={5}
+                colSpan={6}
               />
             ) : (
               rkbmOrders.map((order) => {
@@ -270,8 +337,43 @@ export const RkbmLocationTrackingCard = ({
                         {order.customer}
                       </span>
                       <span className="text-[10.5px] font-mono text-amber-700">
-                        RKBM {order.rkbmType || "Muat"}
+                        RKBM {order.rkbmType || "Muat / Bongkar"}
                       </span>
+                    </TD>
+                    <TD>
+                      <div className="space-y-1">
+                        <div className="flex items-start gap-1.5 text-xs font-semibold text-slate-800">
+                          <Navigation className="w-3.5 h-3.5 text-red-600 shrink-0 mt-0.5" />
+                          <span>{order.pod || "-"}</span>
+                        </div>
+                        {(() => {
+                          const deadline = getDeadlineInfo(
+                            order.etaPod,
+                            finished,
+                          );
+                          if (!deadline) {
+                            return (
+                              <span className="text-[11px] text-slate-400 italic flex items-center gap-1">
+                                <Calendar className="w-3 h-3 shrink-0" />
+                                ETA POD belum diisi
+                              </span>
+                            );
+                          }
+                          return (
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="text-[11px] font-mono text-slate-600 flex items-center gap-1">
+                                <Calendar className="w-3 h-3 text-slate-400 shrink-0" />
+                                {deadline.formattedDate}
+                              </span>
+                              {deadline.badgeText && (
+                                <Badge variant={deadline.badgeVariant || "neutral"}>
+                                  {deadline.badgeText}
+                                </Badge>
+                              )}
+                            </div>
+                          );
+                        })()}
+                      </div>
                     </TD>
                     <TD>
                       {latest ? (

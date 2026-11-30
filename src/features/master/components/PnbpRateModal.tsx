@@ -1,4 +1,11 @@
-import { Landmark, ShieldCheck, FileText, CheckCircle2, Upload, X } from "lucide-react";
+import {
+  Landmark,
+  ShieldCheck,
+  FileText,
+  CheckCircle2,
+  Upload,
+  X,
+} from "lucide-react";
 import { Modal, Button } from "@/components/ui";
 import { Input, Select } from "@/components/forms";
 import type { PnbpRateModalProps } from "@/types/master/master-data";
@@ -22,14 +29,15 @@ export const PnbpRateModal = ({
           ? `Edit Tarif PNBP: ${editingRate.portName}`
           : "Tambah Tarif PNBP Pelabuhan Baru"
       }
-      description="Konfigurasi tarif PNBP barang ekspor/domestik dan pengawasan STS sesuai ketentuan KSOP di pelabuhan terkait."
+      description="Konfigurasi tarif PNBP barang ekspor/domestik dan Jasa PBM sesuai ketentuan KSOP di pelabuhan terkait."
       maxWidth="3xl">
       <form onSubmit={onSave} className="p-5 space-y-4">
         {/* Section 1: Informasi Pelabuhan & Legalitas */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-1">
-              Nama Pelabuhan / Wilayah STS <span className="text-red-500">*</span>
+              Nama Pelabuhan / Wilayah STS{" "}
+              <span className="text-red-500">*</span>
             </label>
             <input
               type="text"
@@ -78,7 +86,9 @@ export const PnbpRateModal = ({
               onChange={(e) =>
                 onFormChange({
                   ...formData,
-                  barangEksporPerTon: e.target.value ? Number(e.target.value) : undefined,
+                  barangEksporPerTon: e.target.value
+                    ? Number(e.target.value)
+                    : undefined,
                 })
               }
             />
@@ -93,22 +103,9 @@ export const PnbpRateModal = ({
               onChange={(e) =>
                 onFormChange({
                   ...formData,
-                  barangDomestikPerTon: e.target.value ? Number(e.target.value) : undefined,
-                })
-              }
-            />
-
-            <Input
-              type="number"
-              step="any"
-              label="Pengawasan STS 1% (Rp / MT)"
-              required
-              placeholder="58.94"
-              value={formData.pengawasanPerTon ?? ""}
-              onChange={(e) =>
-                onFormChange({
-                  ...formData,
-                  pengawasanPerTon: e.target.value ? Number(e.target.value) : undefined,
+                  barangDomestikPerTon: e.target.value
+                    ? Number(e.target.value)
+                    : undefined,
                 })
               }
             />
@@ -132,7 +129,9 @@ export const PnbpRateModal = ({
               onChange={(e) =>
                 onFormChange({
                   ...formData,
-                  pbmPerTon: e.target.value ? Number(e.target.value) : undefined,
+                  pbmPerTon: e.target.value
+                    ? Number(e.target.value)
+                    : undefined,
                 })
               }
             />
@@ -146,7 +145,9 @@ export const PnbpRateModal = ({
               onChange={(e) =>
                 onFormChange({
                   ...formData,
-                  alatBeratLumpsum: e.target.value ? Number(e.target.value) : undefined,
+                  alatBeratLumpsum: e.target.value
+                    ? Number(e.target.value)
+                    : undefined,
                 })
               }
             />
@@ -195,7 +196,8 @@ export const PnbpRateModal = ({
             <label className="flex-1 flex items-center gap-2 px-3 py-2 border border-dashed border-blue-300 hover:border-blue-500 rounded-lg cursor-pointer bg-white transition-colors">
               <Upload className="w-4 h-4 text-blue-600 shrink-0" />
               <span className="text-xs text-slate-700 truncate">
-                {formData.docName || "Pilih dokumen SK / Surat Edaran (PDF/Gambar)..."}
+                {formData.docName ||
+                  "Pilih dokumen SK / Surat Edaran (PDF/Gambar)..."}
               </span>
               <input
                 type="file"
@@ -232,7 +234,8 @@ export const PnbpRateModal = ({
             )}
           </div>
           <p className="text-[11px] text-slate-500">
-            Unggah salinan dokumen resmi dari KSOP sebagai dasar penagihan reimbursement PNBP kepada customer.
+            Unggah salinan dokumen resmi dari KSOP sebagai dasar penagihan
+            reimbursement PNBP kepada customer.
           </p>
         </div>
 

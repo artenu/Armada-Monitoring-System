@@ -123,9 +123,12 @@ export const OperationalFinanceTriggerSection = ({
           <div className="space-y-3">
             {/* Banner Indikator Jenis RKBM dari Sales Order */}
             {(() => {
-              const rkbmType = order.rkbmType || "Muat";
+              const rkbmType = order.rkbmType || "Muat / Bongkar";
+              const isSingleUnified = rkbmType === "Muat / Bongkar";
               const showMuatDoc =
-                rkbmType === "Muat" || rkbmType === "Muat & Bongkar";
+                isSingleUnified ||
+                rkbmType === "Muat" ||
+                rkbmType === "Muat & Bongkar";
               const showBongkarDoc =
                 rkbmType === "Bongkar" || rkbmType === "Muat & Bongkar";
 
@@ -137,9 +140,11 @@ export const OperationalFinanceTriggerSection = ({
                       <strong className="text-slate-900">
                         {rkbmType === "Muat & Bongkar"
                           ? "RKBM Muat & Bongkar (Wajib 2 Dokumen)"
-                          : rkbmType === "Bongkar"
-                            ? "RKBM Bongkar Saja (Wajib 1 Dokumen)"
-                            : "RKBM Muat Saja (Wajib 1 Dokumen)"}
+                          : rkbmType === "Muat / Bongkar"
+                            ? "RKBM Muat / Bongkar (Wajib 1 Dokumen)"
+                            : rkbmType === "Bongkar"
+                              ? "RKBM Bongkar Saja (Wajib 1 Dokumen)"
+                              : "RKBM Muat Saja (Wajib 1 Dokumen)"}
                       </strong>
                     </span>
                     <span className="text-[10.5px] px-2 py-0.5 rounded font-bold font-mono bg-white text-slate-700 border border-slate-200">
@@ -156,12 +161,18 @@ export const OperationalFinanceTriggerSection = ({
                     }`}>
                     {showMuatDoc &&
                       renderFileInput(
-                        "Dokumen SK RKBM Muat (KSOP)",
+                        isSingleUnified
+                          ? "Dokumen SK RKBM Muat / Bongkar (KSOP)"
+                          : "Dokumen SK RKBM Muat (KSOP)",
                         rkbmMuatFile,
                         setRkbmMuatFile,
-                        order.rkbmMuatDocName || order.rkbmDocName,
+                        order.rkbmMuatDocName ||
+                          order.rkbmDocName ||
+                          (isSingleUnified ? order.rkbmBongkarDocName : undefined),
                         true,
-                        order.rkbmMuatDocUrl || order.rkbmDocUrl,
+                        order.rkbmMuatDocUrl ||
+                          order.rkbmDocUrl ||
+                          (isSingleUnified ? order.rkbmBongkarDocUrl : undefined),
                       )}
                     {showBongkarDoc &&
                       renderFileInput(

@@ -2,6 +2,7 @@ import * as yup from "yup";
 import {
   isCustomsService,
   isFenderMooringService,
+  isPbmService,
 } from "@/data/service-constants";
 
 export const orderSchema = yup.object({
@@ -26,15 +27,22 @@ export const orderSchema = yup.object({
     otherwise: (schema) => schema.required("Jenis kegiatan wajib dipilih"),
   }),
   service: yup.string().required("Layanan order wajib dipilih"),
-  // POL & POD: Opsional untuk Fender & Mooring serta Kepabeanan By Tongkang/Vessel (MOM 24 & 25 Nov)
+  // POL & POD: Opsional untuk Fender & Mooring serta Kepabeanan By Tongkang/Vessel; PBM pakai 1 field POL/POD
   pol: yup.string().when("service", {
     is: (svc: string) => isFenderMooringService(svc) || isCustomsService(svc),
     then: (schema) => schema.optional(),
     otherwise: (schema) =>
-      schema.required("POL (Port of Loading) wajib dipilih"),
+      schema.when("service", {
+        is: (svc: string) => isPbmService(svc),
+        then: (s) => s.required("POL/POD wajib dipilih"),
+        otherwise: (s) => s.required("POL (Port of Loading) wajib dipilih"),
+      }),
   }),
   pod: yup.string().when("service", {
-    is: (svc: string) => isFenderMooringService(svc) || isCustomsService(svc),
+    is: (svc: string) =>
+      isFenderMooringService(svc) ||
+      isCustomsService(svc) ||
+      isPbmService(svc),
     then: (schema) => schema.optional(),
     otherwise: (schema) =>
       schema.required("POD (Port of Discharge) wajib dipilih"),

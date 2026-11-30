@@ -62,12 +62,14 @@ export const useUpdateRkbmModal = ({
   const showMuat =
     !isRkbm ||
     order.rkbmType === "Muat" ||
+    order.rkbmType === "Muat / Bongkar" ||
     order.rkbmType === "Muat & Bongkar" ||
     !order.rkbmType;
 
   const showBongkar =
     !isRkbm ||
     order.rkbmType === "Bongkar" ||
+    order.rkbmType === "Muat / Bongkar" ||
     order.rkbmType === "Muat & Bongkar" ||
     !order.rkbmType;
 
@@ -169,18 +171,23 @@ export const useUpdateRkbmModal = ({
     }
 
     // Deteksi Tipe RKBM & Fender/Mooring berdasarkan dokumen
-    let determinedRkbmType: "Muat" | "Bongkar" | "Muat & Bongkar" =
-      order.rkbmType || "Muat";
+    let determinedRkbmType:
+      | "Muat / Bongkar"
+      | "Muat & Bongkar"
+      | "Muat"
+      | "Bongkar" = order.rkbmType || "Muat / Bongkar";
 
     let determinedFenderMooringType: "Fender" | "Mooring" | "Fender & Mooring" =
       order.fenderMooringType || "Fender & Mooring";
 
     if (isRkbm) {
-      const targetType = order.rkbmType || "Muat";
+      const targetType = order.rkbmType || "Muat / Bongkar";
       if (targetType === "Muat") {
         determinedRkbmType = "Muat";
       } else if (targetType === "Bongkar") {
         determinedRkbmType = "Bongkar";
+      } else if (targetType === "Muat / Bongkar") {
+        determinedRkbmType = "Muat / Bongkar";
       } else {
         determinedRkbmType = "Muat & Bongkar";
       }

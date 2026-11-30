@@ -27,7 +27,7 @@ export interface SalesOrderFields {
   shipmentType?: string; // Tipe pengapalan (Batu Bara, Batu Split, Alat Berat)
 
   // --- Khusus Layanan Pengurusan RKBM ---
-  rkbmType?: "Bongkar" | "Muat" | "Muat & Bongkar"; // Validasi RKBM Bongkar atau Muat
+  rkbmType?: "Muat / Bongkar" | "Muat & Bongkar" | "Bongkar" | "Muat"; // Opsi 2 layanan RKBM: Muat/Bongkar atau Muat & Bongkar (+ kompatibilitas data lama)
   rkbmDocName?: string; // Berkas RKBM Muat (Approval Operasional)
   rkbmDocUrl?: string;
   rkbmBongkarDocName?: string; // Berkas RKBM Bongkar (Approval Operasional)
