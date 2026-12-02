@@ -12,6 +12,8 @@ export const PnbpRateModal = ({
   onFormChange,
   onSave,
   onClose,
+  isSaving = false,
+  saveError,
 }: PnbpRateModalProps) => {
   return (
     <Modal
@@ -25,7 +27,12 @@ export const PnbpRateModal = ({
       }
       description="Konfigurasi tarif PNBP barang ekspor/domestik dan Jasa PBM sesuai ketentuan KSOP di pelabuhan terkait."
       maxWidth="3xl">
-      <form onSubmit={onSave} className="p-5 space-y-4">
+      <form noValidate onSubmit={onSave} className="p-5 space-y-4">
+        {saveError && (
+          <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-xs font-medium text-red-700">
+            {saveError}
+          </div>
+        )}
         {/* Section 1: Informasi Pelabuhan & Legalitas */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
           <div>
@@ -209,10 +216,18 @@ export const PnbpRateModal = ({
 
         {/* Footer Actions */}
         <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-200">
-          <Button type="button" variant="ghost" onClick={onClose}>
+          <Button
+            type="button"
+            variant="ghost"
+            disabled={isSaving}
+            onClick={onClose}>
             Batal
           </Button>
-          <Button type="submit" variant="primary" leftIcon={CheckCircle2}>
+          <Button
+            type="submit"
+            variant="primary"
+            leftIcon={CheckCircle2}
+            isLoading={isSaving}>
             {editingRate ? "Simpan Perubahan" : "Tambahkan Tarif PNBP"}
           </Button>
         </div>

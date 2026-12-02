@@ -54,9 +54,14 @@ export const ProcessInvoiceSummaryBanner = ({
     <div className="pt-2.5 border-t border-slate-200/80 grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
       <div>
         <span className="text-slate-400 block text-[10px]">
-          No. Invoice (Auto):
+          No. Invoice:
         </span>
-        <span className="font-mono font-bold text-slate-800">{invoiceNo}</span>
+        <span
+          className={`font-mono font-bold ${
+            invoiceNo.trim() ? "text-slate-800" : "text-slate-400 italic font-sans font-medium"
+          }`}>
+          {invoiceNo.trim() || "(Belum diisi)"}
+        </span>
       </div>
       <div>
         <span className="text-slate-400 block text-[10px]">Tanggal Terbit:</span>

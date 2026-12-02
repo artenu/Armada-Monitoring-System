@@ -29,8 +29,9 @@ export const PnbpRateTable = ({
             Tarif Resmi PNBP Berdasarkan Pelabuhan &amp; Wilayah Kerja
           </span>
           <p className="text-[11.5px] text-blue-700 mt-0.5">
-            3 Lokasi PNBP resmi: Muara Berau (BUP PTB - PBM), Muara Jawa (CEP
-            &amp; AMP - PBM), dan Jetty CEP (KS).
+            Tarif PNBP resmi pelabuhan/jetty publik (seperti Muara Berau, Muara
+            Jawa, Jetty BET, dan Jetty CEP). Lokasi yang belum terdaftar di sini
+            otomatis bernilai Rp 0 di Job Sales &amp; Billing.
           </p>
         </div>
       </div>

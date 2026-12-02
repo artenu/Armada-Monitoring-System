@@ -21,9 +21,14 @@ import {
   TD,
   EmptyState,
 } from "@/components/ui";
+import {
+  isCustomsService,
+  isRkbmService,
+} from "@/data/service-constants";
 import type { OperationalTableProps, OrderItem } from "@/types";
 import {
-  OPERATIONAL_DOC_BADGES,
+  getMissingRequiredDocs,
+  getOpsDocBadges,
   resolveOperationalTableStatus,
 } from "../utils/operational-utils";
 
@@ -60,6 +65,25 @@ export const OperationalTable = ({
             orders.map((order: OrderItem) => {
               const statusMeta = resolveOperationalTableStatus(order);
               const isBongkarOnly = statusMeta.actionTerm === "Bongkar";
+              const isRkbm = isRkbmService(order.service);
+              const usesBarge =
+                isRkbm ||
+                (isCustomsService(order.service) &&
+                  order.customsTransportMode !== "Vessel");
+              const armadaText =
+                !usesBarge &&
+                (!order.bargeNomination ||
+                  order.bargeNomination === "Menunggu Plotting Tongkang")
+                  ? "-"
+                  : order.bargeNomination || "-";
+              const positionLabel = isRkbm
+                ? order.position || "Belum Update"
+                : order.position ||
+                  order.operationalNotes ||
+                  (statusMeta.isFinished ? statusMeta.label : "Menunggu Update");
+              const docBadges = getOpsDocBadges(order);
+              const missingDocs = getMissingRequiredDocs(order);
+              const canComplete = missingDocs.length === 0;
 
               return (
                 <TR key={order.id}>
@@ -97,7 +121,7 @@ export const OperationalTable = ({
                       size="sm"
                       icon={MapPin}
                       className="mt-0.5 rounded-md">
-                      {order.position || "Belum Update"}
+                      {positionLabel}
                     </Badge>
                   </TD>
 
@@ -105,7 +129,7 @@ export const OperationalTable = ({
                   <TD>
                     <div className="flex items-center gap-1.5 font-medium text-slate-700">
                       <Boxes className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                      <span>{order.bargeNomination || "-"}</span>
+                      <span>{armadaText}</span>
                     </div>
                   </TD>
 
@@ -148,19 +172,16 @@ export const OperationalTable = ({
                   {/* Checklist Dokumen Operasional */}
                   <TD>
                     <div className="flex items-center gap-1">
-                      {OPERATIONAL_DOC_BADGES.map((docBadge) => {
-                        const isReady = Boolean(order[docBadge.key]);
-                        return (
-                          <Badge
-                            key={docBadge.key}
-                            variant={isReady ? "success" : "neutral"}
-                            size="sm"
-                            title={docBadge.title}
-                            className="rounded font-bold border-transparent">
-                            {docBadge.shortLabel}
-                          </Badge>
-                        );
-                      })}
+                      {docBadges.map((docBadge) => (
+                        <Badge
+                          key={docBadge.key}
+                          variant={docBadge.ready ? "success" : "neutral"}
+                          size="sm"
+                          title={docBadge.title}
+                          className="rounded font-bold border-transparent">
+                          {docBadge.shortLabel}
+                        </Badge>
+                      ))}
                     </div>
                   </TD>
 
@@ -188,8 +209,13 @@ export const OperationalTable = ({
                           size="sm"
                           variant="success"
                           leftIcon={CheckCircle2}
+                          disabled={!canComplete}
                           onClick={() => onCompleteLoading(order)}
-                          title={`Konfirmasi Selesai ${statusMeta.actionTerm} & Realisasi Tonase DSR`}>
+                          title={
+                            canComplete
+                              ? `Konfirmasi Selesai ${statusMeta.actionTerm} & Realisasi Tonase DSR`
+                              : `Dokumen wajib belum lengkap: ${missingDocs.join(", ")}. Unggah lewat "Update Ops" terlebih dahulu.`
+                          }>
                           Selesai {statusMeta.actionTerm}
                         </Button>
                       )}

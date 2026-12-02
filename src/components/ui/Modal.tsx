@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 import { X, type LucideIcon } from "lucide-react";
 import { cn } from "@/utils/cn";
 
@@ -8,7 +8,17 @@ export interface ModalProps {
   title: string;
   description?: string;
   icon?: LucideIcon;
-  maxWidth?: "sm" | "md" | "lg" | "xl" | "2xl" | "3xl" | "4xl";
+  maxWidth?:
+    | "sm"
+    | "md"
+    | "lg"
+    | "xl"
+    | "2xl"
+    | "3xl"
+    | "4xl"
+    | "5xl"
+    | "6xl"
+    | "7xl";
   children: ReactNode;
 }
 
@@ -20,6 +30,9 @@ const widthStyles = {
   "2xl": "max-w-2xl",
   "3xl": "max-w-3xl",
   "4xl": "max-w-4xl",
+  "5xl": "max-w-5xl",
+  "6xl": "max-w-6xl",
+  "7xl": "max-w-7xl",
 };
 
 export const Modal = ({
@@ -31,11 +44,17 @@ export const Modal = ({
   maxWidth = "lg",
   children,
 }: ModalProps) => {
-  if (!isOpen) {return null;}
+  const titleId = useId();
+  if (!isOpen) {
+    return null;
+  }
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/70 backdrop-blur-xs animate-in fade-in duration-200">
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
         className={cn(
           "bg-white w-full rounded-2xl shadow-2xl border border-slate-200 overflow-hidden animate-in zoom-in-95 duration-150 max-h-[92vh] flex flex-col",
           widthStyles[maxWidth],
@@ -49,7 +68,9 @@ export const Modal = ({
               </div>
             )}
             <div>
-              <h3 className="text-sm sm:text-base font-bold text-slate-900">
+              <h3
+                id={titleId}
+                className="text-sm sm:text-base font-bold text-slate-900">
                 {title}
               </h3>
               {description && (

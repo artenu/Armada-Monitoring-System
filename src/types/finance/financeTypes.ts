@@ -192,6 +192,15 @@ export interface InvoicePayload {
 // Data Kontrak Tarif per Customer (Lengkap dengan ID, Catatan, & Status)
 // Data Kontrak Tarif per Layanan & Lokasi Sesuai MOM 11 Nov 2026
 // Data Kontrak Tarif per Layanan & Lokasi Sesuai MOM 11 & 16 Nov 2026
+export interface PbmCargoTieredRate {
+  enabled: boolean;
+  thresholdTon: number;
+  intlAboveOrEqualUsdPerTon?: number;
+  intlBelowUsdPerTon?: number;
+  domestikAboveOrEqualIdrPerTon?: number;
+  domestikBelowIdrPerTon?: number;
+}
+
 export interface ContractLocationRate {
   id: string;
   location: string;
@@ -205,6 +214,7 @@ export interface ContractLocationRate {
   pbmRatePerTon?: number;
   pbmRatePerDoc?: number;
   pbmRateLumpsum?: number;
+  pbmCargoTiered?: PbmCargoTieredRate;
   kepabeananPerTon?: number;
   kepabeananFee?: number;
   kepabeananLumpsum?: number;
@@ -236,6 +246,7 @@ export interface CustomerContractRate {
   pbmEksporUsdPerTon?: number;
   pbmRatePerDoc?: number;
   pbmRateLumpsum?: number;
+  pbmCargoTiered?: PbmCargoTieredRate;
   chargeUnit?: string; // "/MT" | "/Document" | "/Lumpsum"
   contractBasis?: "/MT" | "/Document" | "/Lumpsum"; // Basis Kontrak Utama (MOM 24 Nov 2026)
   pnbpBarangType?: "Gratis" | "Standar" | "Nominal" | string;
@@ -433,6 +444,10 @@ export interface ProcessInvoiceFeeBreakdownProps {
   rkbmFee: number;
   kepabeananFee: number;
   cooFee: number;
+  customsDocQty?: number;
+  customsUnit?: string;
+  customsCooUnit?: string;
+  isCustomsContractMissing?: boolean;
   fenderFee: number;
   mooringFee: number;
   fenderMooringFee: number;

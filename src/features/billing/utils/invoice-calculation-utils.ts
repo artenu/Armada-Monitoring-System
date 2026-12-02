@@ -1,5 +1,8 @@
 import type { OrderItem } from "@/types";
-import type { CustomerContractRate } from "@/types/finance/financeTypes";
+import type {
+  CustomerContractRate,
+  InvoiceLineItemPayload,
+} from "@/types/finance/financeTypes";
 
 export const calculateRkbmInvoiceFee = (
   order: OrderItem,
@@ -113,45 +116,182 @@ export const calculateRkbmInvoiceFee = (
   return calculatedMuat;
 };
 
+export interface CustomsInvoiceFeeResult {
+  kepabeananFee: number;
+  cooFee: number;
+  docQty: number;
+  unit: string;
+  cooUnit: string;
+  kepabeananUnitPrice: number;
+  cooUnitPrice: number;
+  isMissingContractRate: boolean;
+}
+
+const resolveUnitQtyAndLabel = (
+  unit: string,
+  docQty: number,
+  tonase: number,
+): { qty: number; unitLabel: string } => {
+  if (unit === "/MT") {
+    return { qty: tonase > 0 ? tonase : 1, unitLabel: "MT" };
+  }
+  if (unit === "/Lumpsum") {
+    return { qty: 1, unitLabel: "Paket" };
+  }
+  return { qty: docQty, unitLabel: "Dokumen" };
+};
+
 export const calculateCustomsInvoiceFees = (
   order: OrderItem,
   contract: CustomerContractRate | undefined,
   tonase: number,
-): { kepabeananFee: number; cooFee: number } => {
+): CustomsInvoiceFeeResult => {
   const unit = order.chargeUnit || contract?.chargeUnit || "/Document";
+  const cooUnit =
+    order.chargeUnit || contract?.cooChargeUnit || contract?.chargeUnit || "/Document";
+  const docQty = Math.max(1, Number(order.spotDocQty) || 1);
+  const lumpsumQty = Math.max(1, Number(order.spotLumpsumQty) || 1);
+  const isSpot = order.rateType === "Spot";
 
-  let kepabeananFee: number;
-  if (order.rateType === "Spot" && order.kepabeananFee) {
-    kepabeananFee = order.kepabeananFee;
-  } else if (order.rateType === "Spot" && order.spotRateAmount) {
-    kepabeananFee = order.spotRateAmount;
-  } else if (unit === "/MT" && contract?.kepabeananPerTon !== undefined) {
-    kepabeananFee = Math.round(tonase * contract.kepabeananPerTon);
-  } else if (unit === "/Lumpsum" && contract?.kepabeananLumpsum !== undefined) {
-    kepabeananFee = contract.kepabeananLumpsum;
-  } else {
-    const custUpper = order.customer.toUpperCase();
-    kepabeananFee =
-      contract?.kepabeananFee ??
-      (custUpper.includes("AEI") || custUpper.includes("ALFA ENERGI")
-        ? 12000000
-        : 10000000);
-  }
+  let kepabeananUnitPrice = 0;
+  let kepabeananFee = 0;
+  let missingKepContract = false;
 
-  let cooFee = 0;
-  if (order.includeCoo) {
-    if (order.rateType === "Spot" && order.cooFee !== undefined) {
-      cooFee = order.cooFee;
-    } else if (unit === "/MT" && contract?.cooPerTon !== undefined) {
-      cooFee = Math.round(tonase * contract.cooPerTon);
-    } else if (unit === "/Lumpsum" && contract?.cooLumpsum !== undefined) {
-      cooFee = contract.cooLumpsum;
+  if (isSpot) {
+    if (unit === "/MT") {
+      kepabeananUnitPrice = order.spotRatePerTon ?? order.kepabeananFee ?? 0;
+      kepabeananFee = Math.round(tonase * kepabeananUnitPrice);
+    } else if (unit === "/Lumpsum") {
+      kepabeananUnitPrice =
+        order.spotRateLumpsum ??
+        order.kepabeananFee ??
+        order.spotRateAmount ??
+        0;
+      kepabeananFee = Math.round(kepabeananUnitPrice * lumpsumQty);
     } else {
-      cooFee = contract?.cooFee ?? 2000000;
+      kepabeananUnitPrice =
+        order.spotRatePerDoc ??
+        order.kepabeananFee ??
+        order.spotRateAmount ??
+        0;
+      kepabeananFee = Math.round(kepabeananUnitPrice * docQty);
+    }
+  } else if (unit === "/MT") {
+    if (contract?.kepabeananPerTon !== undefined) {
+      kepabeananUnitPrice = contract.kepabeananPerTon;
+      kepabeananFee = Math.round(tonase * contract.kepabeananPerTon);
+    } else {
+      missingKepContract = true;
+    }
+  } else if (unit === "/Lumpsum") {
+    if (contract?.kepabeananLumpsum !== undefined) {
+      kepabeananUnitPrice = contract.kepabeananLumpsum;
+      kepabeananFee = contract.kepabeananLumpsum;
+    } else {
+      missingKepContract = true;
+    }
+  } else {
+    const contractDocRate = contract?.kepabeananPerDoc ?? contract?.kepabeananFee;
+    if (contractDocRate !== undefined) {
+      kepabeananUnitPrice = contractDocRate;
+      kepabeananFee = Math.round(contractDocRate * docQty);
+    } else {
+      missingKepContract = true;
     }
   }
 
-  return { kepabeananFee, cooFee };
+  let cooUnitPrice = 0;
+  let cooFee = 0;
+  let missingCooContract = false;
+
+  if (order.includeCoo) {
+    if (isSpot) {
+      cooUnitPrice = order.cooFee ?? 0;
+      if (cooUnit === "/MT") {
+        cooFee = Math.round(tonase * cooUnitPrice);
+      } else if (cooUnit === "/Lumpsum") {
+        cooFee = Math.round(cooUnitPrice * lumpsumQty);
+      } else {
+        cooFee = Math.round(cooUnitPrice * docQty);
+      }
+    } else if (cooUnit === "/MT") {
+      if (contract?.cooPerTon !== undefined) {
+        cooUnitPrice = contract.cooPerTon;
+        cooFee = Math.round(tonase * contract.cooPerTon);
+      } else {
+        missingCooContract = true;
+      }
+    } else if (cooUnit === "/Lumpsum") {
+      if (contract?.cooLumpsum !== undefined) {
+        cooUnitPrice = contract.cooLumpsum;
+        cooFee = contract.cooLumpsum;
+      } else {
+        missingCooContract = true;
+      }
+    } else {
+      const contractCooRate = contract?.cooPerDoc ?? contract?.cooFee;
+      if (contractCooRate !== undefined) {
+        cooUnitPrice = contractCooRate;
+        cooFee = Math.round(contractCooRate * docQty);
+      } else {
+        missingCooContract = true;
+      }
+    }
+  }
+
+  return {
+    kepabeananFee,
+    cooFee,
+    docQty,
+    unit,
+    cooUnit,
+    kepabeananUnitPrice,
+    cooUnitPrice,
+    isMissingContractRate: missingKepContract || missingCooContract,
+  };
+};
+
+export const buildCustomsInvoiceLineItems = (
+  calc: CustomsInvoiceFeeResult,
+  includeCoo: boolean,
+  tonase: number,
+): InvoiceLineItemPayload[] => {
+  const items: InvoiceLineItemPayload[] = [];
+  if (calc.kepabeananFee > 0) {
+    const { qty, unitLabel } = resolveUnitQtyAndLabel(
+      calc.unit,
+      calc.docQty,
+      tonase,
+    );
+    items.push({
+      description: "Jasa Pengawasan Kepabeanan",
+      qty,
+      unit: unitLabel,
+      unitPrice:
+        calc.kepabeananUnitPrice > 0
+          ? calc.kepabeananUnitPrice
+          : Math.round(calc.kepabeananFee / Math.max(1, qty)),
+      amount: calc.kepabeananFee,
+    });
+  }
+  if (includeCoo && calc.cooFee > 0) {
+    const { qty, unitLabel } = resolveUnitQtyAndLabel(
+      calc.cooUnit,
+      calc.docQty,
+      tonase,
+    );
+    items.push({
+      description: "Fee COO",
+      qty,
+      unit: unitLabel,
+      unitPrice:
+        calc.cooUnitPrice > 0
+          ? calc.cooUnitPrice
+          : Math.round(calc.cooFee / Math.max(1, qty)),
+      amount: calc.cooFee,
+    });
+  }
+  return items;
 };
 
 export const resolveFenderMooringFeeValue = (

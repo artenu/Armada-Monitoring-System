@@ -22,7 +22,10 @@ import {
   isRkbmService,
   isFenderMooringService,
 } from "@/data/service-constants";
-import { masterService } from "@/features/master/services/master-service";
+import {
+  usePreloadMasterDataQuery,
+  useQuickAddMasterItemMutation,
+} from "@/features/master/hooks/useMasterQueries";
 import { toast } from "@/stores/toast-store";
 import type {
   MasterResourceKey,
@@ -52,26 +55,13 @@ export const useCreateOrderModal = ({
   );
   const [fileError, setFileError] = useState<string | null>(null);
 
-  // 2. Data Master Options
-  const [masterOptions, setMasterOptions] = useState(() =>
-    loadJobMasterOptions(),
+  // 2. Data Master Options via TanStack Query
+  const { data: preloadedMaster } = usePreloadMasterDataQuery(isOpen);
+  const quickAddMasterMutation = useQuickAddMasterItemMutation();
+  const masterOptions = useMemo(
+    () => preloadedMaster?.options ?? loadJobMasterOptions(),
+    [preloadedMaster],
   );
-
-  // Segarkan opsi dropdown master data setiap modal dibuka (muat dari GET /master)
-  useEffect(() => {
-    if (!isOpen) {
-      return;
-    }
-    let active = true;
-    void masterService.preloadAllMasterData().then(() => {
-      if (active) {
-        setMasterOptions(loadJobMasterOptions());
-      }
-    });
-    return () => {
-      active = false;
-    };
-  }, [isOpen]);
 
   // Modal Lengkap Tambah Master Data Langsung dari Dropdown (MOM 24 Nov 2026: Poin 2)
   const [isQuickMasterOpen, setIsQuickMasterOpen] = useState(false);
@@ -127,10 +117,10 @@ export const useCreateOrderModal = ({
       return;
     }
     try {
-      const createdItem = await masterService.quickAddMasterItem(
-        quickMasterResource,
-        quickMasterFormData.nama.trim(),
-        {
+      const createdItem = await quickAddMasterMutation.mutateAsync({
+        resource: quickMasterResource,
+        name: quickMasterFormData.nama.trim(),
+        extra: {
           subDetail: quickMasterFormData.subDetail.trim() || undefined,
           kontak: quickMasterFormData.kontak.trim() || undefined,
           picName: quickMasterFormData.picName.trim() || undefined,
@@ -138,10 +128,7 @@ export const useCreateOrderModal = ({
           npwpDocUrl: quickMasterFormData.npwpDocUrl,
           status: quickMasterFormData.status,
         },
-      );
-
-      // Refresh master options
-      setMasterOptions(loadJobMasterOptions());
+      });
 
       // Eksekusi callback atau update field otomatis
       if (onMasterCreatedCallback) {
@@ -219,16 +206,15 @@ export const useCreateOrderModal = ({
   });
 
   // Daftar seluruh lokasi yang terdaftar di Master Kontrak untuk Customer + Layanan ini
-  const contractLocations = useMemo(
-    () =>
-      isFenderMooringService(selectedService)
-        ? []
-        : getContractLocationsByCustomerAndService(
-            selectedCustomer,
-            selectedService,
-          ),
-    [selectedCustomer, selectedService],
-  );
+  const contractLocations = useMemo(() => {
+    void masterOptions;
+    return isFenderMooringService(selectedService)
+      ? []
+      : getContractLocationsByCustomerAndService(
+          selectedCustomer,
+          selectedService,
+        );
+  }, [selectedCustomer, selectedService, masterOptions]);
 
   // Opsi dropdown Lokasi Kegiatan: prioritaskan lokasi kontrak customer, lalu lokasi master (Spot Rate)
   const kegiatanLokasiOptions: SearchableOption[] = useMemo(() => {
@@ -300,6 +286,7 @@ export const useCreateOrderModal = ({
   }, [selectedService, selectedKegiatanLokasi, selectedPol]);
 
   const contractInfo = useMemo(() => {
+    void masterOptions;
     if (!selectedCustomer) {
       return undefined;
     }
@@ -308,7 +295,30 @@ export const useCreateOrderModal = ({
       selectedService,
       isFenderMooringService(selectedService) ? undefined : contractLocation,
     );
-  }, [selectedCustomer, selectedService, contractLocation]);
+  }, [selectedCustomer, selectedService, contractLocation, masterOptions]);
+
+  const resolvedEndCustomer = useMemo(() => {
+    void masterOptions;
+    const sanitize = (val?: string) => {
+      const trimmed = val?.trim();
+      return trimmed && trimmed !== "Pilih End Customer" ? trimmed : undefined;
+    };
+    const exactEndCustomer = sanitize(contractInfo?.endCustomer);
+    if (exactEndCustomer) {
+      return exactEndCustomer;
+    }
+    if (!selectedCustomer) {
+      return undefined;
+    }
+    // Fallback berdasarkan Customer + Layanan tanpa filter lokasi (misal saat baru ganti layanan & POL masih sisa layanan lama)
+    return sanitize(
+      getContractRateByCustomerAndService(
+        selectedCustomer,
+        selectedService,
+        undefined,
+      )?.endCustomer,
+    );
+  }, [contractInfo?.endCustomer, selectedCustomer, selectedService, masterOptions]);
 
   const autoPrivateJettyMatch = useMemo(
     () =>
@@ -340,7 +350,7 @@ export const useCreateOrderModal = ({
       return;
     }
 
-    const triggerKey = `${selectedEndUser || ""}|${selectedPol || ""}|${selectedKegiatanLokasi || ""}`;
+    const triggerKey = `${selectedEndUser || ""}|${selectedPol || ""}|${selectedPod || ""}|${selectedKegiatanLokasi || ""}`;
     const triggerChanged =
       prevJettyTriggerKeyRef.current !== null &&
       prevJettyTriggerKeyRef.current !== triggerKey;
@@ -362,6 +372,7 @@ export const useCreateOrderModal = ({
     selectedService,
     selectedEndUser,
     selectedPol,
+    selectedPod,
     selectedKegiatanLokasi,
     autoPrivateJettyMatch.isAutoPrivate,
     selectedPolJettyType,
@@ -379,11 +390,13 @@ export const useCreateOrderModal = ({
         selectedCustomer,
         selectedEndUser,
         masterOptions.customerList,
+        selectedPod,
       ),
     [
       selectedActivity,
       rawTonnage,
       selectedPol,
+      selectedPod,
       contractLocation,
       autoPrivateJettyMatch.isAutoPrivate,
       selectedPolJettyType,
@@ -420,6 +433,12 @@ export const useCreateOrderModal = ({
 
     if (errorMsg) {
       setFileError(errorMsg);
+      toast.error(errorMsg);
+      window.setTimeout(() => {
+        document
+          .getElementById("order-file-upload-section")
+          ?.scrollIntoView({ behavior: "smooth", block: "center" });
+      }, 50);
       return;
     }
 
@@ -460,14 +479,21 @@ export const useCreateOrderModal = ({
       shouldValidate: Boolean(pic),
     });
 
-    // Auto-fill End Customer dari Tarif Kontrak jika cocok Customer + Layanan + Lokasi
-    const matchedContract = getContractRateByCustomerAndService(
-      custName,
-      selectedService,
-      isFenderMooringService(selectedService) ? undefined : contractLocation,
-    );
-    if (matchedContract?.endCustomer) {
-      setValue("endUser", matchedContract.endCustomer, {
+    // Auto-fill End Customer dari Tarif Kontrak jika cocok Customer + Layanan (+ fallback tanpa filter lokasi)
+    const matchedContract =
+      getContractRateByCustomerAndService(
+        custName,
+        selectedService,
+        isFenderMooringService(selectedService) ? undefined : contractLocation,
+      ) ||
+      getContractRateByCustomerAndService(custName, selectedService, undefined);
+    const matchedEndCustomer =
+      matchedContract?.endCustomer?.trim() &&
+      matchedContract.endCustomer.trim() !== "Pilih End Customer"
+        ? matchedContract.endCustomer.trim()
+        : undefined;
+    if (matchedEndCustomer) {
+      setValue("endUser", matchedEndCustomer, {
         shouldDirty: true,
         shouldValidate: true,
       });
@@ -554,14 +580,34 @@ export const useCreateOrderModal = ({
     ]);
   }, [selectedService, clearErrors]);
 
+  const lastAutoEndUserRef = useRef<string | null>(null);
+
   // Sinkronkan default End Customer saat kontrak berubah mengikuti layanan/lokasi
   useEffect(() => {
-    if (!initialData && selectedCustomer && contractInfo?.endCustomer) {
-      setValue("endUser", contractInfo.endCustomer, {
+    if (initialData || !selectedCustomer) {
+      return;
+    }
+    if (resolvedEndCustomer) {
+      lastAutoEndUserRef.current = resolvedEndCustomer;
+      setValue("endUser", resolvedEndCustomer, {
         shouldValidate: true,
       });
+    } else if (
+      lastAutoEndUserRef.current &&
+      selectedEndUser === lastAutoEndUserRef.current
+    ) {
+      lastAutoEndUserRef.current = null;
+      setValue("endUser", "", {
+        shouldValidate: false,
+      });
     }
-  }, [contractInfo?.endCustomer, initialData, selectedCustomer, setValue]);
+  }, [
+    resolvedEndCustomer,
+    initialData,
+    selectedCustomer,
+    selectedEndUser,
+    setValue,
+  ]);
 
   // Auto-pilih PT ZADIN ketika layanan Fender & Mooring dipilih dan customer belum terisi
   useEffect(() => {

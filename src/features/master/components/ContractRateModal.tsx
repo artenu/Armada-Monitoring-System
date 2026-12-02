@@ -4,7 +4,6 @@ import { Input, NumberInput, Select } from "@/components/forms";
 import { DEFAULT_USD_IDR_RATE } from "@/lib/exchange-rate";
 import {
   CONTRACT_SCHEME_TONE_CLASSES,
-  MASTER_CHARGE_UNIT_OPTIONS,
   MASTER_CONTRACT_LOCATIONS,
   MASTER_CONTRACT_SERVICE_OPTIONS,
 } from "@/features/master/constants/master-constants";
@@ -24,6 +23,8 @@ export const ContractRateModal = ({
   onFormChange,
   onSave,
   onClose,
+  isSaving = false,
+  saveError,
 }: ContractRateModalProps) => {
   const { liveRateInfo, isLoadingLiveRate, syncLiveRate } = useLiveUsdRateSync({
     isOpen,
@@ -71,11 +72,16 @@ export const ContractRateModal = ({
           : "Tambah Tarif Kontrak Baru"
       }
       maxWidth="2xl">
-      <form onSubmit={onSave} className="p-5 space-y-4 text-xs">
+      <form noValidate onSubmit={onSave} className="p-5 space-y-4 text-xs">
+        {saveError && (
+          <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-xs font-medium text-red-700">
+            {saveError}
+          </div>
+        )}
         <div className="p-3 bg-red-50/40 border border-red-200/80 rounded-xl space-y-2">
           <Input
             required
-            label="Nomor Kontrak *"
+            label="Nomor Kontrak"
             placeholder="Contoh: CTR/GDS-PTB/XI/2026/001"
             value={contractForm.contractNo || ""}
             onChange={(e) =>
@@ -112,8 +118,7 @@ export const ContractRateModal = ({
               required
               label="Customer"
               value={contractForm.customerName}
-              onChange={(e) => {
-                const name = e.target.value;
+              onValueChange={(name) => {
                 const matched = customers.find(
                   (c) => c.nama === name || c.namaLengkap === name,
                 );
@@ -147,15 +152,48 @@ export const ContractRateModal = ({
         )}
 
         <Select
+          label="Layanan"
+          value={contractForm.service || "LAYANAN PBM"}
+          onValueChange={(nextService) => {
+            const prevService = contractForm.service || "LAYANAN PBM";
+            const nextEndCustomerMap = {
+              ...(contractForm.endCustomerByService || {}),
+              [prevService]: contractForm.endCustomer || "",
+            };
+            const restoredEndCustomer = nextEndCustomerMap[nextService] ?? "";
+            onFormChange({
+              ...contractForm,
+              service: nextService,
+              endCustomer: restoredEndCustomer,
+              endCustomerByService: nextEndCustomerMap,
+              locationRates:
+                contractForm.locationRates &&
+                contractForm.locationRates.length > 0
+                  ? contractForm.locationRates
+                  : [{ id: generateLocationRowId(), location: "" }],
+            });
+          }}
+          options={MASTER_CONTRACT_SERVICE_OPTIONS}
+        />
+
+        <Select
           label="End Customer"
           value={contractForm.endCustomer || ""}
-          onChange={(e) =>
-            onFormChange({ ...contractForm, endCustomer: e.target.value })
-          }
+          onValueChange={(nextEndCustomer) => {
+            const currentService = contractForm.service || "LAYANAN PBM";
+            onFormChange({
+              ...contractForm,
+              endCustomer: nextEndCustomer,
+              endCustomerByService: {
+                ...(contractForm.endCustomerByService || {}),
+                [currentService]: nextEndCustomer,
+              },
+            });
+          }}
           options={[
             {
               label: "— Tidak ditentukan / Isi manual di Sales —",
-              value: "Pilih End Customer",
+              value: "",
             },
             ...customerOptions,
           ]}
@@ -165,48 +203,6 @@ export const ContractRateModal = ({
           contractForm={contractForm}
           onFormChange={onFormChange}
         />
-
-        <div
-          className={`grid grid-cols-1 ${
-            !isFenderMooring ? "sm:grid-cols-2" : ""
-          } gap-3`}>
-          <Select
-            label="Layanan"
-            value={contractForm.service || "LAYANAN PBM"}
-            onChange={(e) =>
-              onFormChange({
-                ...contractForm,
-                service: e.target.value,
-                locationRates:
-                  contractForm.locationRates &&
-                  contractForm.locationRates.length > 0
-                    ? contractForm.locationRates
-                    : [{ id: generateLocationRowId(), location: "" }],
-              })
-            }
-            options={MASTER_CONTRACT_SERVICE_OPTIONS}
-          />
-
-          {!isFenderMooring && (
-            <Select
-              label="Satuan Tagihan Kontrak (MOM 25 Nov Poin 1)"
-              value={
-                contractForm.chargeUnit || contractForm.contractBasis || "/MT"
-              }
-              onChange={(e) =>
-                onFormChange({
-                  ...contractForm,
-                  chargeUnit: e.target.value,
-                  contractBasis: e.target.value as
-                    | "/MT"
-                    | "/Document"
-                    | "/Lumpsum",
-                })
-              }
-              options={MASTER_CHARGE_UNIT_OPTIONS}
-            />
-          )}
-        </div>
 
         {isFenderMooring ? (
           <div className="p-3 bg-cyan-50/50 border border-cyan-200 rounded-xl space-y-3">
@@ -241,19 +237,29 @@ export const ContractRateModal = ({
         ) : (
           <div
             className={`p-3 border rounded-xl space-y-3 ${CONTRACT_SCHEME_TONE_CLASSES[schemeTone]}`}>
-            <ContractCurrencySelector
-              selectedCurrency={selectedCurrency}
-              onSelectCurrency={(currency) =>
-                onFormChange({
-                  ...contractForm,
-                  currency,
-                  usdExchangeRate:
-                    currency === "USD"
-                      ? contractForm.usdExchangeRate || DEFAULT_USD_IDR_RATE
-                      : contractForm.usdExchangeRate,
-                })
-              }
-            />
+            {isPbm && locationRates.some((lr) => lr.pbmCargoTiered?.enabled) ? (
+              <div className="p-2.5 bg-white border border-emerald-200 rounded-xl text-[11px] text-emerald-900">
+                <strong>Skema Tarif Bertingkat Geared aktif:</strong>{" "}
+                Kegiatan <strong>Internasional (Ekspor/Impor)</strong> otomatis
+                memakai mata uang <strong>USD ($/MT)</strong> dan kegiatan{" "}
+                <strong>Domestik</strong> otomatis memakai{" "}
+                <strong>Rupiah (Rp/MT)</strong> berdasarkan volume kargo.
+              </div>
+            ) : (
+              <ContractCurrencySelector
+                selectedCurrency={selectedCurrency}
+                onSelectCurrency={(currency) =>
+                  onFormChange({
+                    ...contractForm,
+                    currency,
+                    usdExchangeRate:
+                      currency === "USD"
+                        ? contractForm.usdExchangeRate || DEFAULT_USD_IDR_RATE
+                        : contractForm.usdExchangeRate,
+                  })
+                }
+              />
+            )}
 
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
@@ -342,10 +348,14 @@ export const ContractRateModal = ({
         />
 
         <div className="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
-          <Button variant="outline" type="button" onClick={onClose}>
+          <Button
+            variant="outline"
+            type="button"
+            disabled={isSaving}
+            onClick={onClose}>
             Batal
           </Button>
-          <Button variant="primary" type="submit">
+          <Button variant="primary" type="submit" isLoading={isSaving}>
             Simpan Tarif Kontrak
           </Button>
         </div>

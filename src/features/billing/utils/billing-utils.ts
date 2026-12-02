@@ -1,6 +1,6 @@
 import { formatRupiah } from "@/utils/formatters";
 import { readMasterStore } from "@/data/master-storage";
-import { calculatePnbp } from "@/data/pricing-data";
+import { calculatePnbp, resolvePnbpTargetPort } from "@/data/pricing-data";
 import {
   isFenderMooringService,
   isPbmService,
@@ -220,7 +220,11 @@ export const computeInvoiceSlipData = (order: OrderItem) => {
   const pnbpRef = calculatePnbp(
     order.activityType || "Domestik",
     tonase,
-    order.pol,
+    resolvePnbpTargetPort({
+      pod: order.pod,
+      pol: order.pol,
+      kegiatanLokasi: order.kegiatanLokasi,
+    }),
     { shipmentType: order.shipmentType },
   );
 
@@ -365,24 +369,31 @@ export const buildInvoiceSlipLineItems = (
     });
   }
 
+  const customsQty = Math.max(1, Number(order.spotDocQty) || 1);
   if (order.kepabeananFee) {
+    const isPerDoc = (order.chargeUnit || "/Document") === "/Document";
+    const unitQty = isPerDoc ? customsQty : 1;
+    const unitPrice = Math.round(order.kepabeananFee / unitQty);
     items.push({
       key: "kepabeanan",
       code: "2.009",
       description: "Jasa Pengurusan Dokumen Kepabeanan (Customs Clearance)",
-      volumeText: "1 Dokumen",
-      unitPriceText: formatRupiah(order.kepabeananFee),
+      volumeText: isPerDoc ? `${unitQty} Dokumen` : "1 Paket",
+      unitPriceText: formatRupiah(unitPrice),
       amount: order.kepabeananFee,
     });
   }
 
   if (order.cooFee) {
+    const isPerDoc = (order.chargeUnit || "/Document") === "/Document";
+    const unitQty = isPerDoc ? customsQty : 1;
+    const unitPrice = Math.round(order.cooFee / unitQty);
     items.push({
       key: "coo",
       code: "2.009",
       description: "Jasa Pengurusan Certificate of Origin (COO / SKA)",
-      volumeText: "1 Dokumen",
-      unitPriceText: formatRupiah(order.cooFee),
+      volumeText: isPerDoc ? `${unitQty} Dokumen` : "1 Paket",
+      unitPriceText: formatRupiah(unitPrice),
       amount: order.cooFee,
     });
   }

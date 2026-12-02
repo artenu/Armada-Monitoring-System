@@ -3,7 +3,7 @@ import * as yup from "yup";
 export const loginSchema = yup.object({
   email: yup
     .string()
-    .required("Email atau username wajib diisi")
+    .required("Email wajib diisi")
     .email("Format email tidak valid"),
   password: yup
     .string()

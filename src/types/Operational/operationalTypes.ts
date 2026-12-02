@@ -307,7 +307,7 @@ export interface CompleteLoadingModalProps {
     orderId: string,
     completeDate: string,
     finalDsr: number,
-  ) => Promise<boolean> | boolean;
+  ) => Promise<boolean | string> | boolean | string;
 }
 
 export interface CompleteLoadingFormProps {
@@ -317,11 +317,12 @@ export interface CompleteLoadingFormProps {
     orderId: string,
     completeDate: string,
     finalDsr: number,
-  ) => Promise<boolean> | boolean;
+  ) => Promise<boolean | string> | boolean | string;
 }
 
 export interface OperationalFinanceTriggerSectionProps {
   order: OrderItem;
+  sectionNumber?: number;
   rkbmMuatFile: File | null;
   setRkbmMuatFile: (f: File | null) => void;
   rkbmBongkarFile: File | null;

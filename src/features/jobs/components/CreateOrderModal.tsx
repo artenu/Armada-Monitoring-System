@@ -27,6 +27,7 @@ export const CreateOrderModal = (props: CreateOrderModalProps) => {
         {/* Form Body */}
         <form
           id="create-order-form"
+          noValidate
           onSubmit={form.handleSubmit(
             form.handleFormSubmit,
             form.handleFormInvalid,

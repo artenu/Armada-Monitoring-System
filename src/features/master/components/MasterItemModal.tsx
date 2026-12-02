@@ -16,6 +16,9 @@ export const MasterItemModal = ({
   onSave,
   onClose,
   onPreviewNpwp,
+  isSaving = false,
+  nameError,
+  saveError,
 }: MasterItemModalProps) => {
   if (!isOpen) {
     return null;
@@ -31,12 +34,18 @@ export const MasterItemModal = ({
           : `Tambah ${currentConfig.label}`
       }
       maxWidth="md">
-      <form onSubmit={onSave} className="p-5 space-y-4">
+      <form noValidate onSubmit={onSave} className="p-5 space-y-4">
+        {saveError && (
+          <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-xs font-medium text-red-700">
+            {saveError}
+          </div>
+        )}
         <Input
           required
           label={`Nama ${currentConfig.label}`}
           placeholder={`Masukkan nama ${currentConfig.label}`}
           value={formData.nama}
+          error={nameError || undefined}
           onChange={(e) =>
             onFormDataChange({ ...formData, nama: e.target.value })
           }
@@ -154,10 +163,14 @@ export const MasterItemModal = ({
         />
 
         <div className="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
-          <Button variant="outline" type="button" onClick={onClose}>
+          <Button
+            variant="outline"
+            type="button"
+            disabled={isSaving}
+            onClick={onClose}>
             Batal
           </Button>
-          <Button variant="primary" type="submit">
+          <Button variant="primary" type="submit" isLoading={isSaving}>
             Simpan
           </Button>
         </div>

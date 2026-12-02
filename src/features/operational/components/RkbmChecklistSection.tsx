@@ -37,13 +37,14 @@ export const RkbmChecklistSection = (props: RkbmChecklistSectionProps) => {
               label={item.label}
               description={item.description}
               checked={item.checked}
-              disabled
               onChange={() => undefined}
             />
 
             <div
               className={`mt-2.5 pt-2 border-t ${
-                isUploaded ? "border-emerald-200/70" : "border-slate-100"
+                isUploaded
+                  ? "border-emerald-200/70 text-emerald-200/70"
+                  : "border-slate-100"
               }`}>
               <FileUpload
                 size="sm"

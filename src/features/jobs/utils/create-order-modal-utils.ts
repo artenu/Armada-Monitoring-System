@@ -8,7 +8,11 @@ import type {
   FleetPairData,
 } from "@/types";
 import type { MasterItem } from "@/types/master/master-data";
-import { calculatePnbp } from "@/data/pricing-data";
+import {
+  calculatePnbp,
+  resolvePbmTieredRate,
+  resolvePnbpTargetPort,
+} from "@/data/pricing-data";
 import { uploadOrKeep } from "@/lib/file-storage";
 import type { OrderFormData } from "../schema/order-schema";
 
@@ -505,7 +509,7 @@ const matchPrivateJettyPort = (
 };
 
 /**
- * 3. Hitung estimasi PNBP untuk preview
+ * 3. Hitung estimasi PNBP untuk preview (hanya PBM, mengacu POD/POL di Master Data PNBP)
  */
 export const computePnbpPreview = (
   activityType?: string,
@@ -515,16 +519,21 @@ export const computePnbpPreview = (
   customerName?: string,
   endUser?: string,
   customerList: MasterItem[] = [],
+  pod?: string,
 ) => {
   const numTonnage = Number((rawTonnage || "").replace(/\./g, "")) || 0;
   if (numTonnage <= 0) {
     return null;
   }
+  const targetPort =
+    resolvePnbpTargetPort({ pod, pol: location, kegiatanLokasi: location }) ||
+    "";
   const autoPrivateMatch = getAutoPrivateJettyMatch(
     endUser,
     location,
     location,
     customerList,
+    pod,
   );
   const isGratis =
     polJettyType === "Private" ||
@@ -532,6 +541,8 @@ export const computePnbpPreview = (
     (customerName || "").toUpperCase().includes("PTB");
   if (isGratis) {
     return {
+      isPnbpGratis: true,
+      hasMasterRate: true,
       rateBarang: 0,
       pnbpBarang: 0,
       ratePengawasan: 0,
@@ -540,24 +551,53 @@ export const computePnbpPreview = (
       pnbpJasaPbm: 0,
       rateAlatBerat: 0,
       totalPnbp: 0,
-      portName: location || "Muara Berau",
+      portName: targetPort || "-",
     };
   }
-  const isJettyCep = Boolean(
-    location?.toLowerCase().includes("jetty cep") ||
-    (customerName || "").toUpperCase().includes("CEP"),
-  );
-  return calculatePnbp(
-    (activityType as "Ekspor" | "Domestik" | "Impor") || "Domestik",
-    numTonnage,
-    location,
-    { isJettyCep },
-  );
+  return {
+    isPnbpGratis: false,
+    ...calculatePnbp(
+      (activityType as "Ekspor" | "Domestik" | "Impor") || "Domestik",
+      numTonnage,
+      targetPort,
+    ),
+  };
 };
 
 export const formatIndonesianIntegerInput = (value: string): string => {
   const raw = value.replace(/\D/g, "");
   return raw ? new Intl.NumberFormat("id-ID").format(Number(raw)) : "";
+};
+
+export const parseTonnageInput = (rawTonnage?: string): number =>
+  Number((rawTonnage || "").replace(/\./g, "")) || 0;
+
+export const formatPbmContractRateSummary = (
+  contractInfo: CustomerContractRate,
+  activityType?: string,
+  tonnage?: number,
+): string => {
+  const tiered = contractInfo.pbmCargoTiered;
+  if (tiered?.enabled) {
+    const resolved = resolvePbmTieredRate({
+      contract: contractInfo,
+      activityType,
+      tonnage: tonnage || 0,
+    });
+    if (resolved && tonnage && tonnage > 0) {
+      return `${formatContractMoney(resolved.rate, resolved.currency)} ${contractInfo.chargeUnit || "/ MT"} (${resolved.tierLabel})`;
+    }
+    const intlBelow = formatContractMoney(tiered.intlBelowUsdPerTon, "USD");
+    const intlAbove = formatContractMoney(tiered.intlAboveOrEqualUsdPerTon, "USD");
+    const domBelow = formatContractMoney(tiered.domestikBelowIdrPerTon, "IDR");
+    const domAbove = formatContractMoney(tiered.domestikAboveOrEqualIdrPerTon, "IDR");
+    const thresholdText = (tiered.thresholdTon || 30000).toLocaleString("id-ID");
+    return `Bertingkat Geared (<${thresholdText} / ≥${thresholdText} MT): Intl ${intlBelow} / ${intlAbove} • Dom ${domBelow} / ${domAbove}`;
+  }
+  if (contractInfo.pbmRatePerTon !== undefined && contractInfo.pbmRatePerTon >= 0) {
+    return `${formatContractMoney(contractInfo.pbmRatePerTon, contractInfo.currency)} ${contractInfo.chargeUnit || "/ MT"}`;
+  }
+  return "(Belum diketahui)";
 };
 
 export const formatUnitRateLabel = (
@@ -584,13 +624,31 @@ export const resolveContractRateLabelForOrder = (params: {
   isRkbm: boolean;
   selectedRkbmType?: string;
   isCustoms: boolean;
+  activityType?: string;
+  tonnage?: number;
 }): string => {
-  const { unit, contractInfo, isPbm, isRkbm, selectedRkbmType, isCustoms } =
-    params;
+  const {
+    unit,
+    contractInfo,
+    isPbm,
+    isRkbm,
+    selectedRkbmType,
+    isCustoms,
+    activityType,
+    tonnage,
+  } = params;
   if (!contractInfo) {
     return "Sesuai Database Kontrak";
   }
   if (isPbm) {
+    const resolvedTier = resolvePbmTieredRate({
+      contract: contractInfo,
+      activityType,
+      tonnage,
+    });
+    if (resolvedTier && unit === "/MT") {
+      return `${formatContractMoney(resolvedTier.rate, resolvedTier.currency)} / MT (${resolvedTier.tierLabel})`;
+    }
     return formatUnitRateLabel(
       unit,
       {

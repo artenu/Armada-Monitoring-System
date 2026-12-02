@@ -57,7 +57,11 @@ export const LoginForm = () => {
       navigate("/dashboard");
     } catch (err) {
       if (err instanceof ApiError) {
-        setGlobalError(err.message);
+        setGlobalError(
+          err.status === 429
+            ? "Terlalu banyak percobaan, coba lagi dalam 1 menit."
+            : err.message,
+        );
       } else {
         setGlobalError("Terjadi kesalahan jaringan. Silakan coba kembali.");
       }
@@ -68,6 +72,7 @@ export const LoginForm = () => {
 
   return (
     <form
+      noValidate
       onSubmit={handleSubmit(onSubmit)}
       autoComplete="off"
       className="space-y-5">
@@ -79,10 +84,10 @@ export const LoginForm = () => {
         </div>
       )}
 
-      {/* Input Email / Username */}
+      {/* Input Email */}
       <div>
         <label className="block text-xs font-bold uppercase tracking-wider text-slate-800 mb-1.5">
-          Email / Akun Staf
+          Email
         </label>
         <div className="relative">
           <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">

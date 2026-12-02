@@ -122,7 +122,7 @@ export const BillingTable = ({
                 <TD className="font-mono">
                   {order.invoices && order.invoices.length > 0 ? (
                     <div className="space-y-1">
-                      {order.invoices.map((inv) => (
+                      {[...order.invoices].reverse().map((inv) => (
                         <div key={inv.id} className="space-y-0.5">
                           <div className="flex items-center gap-1 flex-wrap">
                             <Badge

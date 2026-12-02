@@ -34,20 +34,49 @@ const UserFormContent = ({
     userToEdit?.status || "Aktif",
   );
   const [password, setPassword] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<{
+    name?: string;
+    email?: string;
+    password?: string;
+  }>({});
 
   const handleSubmit = (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
+    const nextErrors: { name?: string; email?: string; password?: string } = {};
+    const trimmedName = name.trim();
+    const trimmedEmail = email.trim();
+    const trimmedPassword = password.trim();
 
+    if (!trimmedName) {
+      nextErrors.name = "Nama lengkap staf wajib diisi.";
+    }
+    if (!trimmedEmail) {
+      nextErrors.email = "Alamat email wajib diisi.";
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+      nextErrors.email = "Format email tidak valid.";
+    }
+    if (!isEdit && !trimmedPassword) {
+      nextErrors.password = "Kata sandi wajib diisi.";
+    } else if (trimmedPassword.length > 0 && trimmedPassword.length < 8) {
+      nextErrors.password = "Kata sandi minimal 8 karakter.";
+    }
+
+    if (Object.keys(nextErrors).length > 0) {
+      setFieldErrors(nextErrors);
+      return;
+    }
+
+    setFieldErrors({});
     onSave({
-      name,
-      email,
+      name: trimmedName,
+      email: trimmedEmail,
       role,
       department: department || getDefaultDept(role),
       phone: phone || "-",
       status,
-      ...(password?.trim()
+      ...(trimmedPassword
         ? {
-            password: password.trim(),
+            password: trimmedPassword,
           }
         : {}),
     });
@@ -65,7 +94,7 @@ const UserFormContent = ({
           ? `Mengubah hak akses & profil ID: ${userToEdit?.id}`
           : "Daftarkan akun staf baru untuk mengakses sistem ARMADA"
       }>
-      <form onSubmit={handleSubmit} className="p-5 space-y-4">
+      <form noValidate onSubmit={handleSubmit} className="p-5 space-y-4">
         {/* Nama Lengkap */}
         <Input
           label="Nama Lengkap Staf"
@@ -73,7 +102,13 @@ const UserFormContent = ({
           startIcon={UserIcon}
           placeholder="Contoh: Budi Santoso"
           value={name}
-          onChange={(e) => setName(e.target.value)}
+          error={fieldErrors.name}
+          onChange={(e) => {
+            setName(e.target.value);
+            if (fieldErrors.name) {
+              setFieldErrors((prev) => ({ ...prev, name: undefined }));
+            }
+          }}
         />
 
         {/* Email & No HP */}
@@ -85,7 +120,13 @@ const UserFormContent = ({
             startIcon={Mail}
             placeholder="nama@gds.co.id"
             value={email}
-            onChange={(e) => setEmail(e.target.value)}
+            error={fieldErrors.email}
+            onChange={(e) => {
+              setEmail(e.target.value);
+              if (fieldErrors.email) {
+                setFieldErrors((prev) => ({ ...prev, email: undefined }));
+              }
+            }}
           />
 
           <Input
@@ -147,7 +188,13 @@ const UserFormContent = ({
           startIcon={KeyRound}
           placeholder={isEdit ? "••••••••" : "Minimal 8 karakter"}
           value={password}
-          onChange={(e) => setPassword(e.target.value)}
+          error={fieldErrors.password}
+          onChange={(e) => {
+            setPassword(e.target.value);
+            if (fieldErrors.password) {
+              setFieldErrors((prev) => ({ ...prev, password: undefined }));
+            }
+          }}
           helperText={
             !isEdit
               ? "Klik ikon mata untuk memastikan kata sandi sudah benar."

@@ -16,6 +16,34 @@ export const ContractServiceRateCell = ({
     formatContractAmount(val, rate.currency);
 
   if (isPbm) {
+    const tiered = rate.pbmCargoTiered;
+    if (tiered?.enabled) {
+      const thresholdLabel = (tiered.thresholdTon || 30000).toLocaleString(
+        "id-ID",
+      );
+      return (
+        <div className="space-y-0.5 text-[11px]">
+          <div>
+            Intl ({">"}= / &lt; {thresholdLabel} MT):{" "}
+            <span className="font-semibold text-blue-700">
+              {formatContractAmount(tiered.intlAboveOrEqualUsdPerTon, "USD")} /{" "}
+              {formatContractAmount(tiered.intlBelowUsdPerTon, "USD")}
+            </span>
+          </div>
+          <div>
+            Dom ({">"}= / &lt; {thresholdLabel} MT):{" "}
+            <span className="font-semibold text-slate-900">
+              {formatContractAmount(
+                tiered.domestikAboveOrEqualIdrPerTon,
+                "IDR",
+              )}{" "}
+              / {formatContractAmount(tiered.domestikBelowIdrPerTon, "IDR")}
+            </span>
+          </div>
+        </div>
+      );
+    }
+
     return (
       <div>
         {rate.pbmRatePerTon !== undefined && rate.pbmRatePerTon >= 0 ? (

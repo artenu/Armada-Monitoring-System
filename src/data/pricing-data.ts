@@ -21,20 +21,38 @@ export const savePnbpPortRatesToStorage = (rates: PnbpPortRate[]): void => {
 export const getPnbpRateByPort = (
   portName?: string,
 ): PnbpPortRate | undefined => {
-  if (!portName) {
+  const q = (portName || "").trim().toLowerCase();
+  if (!q || q === "-") {
     return undefined;
   }
-  const allRates = getPnbpPortRatesFromStorage();
-  const q = portName.toLowerCase();
-  return (
-    allRates.find(
-      (r) =>
-        r.status === "Aktif" &&
-        (r.portName.toLowerCase() === q ||
-          q.includes(r.portName.toLowerCase()) ||
-          r.portName.toLowerCase().includes(q)),
-    )
+  const activeRates = getPnbpPortRatesFromStorage().filter(
+    (r) => r.status === "Aktif" && r.portName.trim().length > 0,
   );
+  return (
+    activeRates.find((r) => r.portName.trim().toLowerCase() === q) ||
+    activeRates.find((r) => {
+      const p = r.portName.trim().toLowerCase();
+      return q.includes(p) || p.includes(q);
+    })
+  );
+};
+
+export const resolvePnbpTargetPort = ({
+  pod,
+  pol,
+  kegiatanLokasi,
+}: {
+  pod?: string;
+  pol?: string;
+  kegiatanLokasi?: string;
+}): string | undefined => {
+  for (const candidate of [pod, pol, kegiatanLokasi]) {
+    const trimmed = candidate?.trim();
+    if (trimmed && trimmed !== "-") {
+      return trimmed;
+    }
+  }
+  return undefined;
 };
 
 export const getContractRatesFromStorage = (): CustomerContractRate[] => {
@@ -171,6 +189,7 @@ export const getContractRateByCustomerAndService = (
       pbmRatePerTon: locMatch.pbmRatePerTon ?? contract.pbmRatePerTon,
       pbmRatePerDoc: locMatch.pbmRatePerDoc ?? contract.pbmRatePerDoc,
       pbmRateLumpsum: locMatch.pbmRateLumpsum ?? contract.pbmRateLumpsum,
+      pbmCargoTiered: locMatch.pbmCargoTiered ?? contract.pbmCargoTiered,
       kepabeananPerTon:
         locMatch.kepabeananPerTon ?? contract.kepabeananPerTon,
       kepabeananFee: locMatch.kepabeananFee ?? contract.kepabeananFee,
@@ -265,8 +284,72 @@ export interface CalculatePnbpOptions {
   isRkbmMode?: boolean;
 }
 
+export interface ResolvedPbmTierRate {
+  rate: number;
+  currency: "IDR" | "USD";
+  thresholdTon: number;
+  isAboveOrEqual: boolean;
+  isIntl: boolean;
+  tierLabel: string;
+}
+
 /**
- * Helper kalkulasi otomatis Reimbursement PNBP berdasarkan Pelabuhan
+ * Resolve tarif PBM bertingkat (Geared) berdasarkan Jenis Kegiatan (Ekspor/Impor vs Domestik)
+ * dan volume tonase kargo (Estimasi Tonase saat Sales / Final DSR saat Billing).
+ */
+export const resolvePbmTieredRate = ({
+  contract,
+  activityType,
+  tonnage,
+}: {
+  contract?: CustomerContractRate | null;
+  activityType?: string;
+  tonnage?: number;
+}): ResolvedPbmTierRate | null => {
+  const tier = contract?.pbmCargoTiered;
+  if (!tier?.enabled) {
+    return null;
+  }
+  const thresholdTon = tier.thresholdTon > 0 ? tier.thresholdTon : 30000;
+  const vol = typeof tonnage === "number" && Number.isFinite(tonnage) ? tonnage : 0;
+  const isIntl = activityType === "Ekspor" || activityType === "Impor";
+  const isAboveOrEqual = vol >= thresholdTon;
+  const formattedThreshold = thresholdTon.toLocaleString("id-ID");
+  const tierRange = isAboveOrEqual
+    ? `>= ${formattedThreshold} MT`
+    : `< ${formattedThreshold} MT`;
+
+  if (isIntl) {
+    const rate =
+      (isAboveOrEqual ? tier.intlAboveOrEqualUsdPerTon : tier.intlBelowUsdPerTon) ??
+      0;
+    return {
+      rate,
+      currency: "USD",
+      thresholdTon,
+      isAboveOrEqual,
+      isIntl: true,
+      tierLabel: `Internasional (${tierRange})`,
+    };
+  }
+
+  const rate =
+    (isAboveOrEqual
+      ? tier.domestikAboveOrEqualIdrPerTon
+      : tier.domestikBelowIdrPerTon) ?? 0;
+  return {
+    rate,
+    currency: "IDR",
+    thresholdTon,
+    isAboveOrEqual,
+    isIntl: false,
+    tierLabel: `Domestik (${tierRange})`,
+  };
+};
+
+/**
+ * Helper kalkulasi otomatis Reimbursement PNBP berdasarkan Master Data Tarif PNBP Pelabuhan.
+ * Jika lokasi belum terdaftar (atau nonaktif) di Master Data PNBP, mengembalikan Rp 0 dengan hasMasterRate: false.
  */
 export const calculatePnbp = (
   activityType: "Ekspor" | "Domestik" | "Impor",
@@ -274,51 +357,48 @@ export const calculatePnbp = (
   location?: string,
   options?: CalculatePnbpOptions,
 ) => {
-  const isInternasional = activityType === "Ekspor" || activityType === "Impor";
   const portRate = getPnbpRateByPort(location);
+  if (!portRate) {
+    return {
+      hasMasterRate: false,
+      rateBarang: 0,
+      pnbpBarang: 0,
+      ratePengawasan: 0,
+      pnbpPengawasan: 0,
+      ratePbm: 0,
+      pnbpJasaPbm: 0,
+      rateAlatBerat: 0,
+      totalPnbp: 0,
+      portName: location?.trim() || "-",
+    };
+  }
+
+  const isInternasional = activityType === "Ekspor" || activityType === "Impor";
   const isBatuSplit = options?.shipmentType?.toLowerCase().includes("batu split");
 
-  const fullRateBarang = portRate
-    ? isInternasional
-      ? portRate.barangEksporPerTon
-      : portRate.barangDomestikPerTon
-    : isInternasional
-      ? PNBP_CONFIG.barangEksporPerTon
-      : location?.toLowerCase().includes("jawa")
-        ? PNBP_CONFIG.barangLokalMuaraJawaPerTon
-        : PNBP_CONFIG.barangLokalPerTon;
+  const baseRateBarang = isInternasional
+    ? portRate.barangEksporPerTon
+    : portRate.barangDomestikPerTon;
 
-  // Sesuai Debit Note RKBM (AMP/ALI): Jasa Barang Ekspor 1400 x 50% = 700/MT, Domestik 700 x 50% = 350/MT
   const rateBarang = options?.isRkbmMode
-    ? Math.round(
-        (isInternasional
-          ? PNBP_CONFIG.barangEksporPerTon
-          : PNBP_CONFIG.barangLokalPerTon) * 0.5,
-      )
-    : fullRateBarang;
+    ? Math.round(baseRateBarang * 0.5)
+    : baseRateBarang;
 
   const ratePengawasan = options?.isRkbmMode
     ? 0
     : isBatuSplit
       ? PNBP_CONFIG.pengawasanBatuSplit
-      : portRate
-        ? portRate.pengawasanPerTon
-        : location?.toLowerCase().includes("jawa")
-          ? PNBP_CONFIG.pengawasanMuaraJawa
-          : PNBP_CONFIG.pengawasanMuaraBerau;
+      : portRate.pengawasanPerTon;
 
-  // Masterdata Muara Berau & Debit Note RKBM: PNBP Jasa PBM 62,31/MT (Terkecuali Jetty CEP = 0)
-  const ratePbm = options?.isJettyCep
-    ? 0
-    : portRate?.pbmPerTon ?? PNBP_CONFIG.pnbpJasaPbm;
-
-  const rateAlatBerat = portRate?.alatBeratLumpsum ?? PNBP_CONFIG.pnbpAlatBerat;
+  const ratePbm = portRate.pbmPerTon ?? 0;
+  const rateAlatBerat = portRate.alatBeratLumpsum ?? 0;
 
   const pnbpBarang = Math.round(volumeTon * rateBarang);
   const pnbpPengawasan = Math.round(volumeTon * ratePengawasan);
   const pnbpJasaPbm = Math.round(volumeTon * ratePbm);
   const totalPnbp = pnbpBarang + pnbpPengawasan + pnbpJasaPbm;
   return {
+    hasMasterRate: true,
     rateBarang,
     pnbpBarang,
     ratePengawasan,
@@ -327,6 +407,6 @@ export const calculatePnbp = (
     pnbpJasaPbm,
     rateAlatBerat,
     totalPnbp,
-    portName: portRate?.portName || location || "Muara Berau",
+    portName: portRate.portName,
   };
 };

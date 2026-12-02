@@ -153,7 +153,12 @@ export const LoginPage = () => {
             <p className="text-xs text-slate-400">
               Mengalami kendala akun? Hubungi{" "}
               <a
-                href="#"
+                href={
+                  import.meta.env.VITE_SUPPORT_CONTACT ||
+                  "https://wa.me/6283896300585"
+                }
+                target="_blank"
+                rel="noopener noreferrer"
                 className="font-medium text-red-600 hover:text-red-700 underline">
                 Administrator IT
               </a>

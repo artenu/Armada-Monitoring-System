@@ -3,6 +3,7 @@ import type { LucideIcon } from "lucide-react";
 import type {
   CustomerContractRate,
   ContractLocationRate,
+  PbmCargoTieredRate,
 } from "../finance/financeTypes";
 import type { LiveExchangeRateResult } from "@/lib/exchange-rate";
 
@@ -65,6 +66,7 @@ export interface ContractRateFormData {
   customerId: string;
   customerName: string;
   endCustomer?: string;
+  endCustomerByService?: Record<string, string>;
   service?: string;
   location?: string;
   currency?: "IDR" | "USD";
@@ -81,6 +83,7 @@ export interface ContractRateFormData {
   pbmEksporUsdPerTon?: number;
   pbmRatePerDoc?: number;
   pbmRateLumpsum?: number;
+  pbmCargoTiered?: PbmCargoTieredRate;
   chargeUnit?: string;
   contractBasis?: "/MT" | "/Document" | "/Lumpsum";
   pnbpBarangType?: "Gratis" | "Standar" | "Nominal" | string;
@@ -142,6 +145,8 @@ export interface ContractRateModalProps {
   onFormChange: (data: ContractRateFormData) => void;
   onSave: (e: SubmitEvent) => void;
   onClose: () => void;
+  isSaving?: boolean;
+  saveError?: string | null;
 }
 
 // Master Data Tarif PNBP berdasarkan Pelabuhan (MOM 24 Nov 2026)
@@ -189,6 +194,8 @@ export interface PnbpRateModalProps {
   onFormChange: (data: PnbpPortRateFormData) => void;
   onSave: (e: SubmitEvent) => void;
   onClose: () => void;
+  isSaving?: boolean;
+  saveError?: string | null;
 }
 
 export interface MasterItemModalProps {
@@ -201,6 +208,9 @@ export interface MasterItemModalProps {
   onSave: (e: FormEvent) => void;
   onClose: () => void;
   onPreviewNpwp: (data: NpwpPreviewData) => void;
+  isSaving?: boolean;
+  nameError?: string | null;
+  saveError?: string | null;
 }
 
 export interface CurrencyRateInputProps {
@@ -237,7 +247,7 @@ export type ContractSchemeTone = "pbm" | "rkbm" | "customs";
 
 export type ContractNumericLocationKey = keyof Omit<
   ContractLocationRate,
-  "id" | "location" | "currency" | "notes"
+  "id" | "location" | "currency" | "notes" | "pbmCargoTiered"
 >;
 
 export interface ContractRateFieldDef {

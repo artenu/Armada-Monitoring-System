@@ -18,6 +18,10 @@ export const ProcessInvoiceFeeBreakdown = ({
   rkbmFee,
   kepabeananFee,
   cooFee,
+  customsDocQty = 1,
+  customsUnit = "/Document",
+  customsCooUnit = "/Document",
+  isCustomsContractMissing = false,
   fenderFee,
   mooringFee,
   fenderMooringFee,
@@ -26,7 +30,6 @@ export const ProcessInvoiceFeeBreakdown = ({
   pph23Amount,
   totalJasaNetto,
   isPnbpGratis,
-  isJettyCep,
   pnbpCalc,
   totalPnbp,
   grandTotal,
@@ -57,13 +60,28 @@ export const ProcessInvoiceFeeBreakdown = ({
 
       {isCustoms && (
         <>
+          {isCustomsContractMissing && (
+            <div className="p-2 bg-amber-50 border border-amber-200 rounded-lg text-[11px] font-medium text-amber-800">
+              Tarif kontrak Kepabeanan / COO untuk customer &amp; lokasi ini
+              belum terdaftar di Master Data (Rp 0). Silakan lengkapi Tarif
+              Kontrak atau gunakan Spot Rate.
+            </div>
+          )}
           <BillingAmountRow
-            label="• Jasa Pengawasan Kepabeanan:"
+            label={
+              customsUnit === "/Document" && customsDocQty > 1
+                ? `• Jasa Pengawasan Kepabeanan (${customsDocQty} Dok × ${formatRupiah(Math.round(kepabeananFee / customsDocQty))}):`
+                : "• Jasa Pengawasan Kepabeanan:"
+            }
             value={formatRupiah(kepabeananFee)}
           />
           {Boolean(cooFee) && (
             <BillingAmountRow
-              label="• Fee Penerbitan COO:"
+              label={
+                customsCooUnit === "/Document" && customsDocQty > 1
+                  ? `• Fee Penerbitan COO (${customsDocQty} Dok × ${formatRupiah(Math.round(cooFee / customsDocQty))}):`
+                  : "• Fee Penerbitan COO:"
+              }
               value={formatRupiah(cooFee)}
             />
           )}
@@ -129,16 +147,25 @@ export const ProcessInvoiceFeeBreakdown = ({
           <span className="font-bold text-blue-900 block text-[11px] uppercase tracking-wider">
             2. Reimbursement PNBP ({location} • Non PPN)
           </span>
-          {isPnbpGratis && (
+          {isPnbpGratis ? (
             <Badge variant="success" size="sm">
               GRATIS (Kontrak Khusus)
             </Badge>
-          )}
+          ) : !pnbpCalc.hasMasterRate ? (
+            <Badge variant="neutral" size="sm">
+              Tarif PNBP Belum Terdaftar
+            </Badge>
+          ) : null}
         </div>
 
         {isPnbpGratis ? (
           <div className="text-slate-500 italic pl-2 text-[11px]">
             PNBP Jasa Barang &amp; Pengawasan dibebaskan (Rp 0).
+          </div>
+        ) : !pnbpCalc.hasMasterRate ? (
+          <div className="text-amber-800 bg-amber-50/90 border border-amber-200 rounded-lg px-2.5 py-1.5 text-[11px] font-medium">
+            Untuk lokasi <strong>{location}</strong> belum ada data Tarif PNBP
+            nya di Master Data (PNBP = Rp 0).
           </div>
         ) : (
           <>
@@ -157,11 +184,7 @@ export const ProcessInvoiceFeeBreakdown = ({
               valueClassName="font-mono font-medium text-blue-700"
             />
             <BillingAmountRow
-              label={`• PNBP Jasa PBM (${
-                isJettyCep
-                  ? "Terkecuali Jetty CEP = Rp 0"
-                  : `@ Rp ${pnbpCalc.ratePbm.toLocaleString("id-ID")}/MT`
-              }):`}
+              label={`• PNBP Jasa PBM (@ Rp ${pnbpCalc.ratePbm.toLocaleString("id-ID")}/MT):`}
               value={formatRupiah(pnbpCalc.pnbpJasaPbm)}
               valueClassName="font-mono font-medium text-blue-700"
             />

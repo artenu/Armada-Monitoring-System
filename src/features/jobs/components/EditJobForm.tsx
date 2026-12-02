@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { Controller } from "react-hook-form";
+import { toast } from "@/stores/toast-store";
 import { Input, Select, SearchableSelect, DateInput } from "@/components/forms";
 import { EditJobServiceDetailSection } from "@/features/jobs/components/molecules/edit-job/EditJobServiceDetailSection";
 import { EditJobRouteAndFleetSection } from "@/features/jobs/components/molecules/edit-job/EditJobRouteAndFleetSection";
@@ -114,7 +115,10 @@ export const EditJobForm = ({ state }: { state: UseEditJobReturn }) => {
   return (
     <form
       id="edit-order-form"
-      onSubmit={handleSubmit(handleFormSubmit)}
+      noValidate
+      onSubmit={handleSubmit(handleFormSubmit, () =>
+        toast.error("Lengkapi dulu kolom yang wajib diisi."),
+      )}
       className="space-y-4">
       <div className="border-l-4 border-red-600 pl-3">
         <h3 className="text-sm font-bold text-slate-900">Rincian Data Order</h3>

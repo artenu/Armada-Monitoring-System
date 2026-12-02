@@ -7,7 +7,12 @@ import type {
 } from "@/types";
 import { OPERATIONAL_DOCUMENTS_CONFIG } from "@/data/operational-data";
 import type { LocationHistoryEntry } from "@/types";
-import { isRkbmService } from "@/data/service-constants";
+import {
+  isCustomsService,
+  isFenderMooringService,
+  isPbmService,
+  isRkbmService,
+} from "@/data/service-constants";
 import { RKBM_TRIGGER_TYPE_DESCRIPTIONS } from "@/features/operational/constants/operational-constants";
 import type {
   ChecklistItemViewModel,
@@ -281,6 +286,153 @@ export const resolveRkbmTriggerMeta = (order: OrderItem): RkbmTriggerMeta => {
     showBongkarDoc: rkbmType === "Bongkar" || rkbmType === "Muat & Bongkar",
   };
 };
+
+export interface OpsDocBadgeItem {
+  key: string;
+  shortLabel: string;
+  title: string;
+  ready: boolean;
+}
+
+export const getOpsDocBadges = (order: OrderItem): OpsDocBadgeItem[] => {
+  if (isPbmService(order.service)) {
+    return [
+      { key: "sof", shortLabel: "SOF", title: "Statement of Fact", ready: Boolean(order.sofDocUrl) },
+      { key: "sp", shortLabel: "SP", title: "Stowage Plan", ready: Boolean(order.staleweightDocUrl) },
+      { key: "dsr", shortLabel: "DSR", title: "Final DSR", ready: Boolean(order.finalDsrDocUrl) },
+      { key: "nd", shortLabel: "ND", title: "No Damage Report", ready: Boolean(order.noDamageDocUrl) },
+    ];
+  }
+  if (isCustomsService(order.service)) {
+    const badges: OpsDocBadgeItem[] = [
+      { key: "peb", shortLabel: "PEB", title: "Dokumen PEB", ready: Boolean(order.pebDocUrl) },
+    ];
+    if (order.includeCoo) {
+      badges.push({
+        key: "coo",
+        shortLabel: "COO",
+        title: "Dokumen COO",
+        ready: Boolean(order.cooDocUrl),
+      });
+    }
+    return badges;
+  }
+  if (isFenderMooringService(order.service)) {
+    return [
+      {
+        key: "mr",
+        shortLabel: "MR",
+        title: "Mooring Report",
+        ready: Boolean(order.mooringReportDocUrl || order.mooringDocUrl),
+      },
+      {
+        key: "jo",
+        shortLabel: "JO",
+        title: "Mooring Job Order",
+        ready: Boolean(order.mooringJobOrderDocUrl),
+      },
+      {
+        key: "pos",
+        shortLabel: "POS",
+        title: "Proof of Service Fender",
+        ready: Boolean(order.fenderDocUrl),
+      },
+    ];
+  }
+  return [
+    ...OPERATIONAL_DOC_BADGES.map((b) => ({
+      key: b.key,
+      shortLabel: b.shortLabel,
+      title: b.title,
+      ready: Boolean(order[b.key]),
+    })),
+    {
+      key: "sk-rkbm",
+      shortLabel: "SK",
+      title: "SK RKBM",
+      ready: Boolean(
+        order.rkbmMuatDocUrl || order.rkbmBongkarDocUrl || order.rkbmDocUrl,
+      ),
+    },
+  ];
+};
+
+export const PBM_REQUIRED_DOC_NAMES = [
+  "SOF",
+  "Stowage Plan",
+  "Final DSR",
+  "No Damage Report",
+] as const;
+
+export const getRequiredOpsDocs = (
+  order: OrderItem,
+): Array<{ label: string; ready: boolean }> => {
+  if (isPbmService(order.service)) {
+    return [
+      { label: "Statement of Fact (SOF)", ready: Boolean(order.sofDocUrl) },
+      { label: "Stowage Plan", ready: Boolean(order.staleweightDocUrl) },
+      { label: "Final DSR", ready: Boolean(order.finalDsrDocUrl) },
+      { label: "No Damage Report", ready: Boolean(order.noDamageDocUrl) },
+    ];
+  }
+  if (isRkbmService(order.service)) {
+    const meta = resolveRkbmTriggerMeta(order);
+    if (meta.isSingleUnified) {
+      return [
+        {
+          label: "SK RKBM Muat / Bongkar",
+          ready: Boolean(
+            order.rkbmMuatDocUrl || order.rkbmBongkarDocUrl || order.rkbmDocUrl,
+          ),
+        },
+      ];
+    }
+    const docs: Array<{ label: string; ready: boolean }> = [];
+    if (meta.showMuatDoc) {
+      docs.push({
+        label: "SK RKBM Muat",
+        ready: Boolean(order.rkbmMuatDocUrl || order.rkbmDocUrl),
+      });
+    }
+    if (meta.showBongkarDoc) {
+      docs.push({
+        label: "SK RKBM Bongkar",
+        ready: Boolean(
+          order.rkbmBongkarDocUrl ||
+            (meta.rkbmType === "Bongkar" ? order.rkbmDocUrl : undefined),
+        ),
+      });
+    }
+    return docs;
+  }
+  if (isCustomsService(order.service)) {
+    const docs = [{ label: "PEB", ready: Boolean(order.pebDocUrl) }];
+    if (order.includeCoo) {
+      docs.push({ label: "COO", ready: Boolean(order.cooDocUrl) });
+    }
+    return docs;
+  }
+  if (isFenderMooringService(order.service)) {
+    return [
+      {
+        label:
+          "Minimal 1 form (Mooring Report / Job Order / Proof of Service Fender)",
+        ready: Boolean(
+          order.mooringReportDocUrl ||
+            order.mooringJobOrderDocUrl ||
+            order.fenderDocUrl ||
+            order.mooringDocUrl,
+        ),
+      },
+    ];
+  }
+  return [];
+};
+
+export const getMissingRequiredDocs = (order: OrderItem): string[] =>
+  getRequiredOpsDocs(order)
+    .filter((doc) => !doc.ready)
+    .map((doc) => doc.label);
 
 export const resolveFenderMooringDetection = (params: {
   order: OrderItem;

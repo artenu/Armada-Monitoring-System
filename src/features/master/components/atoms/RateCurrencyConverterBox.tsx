@@ -15,7 +15,7 @@ export const RateCurrencyConverterBox = ({
   liveRateInfo,
   entries,
 }: RateCurrencyConverterBoxProps) => {
-  if (!currency) {
+  if (currency !== "USD") {
     return null;
   }
 
@@ -23,26 +23,14 @@ export const RateCurrencyConverterBox = ({
   const filledEntries = entries.filter(
     (entry) => entry.value !== undefined && !Number.isNaN(entry.value),
   );
-  const isUsd = currency === "USD";
 
   return (
-    <div
-      className={`mt-2 p-2.5 rounded-lg border text-[11px] space-y-2 ${
-        isUsd
-          ? "bg-blue-50/70 border-blue-200 text-blue-950"
-          : "bg-slate-50 border-slate-200 text-slate-800"
-      }`}>
+    <div className="mt-2 p-2.5 rounded-lg border text-[11px] space-y-2 bg-blue-50/70 border-blue-200 text-blue-950">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <span className="font-bold flex items-center gap-1.5">
-            <ArrowLeftRight
-              className={`w-3.5 h-3.5 ${
-                isUsd ? "text-blue-600" : "text-emerald-600"
-              }`}
-            />
-            {isUsd
-              ? "Konverter Otomatis ke Rupiah (USD → IDR)"
-              : "Konverter Otomatis ke Dollar (IDR → USD)"}
+            <ArrowLeftRight className="w-3.5 h-3.5 text-blue-600" />
+            Konverter Otomatis ke Rupiah (USD → IDR)
           </span>
           {liveRateInfo && (
             <span className="text-[10px] text-slate-500 block mt-0.5">
@@ -90,23 +78,14 @@ export const RateCurrencyConverterBox = ({
 
       {filledEntries.length === 0 ? (
         <span className="text-[10.5px] text-slate-500 italic block">
-          {isUsd
-            ? "Isi nominal tarif USD di atas untuk melihat hasil konversi ke Rupiah."
-            : "Isi nominal tarif Rupiah di atas untuk melihat hasil konversi ke Dollar (USD)."}
+          Isi nominal tarif USD di atas untuk melihat hasil konversi ke Rupiah.
         </span>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
           {filledEntries.map((entry) => {
             const val = entry.value || 0;
-            const convertedText = isUsd
-              ? formatRupiah(Math.round(val * effectiveKurs))
-              : formatContractAmount(
-                  Number((val / effectiveKurs).toFixed(4)),
-                  "USD",
-                );
-            const sourceText = isUsd
-              ? formatContractAmount(val, "USD")
-              : formatRupiah(val);
+            const convertedText = formatRupiah(Math.round(val * effectiveKurs));
+            const sourceText = formatContractAmount(val, "USD");
             return (
               <div
                 key={entry.label}
@@ -114,10 +93,7 @@ export const RateCurrencyConverterBox = ({
                 <span className="text-[10px] text-slate-500 font-medium">
                   {entry.label} ({sourceText})
                 </span>
-                <span
-                  className={`font-mono font-bold text-xs ${
-                    isUsd ? "text-blue-700" : "text-emerald-700"
-                  }`}>
+                <span className="font-mono font-bold text-xs text-blue-700">
                   ≈ {convertedText}
                 </span>
               </div>

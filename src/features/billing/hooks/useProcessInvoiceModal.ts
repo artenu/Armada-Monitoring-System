@@ -7,17 +7,22 @@ import {
 } from "react";
 import type { AxiosError } from "axios";
 import type { ProcessInvoiceModalProps } from "@/types";
-import type {
-  CreateOrderInvoicePayload,
-  InvoiceDetail,
-  InvoiceNumberCheckResult,
-} from "@/types/finance/financeTypes";
-import { billingService } from "@/features/billing/services/billing-service";
+import type { CreateOrderInvoicePayload } from "@/types/finance/financeTypes";
+import {
+  useOrderInvoicesQuery,
+  useCheckInvoiceNumberQuery,
+  useCreateOrderInvoiceMutation,
+  useMarkInvoiceReceivedMutation,
+  useConfirmInvoicePaymentMutation,
+  useCancelInvoiceMutation,
+} from "@/features/billing/hooks/useBillingQueries";
 import { toast } from "@/stores/toast-store";
 import { getErrorMessage } from "@/utils/error";
 import {
   calculatePnbp,
   getContractRateByCustomerAndService,
+  resolvePbmTieredRate,
+  resolvePnbpTargetPort,
 } from "@/data/pricing-data";
 import {
   isPbmService,
@@ -31,6 +36,7 @@ import { fetchLiveUsdToIdr } from "@/lib/exchange-rate";
 import { getAutoPrivateJettyMatch } from "@/features/jobs/utils/create-order-modal-utils";
 import { buildDefaultInvoiceNo } from "@/features/billing/utils/billing-utils";
 import {
+  buildCustomsInvoiceLineItems,
   calculateCustomsInvoiceFees,
   calculateFenderMooringInvoiceFees,
   calculateRkbmInvoiceFee,
@@ -45,15 +51,16 @@ export const useProcessInvoiceModal = ({
   // 1. Tonase Acuan (DSR Final atau Estimasi)
   const tonase = order.finalDsr || order.estimatedTonnage || 0;
 
-  // 2. Deteksi Tarif Kontrak Customer Presisi
-  const location = useMemo(() => {
-    const polLower = (order.pol || "").toLowerCase();
-    const podLower = (order.pod || "").toLowerCase();
-    if (polLower.includes("jawa") || podLower.includes("jawa")) {
-      return "Muara Jawa";
-    }
-    return order.pol || "Muara Berau";
-  }, [order.pol, order.pod]);
+  // 2. Deteksi Tarif Kontrak & Lokasi PNBP Customer Presisi (utamakan POD, fallback POL / Lokasi Kegiatan)
+  const location = useMemo(
+    () =>
+      resolvePnbpTargetPort({
+        pod: order.pod,
+        pol: order.pol,
+        kegiatanLokasi: order.kegiatanLokasi,
+      }) || "-",
+    [order.pod, order.pol, order.kegiatanLokasi],
+  );
 
   const isPbm = isPbmService(order.service);
   const isRkbm = isRkbmService(order.service);
@@ -72,11 +79,27 @@ export const useProcessInvoiceModal = ({
     );
   }, [isFenderMooring, order.customer, order.service, order.kegiatanLokasi, order.pol]);
 
-  const isPbmEkspor = isPbm && order.activityType === "Ekspor";
-  const isUsdContract = contract?.currency === "USD";
+  const resolvedPbmTier = useMemo(() => {
+    if (!isPbm || order.rateType === "Spot") {
+      return null;
+    }
+    return resolvePbmTieredRate({
+      contract,
+      activityType: order.activityType,
+      tonnage: tonase,
+    });
+  }, [isPbm, order.rateType, contract, order.activityType, tonase]);
 
-  // State Kurs Final & Skema USD (mendukung kontrak USD maupun Ekspor USD 0,75/MT x Kurs Final)
+  const isPbmEkspor = resolvedPbmTier
+    ? resolvedPbmTier.currency === "USD"
+    : isPbm && order.activityType === "Ekspor";
+  const isUsdContract = resolvedPbmTier
+    ? resolvedPbmTier.currency === "USD"
+    : contract?.currency === "USD";
+
+  // State Kurs Final & Skema USD (mendukung kontrak USD, Ekspor/Impor bertingkat, maupun Ekspor USD/MT x Kurs Final)
   const defaultUsdRate =
+    (resolvedPbmTier?.currency === "USD" ? resolvedPbmTier.rate : undefined) ??
     (isUsdContract ? contract?.pbmRatePerTon : undefined) ??
     contract?.pbmEksporUsdPerTon ??
     (isPbmEkspor ? 0.75 : 0);
@@ -116,19 +139,22 @@ export const useProcessInvoiceModal = ({
     };
   }, [isUsdContract, order.kursFinal, contract?.usdExchangeRate]);
   const kursFinal = useMemo(() => {
+    if (!isPbmEkspor) {
+      return 0;
+    }
     const parsed = Number(kursFinalInput);
     return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
-  }, [kursFinalInput]);
-  const pbmUsdRatePerTon = order.pbmUsdRatePerTon ?? (defaultUsdRate || 0.75);
+  }, [isPbmEkspor, kursFinalInput]);
+  const pbmUsdRatePerTon =
+    resolvedPbmTier?.currency === "USD"
+      ? resolvedPbmTier.rate
+      : order.pbmUsdRatePerTon ?? (defaultUsdRate || 0.75);
 
   // 3. Kalkulasi Otomatis di Belakang Layar (Tanpa Input Manual)
-  // A. Tarif Satuan PBM (mendukung Ekspor USD 0,75/MT x Kurs Final & Lokal IDR/MT)
+  // A. Tarif Satuan PBM (mendukung bertingkat Geared Intl/Domestik, Ekspor USD x Kurs Final & Lokal IDR/MT)
   const ratePerTon = useMemo(() => {
     if (!isPbm) {
       return 0;
-    }
-    if (isPbmEkspor && kursFinal > 0) {
-      return Math.round(kursFinal * pbmUsdRatePerTon);
     }
     if (order.rateType === "Spot") {
       if (order.spotRatePerTon) {
@@ -137,6 +163,12 @@ export const useProcessInvoiceModal = ({
       if (order.customRatePerTon) {
         return order.customRatePerTon;
       }
+    }
+    if (isPbmEkspor && kursFinal > 0) {
+      return Math.round(kursFinal * pbmUsdRatePerTon);
+    }
+    if (resolvedPbmTier && resolvedPbmTier.currency === "IDR") {
+      return resolvedPbmTier.rate;
     }
     // Jika BUP PTB di Muara Berau -> Rp 11.000 / MT sesuai MOM 11 Nov 2026
     if (order.customer.includes("PTB") || order.customer.includes("BUP")) {
@@ -151,6 +183,7 @@ export const useProcessInvoiceModal = ({
     isPbmEkspor,
     kursFinal,
     pbmUsdRatePerTon,
+    resolvedPbmTier,
     order.rateType,
     order.spotRatePerTon,
     order.customRatePerTon,
@@ -215,13 +248,23 @@ export const useProcessInvoiceModal = ({
     return calculateRkbmInvoiceFee(order, contract, tonase);
   }, [isRkbm, order, contract, tonase]);
 
-  // D. Fee Kepabeanan & COO (Mendukung Kontrak per Lokasi & Satuan /MT, /Document, /Lumpsum)
-  const { kepabeananFee, cooFee } = useMemo(() => {
+  // D. Fee Kepabeanan & COO (Mendukung Kontrak per Lokasi & Satuan /MT, /Document × Qty Dokumen, /Lumpsum)
+  const customsCalc = useMemo(() => {
     if (!isCustoms) {
-      return { kepabeananFee: 0, cooFee: 0 };
+      return {
+        kepabeananFee: 0,
+        cooFee: 0,
+        docQty: 1,
+        unit: "/Document",
+        cooUnit: "/Document",
+        kepabeananUnitPrice: 0,
+        cooUnitPrice: 0,
+        isMissingContractRate: false,
+      };
     }
     return calculateCustomsInvoiceFees(order, contract, tonase);
   }, [isCustoms, order, contract, tonase]);
+  const { kepabeananFee, cooFee } = customsCalc;
 
   // Fee Fender & Mooring (Acuan Invoice GSB -> Zadin: Fender Rp 500/MT, Mooring Rp 400/MT)
   const zadinFenderContract = useMemo(() => {
@@ -308,7 +351,8 @@ export const useProcessInvoiceModal = ({
     autoPrivateMatch.isAutoPrivate ||
     order.customer.toUpperCase().includes("PTB");
   const isJettyCep = Boolean(
-    order.pol?.toLowerCase().includes("jetty cep") ||
+    order.pod?.toLowerCase().includes("jetty cep") ||
+      order.pol?.toLowerCase().includes("jetty cep") ||
       order.kegiatanLokasi?.toLowerCase().includes("jetty cep") ||
       (isPbm &&
         (order.customer.toUpperCase().includes("CEP") ||
@@ -318,6 +362,7 @@ export const useProcessInvoiceModal = ({
   const pnbpCalc = useMemo(() => {
     if (!isPbm || isPnbpGratis) {
       return {
+        hasMasterRate: true,
         rateBarang: 0,
         pnbpBarang: 0,
         ratePengawasan: 0,
@@ -400,78 +445,66 @@ export const useProcessInvoiceModal = ({
   ]);
 
   const [billTo, setBillTo] = useState<string>(order.customer);
-  const [invoiceNo, setInvoiceNo] = useState<string>(suggestedInvoiceNo);
+  const [invoiceNo, setInvoiceNo] = useState<string>("");
+  const [debouncedInvoiceNo, setDebouncedInvoiceNo] = useState<string>("");
   const [invoiceDate, setInvoiceDate] = useState<string>(defaultInvoiceDate);
   const [dueDate, setDueDate] = useState<string>(defaultDueDate);
-  const [invoiceNoError, setInvoiceNoError] = useState<string | null>(null);
-  const [invoiceNoCheck, setInvoiceNoCheck] = useState<
-    (InvoiceNumberCheckResult & { checking?: boolean }) | null
+  const [submitInvoiceNoError, setSubmitInvoiceNoError] = useState<
+    string | null
   >(null);
-
-  // Daftar Invoice Multi-Pihak milik order ini
-  const [orderInvoices, setOrderInvoices] = useState<InvoiceDetail[]>([]);
-  const [isLoadingInvoices, setIsLoadingInvoices] = useState<boolean>(true);
   const [invoiceActionId, setInvoiceActionId] = useState<string | null>(null);
 
-  useEffect(() => {
-    let active = true;
-    void billingService
-      .getOrderInvoices(order.id)
-      .then((list) => {
-        if (active) {
-          setOrderInvoices(list);
-        }
-      })
-      .catch(() => {
-        // Fallback: jika endpoint belum tersedia atau order baru, kosongkan saja
-      })
-      .finally(() => {
-        if (active) {
-          setIsLoadingInvoices(false);
-        }
-      });
-    return () => {
-      active = false;
-    };
-  }, [order.id]);
+  // Daftar Invoice Multi-Pihak milik order ini via TanStack Query
+  const { data: orderInvoices = [], isLoading: isLoadingInvoices } =
+    useOrderInvoicesQuery(order.id);
+  const createInvoiceMutation = useCreateOrderInvoiceMutation(order.id);
+  const markReceivedMutation = useMarkInvoiceReceivedMutation(order.id);
+  const confirmPaymentMutation = useConfirmInvoicePaymentMutation(order.id);
+  const cancelInvoiceMutation = useCancelInvoiceMutation(order.id);
 
-  // Validasi nomor invoice manual secara live saat mengetik (GET /billing/invoices/check-number)
+  // Debounce input nomor invoice lalu validasi via TanStack Query (GET /billing/invoices/check-number)
   useEffect(() => {
     const trimmed = invoiceNo.trim();
-    if (!trimmed) {
-      return;
-    }
-    let active = true;
     const timer = window.setTimeout(() => {
-      setInvoiceNoCheck((prev) => ({
-        available: prev?.available ?? true,
-        message: "Memeriksa nomor invoice...",
-        checking: true,
-      }));
-      void billingService
-        .checkInvoiceNumber(trimmed)
-        .then((res) => {
-          if (!active) {
-            return;
-          }
-          setInvoiceNoCheck({ ...res, checking: false });
-          if (!res.available) {
-            setInvoiceNoError(res.message);
-          } else {
-            setInvoiceNoError(null);
-          }
-        })
-        .catch(() => {
-          if (active) {
-            setInvoiceNoCheck(null);
-          }
-        });
+      setDebouncedInvoiceNo(trimmed);
     }, 350);
     return () => {
-      active = false;
       window.clearTimeout(timer);
     };
   }, [invoiceNo]);
+
+  const checkNoQuery = useCheckInvoiceNumberQuery(debouncedInvoiceNo);
+
+  const invoiceNoCheck = useMemo(() => {
+    const trimmed = invoiceNo.trim();
+    if (!trimmed) {
+      return null;
+    }
+    if (trimmed !== debouncedInvoiceNo || checkNoQuery.isFetching) {
+      return {
+        available: true,
+        message: "Memeriksa nomor invoice...",
+        checking: true,
+      };
+    }
+    if (!checkNoQuery.data) {
+      return null;
+    }
+    return { ...checkNoQuery.data, checking: false };
+  }, [invoiceNo, debouncedInvoiceNo, checkNoQuery.isFetching, checkNoQuery.data]);
+
+  const invoiceNoError =
+    submitInvoiceNoError ??
+    (invoiceNoCheck && !invoiceNoCheck.checking && !invoiceNoCheck.available
+      ? invoiceNoCheck.message
+      : null);
+
+  const handleInvoiceNoChange = (val: string) => {
+    setInvoiceNo(val);
+    if (submitInvoiceNoError) {
+      setSubmitInvoiceNoError(null);
+    }
+  };
 
   // State Berkas Invoice yang Diunggah
   const [invoiceFile, setInvoiceFile] = useState<File | null>(null);
@@ -482,9 +515,12 @@ export const useProcessInvoiceModal = ({
     order.invoiceDocName || "",
   );
 
+  const [invoiceFileError, setInvoiceFileError] = useState<string | null>(null);
+
   const handleInvoiceFileChange = (file: File | null) => {
     setInvoiceFile(file);
     if (file) {
+      setInvoiceFileError(null);
       setInvoiceDocName(file.name);
       return;
     }
@@ -508,13 +544,10 @@ export const useProcessInvoiceModal = ({
   const handleInvoiceReceived = async (invoiceId: string) => {
     setInvoiceActionId(invoiceId);
     try {
-      const updated = await billingService.markInvoiceAsReceived(
+      const updated = await markReceivedMutation.mutateAsync({
         invoiceId,
-        new Date().toISOString().split("T")[0],
-      );
-      setOrderInvoices((prev) =>
-        prev.map((inv) => (inv.id === invoiceId ? updated : inv)),
-      );
+        receivedDate: new Date().toISOString().split("T")[0],
+      });
       toast.success(`Invoice ${updated.invoiceNo} ditandai Diterima.`);
       await onOrderUpdated?.();
     } catch (err) {
@@ -531,13 +564,11 @@ export const useProcessInvoiceModal = ({
   ) => {
     setInvoiceActionId(invoiceId);
     try {
-      const updated = await billingService.confirmInvoicePayment(invoiceId, {
+      const updated = await confirmPaymentMutation.mutateAsync({
+        invoiceId,
         paymentDate: paidDate,
         paymentNotes: notes,
       });
-      setOrderInvoices((prev) =>
-        prev.map((inv) => (inv.id === invoiceId ? updated : inv)),
-      );
       toast.success(`Invoice ${updated.invoiceNo} ditandai Lunas.`);
       await onOrderUpdated?.();
     } catch (err) {
@@ -554,13 +585,10 @@ export const useProcessInvoiceModal = ({
     }
     setInvoiceActionId(invoiceId);
     try {
-      const updated = await billingService.cancelInvoice(
+      const updated = await cancelInvoiceMutation.mutateAsync({
         invoiceId,
-        reason.trim(),
-      );
-      setOrderInvoices((prev) =>
-        prev.map((inv) => (inv.id === invoiceId ? updated : inv)),
-      );
+        reason: reason.trim(),
+      });
       toast.success(
         `Invoice ${updated.invoiceNo} dibatalkan. Nomornya kini bisa digunakan kembali.`,
       );
@@ -581,17 +609,32 @@ export const useProcessInvoiceModal = ({
 
     const trimmedNo = invoiceNo.trim();
     if (!trimmedNo) {
-      setInvoiceNoError("Nomor invoice wajib diisi.");
+      setSubmitInvoiceNoError("Nomor invoice wajib diisi.");
       return;
     }
     if (invoiceNoCheck && !invoiceNoCheck.checking && !invoiceNoCheck.available) {
-      setInvoiceNoError(invoiceNoCheck.message);
+      setSubmitInvoiceNoError(invoiceNoCheck.message);
+      return;
+    }
+    if (!invoiceFile && !order.invoiceDocUrl && !invoiceDocUrl) {
+      setInvoiceFileError(
+        "Unggah dokumen invoice resmi (PDF/gambar) sebelum menerbitkan.",
+      );
+      return;
+    }
+    if (!billTo.trim()) {
+      setSaveError("Nama pihak tertagih (Bill To) wajib diisi.");
+      return;
+    }
+    if (!invoiceDate) {
+      setSaveError("Tanggal terbit invoice wajib diisi.");
       return;
     }
 
     setIsSaving(true);
     setSaveError(null);
-    setInvoiceNoError(null);
+    setSubmitInvoiceNoError(null);
+    setInvoiceFileError(null);
 
     let invoiceDoc: { name?: string; url?: string };
     try {
@@ -608,6 +651,9 @@ export const useProcessInvoiceModal = ({
     }
 
     const billToName = billTo.trim() || order.customer;
+    const customsLineItems = isCustoms
+      ? buildCustomsInvoiceLineItems(customsCalc, Boolean(order.includeCoo), tonase)
+      : [];
     const createPayload: CreateOrderInvoicePayload = {
       invoiceNo: trimmedNo,
       invoiceDate,
@@ -615,6 +661,7 @@ export const useProcessInvoiceModal = ({
       billTo: billToName,
       billedToAddress: customerInfo?.alamat || undefined,
       invoiceTerms,
+      ...(customsLineItems.length > 0 ? { items: customsLineItems } : {}),
       itemDescription: `${order.service} (${tonase.toLocaleString("id-ID")} MT)`,
       subtotal: effectiveSubtotalJasa,
       includePph23,
@@ -640,18 +687,15 @@ export const useProcessInvoiceModal = ({
     };
 
     try {
-      let created = await billingService.createOrderInvoice(
-        order.id,
-        createPayload,
-      );
+      let created = await createInvoiceMutation.mutateAsync(createPayload);
       if (markAsPaidNow) {
-        created = await billingService.confirmInvoicePayment(created.id, {
+        created = await confirmPaymentMutation.mutateAsync({
+          invoiceId: created.id,
           paymentDate:
             paymentDate || new Date().toISOString().split("T")[0],
           paymentNotes,
         });
       }
-      setOrderInvoices((prev) => [...prev, created]);
       toast.success(
         markAsPaidNow
           ? `Invoice ${created.invoiceNo} (${created.billTo}) terbit & tercatat Lunas.`
@@ -691,8 +735,11 @@ export const useProcessInvoiceModal = ({
       const errData = axiosErr?.response?.data;
       const fieldErr = errData?.errors?.[0];
       if (fieldErr?.field === "invoiceNo") {
-        const msg = fieldErr.message || errData?.message || "Nomor invoice sudah terpakai.";
-        setInvoiceNoError(msg);
+        const msg =
+          fieldErr.message ||
+          errData?.message ||
+          "Nomor invoice sudah terpakai.";
+        setSubmitInvoiceNoError(msg);
         setSaveError(msg);
       } else {
         setSaveError(
@@ -736,10 +783,11 @@ export const useProcessInvoiceModal = ({
     totalJasaNetto,
     billTo,
     setBillTo,
+    suggestedInvoiceNo,
     invoiceNo,
-    setInvoiceNo,
+    setInvoiceNo: handleInvoiceNoChange,
     invoiceNoError,
-    invoiceNoCheck: invoiceNo.trim() ? invoiceNoCheck : null,
+    invoiceNoCheck,
     invoiceDate,
     setInvoiceDate,
     dueDate,
@@ -752,6 +800,7 @@ export const useProcessInvoiceModal = ({
     handleInvoicePaid,
     handleCancelInvoice,
     invoiceFile,
+    invoiceFileError,
     invoiceDocUrl,
     invoiceDocName,
     handleInvoiceFileChange,
@@ -766,6 +815,10 @@ export const useProcessInvoiceModal = ({
     rkbmFee,
     kepabeananFee,
     cooFee,
+    customsDocQty: customsCalc.docQty,
+    customsUnit: customsCalc.unit,
+    customsCooUnit: customsCalc.cooUnit,
+    isCustomsContractMissing: customsCalc.isMissingContractRate,
     subtotalJasa: effectiveSubtotalJasa,
     autoSubtotalJasa: subtotalJasa,
     ppn,
