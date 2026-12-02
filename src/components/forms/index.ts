@@ -5,3 +5,5 @@ export * from "./Checkbox";
 export * from "./DateInput";
 export * from "./SearchInput";
 export * from "./SearchableSelect";
+export * from "./Radio";
+export * from "./FileUpload";

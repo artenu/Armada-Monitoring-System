@@ -1,5 +1,15 @@
-import type { OrderItem, JobStats } from "@/types";
-import type { OrderFormData } from "../schema/order-schema";
+import type { OrderItem, JobStats, CreateOrderModalFiles } from "@/types";
+import { nextSequentialId } from "@/utils/id";
+import { getContractRateByCustomerAndService } from "@/data/pricing-data";
+import { readMasterStore } from "@/data/master-storage";
+import {
+  isFenderMooringService,
+  isPbmService,
+  isRkbmService,
+  isCustomsService,
+} from "@/data/service-constants";
+import type { OrderFormData } from "@/features/jobs/schema/order-schema";
+import { getAutoPrivateJettyMatch } from "@/features/jobs/utils/create-order-modal-utils";
 
 /**
  * 1. Hitung 4 Metrik KPI Cepat Divisi Sales
@@ -22,7 +32,9 @@ export const filterJobs = (
   orders: OrderItem[],
   searchQuery: string,
 ): OrderItem[] => {
-  if (!searchQuery.trim()) {return orders;}
+  if (!searchQuery.trim()) {
+    return orders;
+  }
   const q = searchQuery.toLowerCase();
 
   return orders.filter(
@@ -37,41 +49,189 @@ export const filterJobs = (
 /**
  * 3. Builder pembuatan payload OrderItem baru dari Form Modal
  */
-export const buildNewOrder = (
-  data: OrderFormData,
-  files: {
-    spDocName?: string;
-    spDocUrl?: string;
-    rkbmDocName?: string;
-    rkbmDocUrl?: string;
-    rkbmBongkarDocName?: string;
-    rkbmBongkarDocUrl?: string;
-    rkbmSuratPenunjukanDocName?: string;
-    rkbmSuratPenunjukanDocUrl?: string;
-    rkbmSuratPermohonanDocName?: string;
-    rkbmSuratPermohonanDocUrl?: string;
-    rkbmSuratPernyataanDocName?: string;
-    rkbmSuratPernyataanDocUrl?: string;
-  },
-  orderCount: number,
-): OrderItem => {
-  const armadaName =
-    data.tugBoat && data.bargeNomination
-      ? `${data.tugBoat} / ${data.bargeNomination}`
-      : data.tugBoat || data.bargeNomination || "Menunggu Plotting Tongkang";
+export const formatArmadaNomination = (
+  tugBoat?: string,
+  bargeNomination?: string,
+): string => {
+  const tugs = (tugBoat || "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const barges = (bargeNomination || "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  if (tugs.length > 1 || barges.length > 1) {
+    const count = Math.max(tugs.length, barges.length);
+    return (
+      Array.from({ length: count }, (_, idx) => {
+        const tug = tugs[idx];
+        const barge = barges[idx];
+        return tug && barge ? `${tug} / ${barge}` : tug || barge || "";
+      })
+        .filter(Boolean)
+        .join(", ") || "Menunggu Plotting Tongkang"
+    );
+  }
+
+  return tugBoat && bargeNomination
+    ? `${tugBoat} / ${bargeNomination}`
+    : tugBoat || bargeNomination || "Menunggu Plotting Tongkang";
+};
+
+const parseOptionalNumber = (raw?: string): number | undefined => {
+  if (!raw || !raw.trim()) {
+    return undefined;
+  }
+  const num = Number(raw);
+  return Number.isFinite(num) ? num : undefined;
+};
+
+export const resolveOrderRouteAndLocation = ({
+  service,
+  pol,
+  pod,
+  kegiatanLokasi,
+  customsTransportMode,
+  vessel,
+}: {
+  service: string;
+  pol?: string;
+  pod?: string;
+  kegiatanLokasi?: string;
+  customsTransportMode?: string;
+  vessel?: string;
+}) => {
+  const isFenderMooring = isFenderMooringService(service);
+  const isPbm = isPbmService(service);
+  const isCustoms = isCustomsService(service);
+  const resolvedMode = customsTransportMode || (vessel ? "Vessel" : "Tongkang");
+  const isCustomsTongkang = isCustoms && resolvedMode !== "Vessel";
+
+  const resolvedPol = isFenderMooring || isCustomsTongkang ? "-" : pol || "-";
+  const resolvedPod =
+    isFenderMooring || isCustomsTongkang
+      ? "-"
+      : isCustoms || isPbm
+        ? pol || "-"
+        : pod || "-";
+  const resolvedDropPoint = isFenderMooring
+    ? "Area STS"
+    : isCustomsTongkang
+      ? "Via Tongkang"
+      : isCustoms || isPbm
+        ? pol || (isCustoms ? "Via Vessel" : "-")
+        : `${resolvedPol} → ${resolvedPod}`;
+  const resolvedKegiatanLokasi = isFenderMooring
+    ? undefined
+    : isPbm
+      ? pol && pol !== "-"
+        ? pol.trim()
+        : kegiatanLokasi?.trim() || undefined
+      : kegiatanLokasi?.trim() || (pol && pol !== "-" ? pol.trim() : undefined);
 
   return {
-    id: `JOB-2026-${String(orderCount + 1).padStart(3, "0")}`,
-    rkbmNo: "-",
+    isFenderMooring,
+    isPbm,
+    isCustoms,
+    resolvedPol,
+    resolvedPod,
+    resolvedDropPoint,
+    resolvedKegiatanLokasi,
+  };
+};
+
+export const buildNewOrder = (
+  data: OrderFormData,
+  files: CreateOrderModalFiles,
+  existingOrderIds: string[],
+): OrderItem => {
+  const {
+    isFenderMooring,
+    resolvedPol,
+    resolvedPod,
+    resolvedDropPoint,
+    resolvedKegiatanLokasi,
+  } = resolveOrderRouteAndLocation({
+    service: data.service,
+    pol: data.pol,
+    pod: data.pod,
+    kegiatanLokasi: data.kegiatanLokasi,
+    customsTransportMode: data.customsTransportMode,
+    vessel: data.vessel,
+  });
+
+  const usesBargeArmada =
+    isRkbmService(data.service) ||
+    (isCustomsService(data.service) && data.customsTransportMode !== "Vessel");
+  const armadaName =
+    isFenderMooring || !usesBargeArmada
+      ? "-"
+      : formatArmadaNomination(data.tugBoat, data.bargeNomination);
+
+  // Lookup Kontrak Aktif Ketat Sesuai Customer + Layanan + Lokasi (PBM langsung mengacu ke POL/POD)
+  const contract = getContractRateByCustomerAndService(
+    data.customer,
+    data.service,
+    resolvedKegiatanLokasi,
+  );
+
+  const autoPrivateMatch = getAutoPrivateJettyMatch(
+    data.endUser,
+    resolvedPol,
+    data.kegiatanLokasi,
+    readMasterStore().customer || [],
+    data.pod,
+  );
+  const resolvedPolJettyType = (
+    autoPrivateMatch.isAutoPrivate ? "Private" : data.polJettyType || "Private"
+  ) as "Private" | "Public";
+
+  const isSpot = data.rateType === "Spot";
+  const isRkbm = isRkbmService(data.service);
+  const isSingleRkbmMuat =
+    isRkbm && data.rkbmType !== "Bongkar" && data.rkbmType !== "Muat & Bongkar";
+  const isSingleRkbmBongkar = isRkbm && data.rkbmType === "Bongkar";
+  const spotPerTon = parseOptionalNumber(data.spotRatePerTon);
+  const spotPerDocRate = parseOptionalNumber(data.spotRatePerDoc);
+  const muatDocQty =
+    Number(
+      data.rkbmMuatDocQty || (isSingleRkbmMuat ? data.spotDocQty : undefined),
+    ) || 1;
+  const bongkarDocQty =
+    Number(
+      data.rkbmBongkarDocQty ||
+        (isSingleRkbmBongkar ? data.spotDocQty : undefined),
+    ) || 1;
+  const spotLumpsumRate = parseOptionalNumber(data.spotRateLumpsum);
+  const spotLumpsumTotal = spotLumpsumRate
+    ? spotLumpsumRate * (Number(data.spotLumpsumQty) || 1)
+    : undefined;
+
+  return {
+    // ID berdasarkan nomor terbesar tahun berjalan (aman walau ada order yang dihapus)
+    id: nextSequentialId(existingOrderIds, `JOB-${new Date().getFullYear()}-`),
     vessel: data.vessel || "",
-    tugBoat: data.tugBoat,
+    tugBoat: isFenderMooring ? undefined : data.tugBoat,
     bargeNomination: armadaName,
     shipmentType: data.shipmentType || "Batu Bara",
     customer: data.customer,
     endUser: data.endUser || "-",
-    activityType: (data.activityType || "Domestik") as "Ekspor" | "Domestik" | "Impor",
+    activityType: (data.activityType || "Domestik") as
+      | "Ekspor"
+      | "Domestik"
+      | "Impor",
     service: data.service,
-    rkbmType: (data.rkbmType || "Muat") as "Bongkar" | "Muat",
+    rkbmType: (data.rkbmType || "Muat / Bongkar") as
+      | "Muat / Bongkar"
+      | "Muat & Bongkar"
+      | "Bongkar"
+      | "Muat",
+    spDocName: files.spDocName,
+    spDocUrl: files.spDocUrl,
+    siDocName: files.siDocName || files.spDocName,
+    siDocUrl: files.siDocUrl || files.spDocUrl,
     rkbmDocName: files.rkbmDocName,
     rkbmDocUrl: files.rkbmDocUrl,
     rkbmBongkarDocName: files.rkbmBongkarDocName,
@@ -83,20 +243,155 @@ export const buildNewOrder = (
     rkbmSuratPernyataanDocName: files.rkbmSuratPernyataanDocName,
     rkbmSuratPernyataanDocUrl: files.rkbmSuratPernyataanDocUrl,
     includeCoo: data.includeCoo,
-    spotRateAmount: data.spotRateAmount ? Number(data.spotRateAmount) : undefined,
-    spDocName: files.spDocName,
-    spDocUrl: files.spDocUrl,
-    pol: data.pol,
-    pod: data.pod,
-    dropPoint: `${data.pol} → ${data.pod}`,
-    polJettyType: data.polJettyType as "Private" | "Public",
-    kegiatanLokasi: data.kegiatanLokasi,
-    rateType: data.rateType as "Contract" | "Spot",
-    customRatePerTon: data.customRatePerTon
-      ? Number(data.customRatePerTon)
+    customsTransportMode:
+      data.customsTransportMode || (data.vessel ? "Vessel" : "Tongkang"),
+    spotRateAmount: data.spotRateAmount
+      ? Number(data.spotRateAmount)
       : undefined,
+    spotRatePerTon: spotPerTon,
+    spotRatePerDoc: data.spotRatePerDoc
+      ? Number(data.spotRatePerDoc)
+      : undefined,
+    spotDocQty: data.spotDocQty ? Number(data.spotDocQty) : undefined,
+    spotRateLumpsum: data.spotRateLumpsum
+      ? Number(data.spotRateLumpsum)
+      : undefined,
+    spotLumpsumQty: data.spotLumpsumQty
+      ? Number(data.spotLumpsumQty)
+      : undefined,
+    pol: resolvedPol,
+    pod: resolvedPod,
+    dropPoint: resolvedDropPoint,
+    polJettyType: resolvedPolJettyType,
+    kegiatanLokasi: resolvedKegiatanLokasi,
+    rateType: data.rateType as "Contract" | "Spot",
+    customRatePerTon: isSpot
+      ? (spotPerTon ??
+        (data.customRatePerTon ? Number(data.customRatePerTon) : undefined))
+      : undefined,
+    rkbmMuatFee:
+      isSpot && data.rkbmMuatFee
+        ? Number(data.rkbmMuatFee)
+        : isSpot && isSingleRkbmMuat && spotPerDocRate
+          ? spotPerDocRate
+          : isSpot
+            ? undefined
+            : resolvedPolJettyType === "Public"
+              ? contract?.rkbmMuatPublicFee
+              : contract?.rkbmMuatPrivateFee,
+    rkbmBongkarFee:
+      isSpot && data.rkbmBongkarFee
+        ? Number(data.rkbmBongkarFee)
+        : isSpot && isSingleRkbmBongkar && spotPerDocRate
+          ? spotPerDocRate
+          : isSpot
+            ? undefined
+            : contract?.rkbmBongkarFee,
+    rkbmMuatChargeUnit:
+      data.rkbmMuatChargeUnit ||
+      (isSingleRkbmMuat ? data.chargeUnit : undefined) ||
+      contract?.rkbmMuatChargeUnit ||
+      data.chargeUnit ||
+      "/MT",
+    rkbmBongkarChargeUnit:
+      data.rkbmBongkarChargeUnit ||
+      (isSingleRkbmBongkar ? data.chargeUnit : undefined) ||
+      contract?.rkbmBongkarChargeUnit ||
+      data.chargeUnit ||
+      "/Document",
+    rkbmMuatPerTon: data.rkbmMuatPerTon
+      ? Number(data.rkbmMuatPerTon)
+      : isSpot && isSingleRkbmMuat && spotPerTon
+        ? spotPerTon
+        : isSpot
+          ? undefined
+          : contract?.rkbmMuatPerTon,
+    rkbmMuatPerDoc: data.rkbmMuatPerDoc
+      ? Number(data.rkbmMuatPerDoc)
+      : isSpot && isSingleRkbmMuat && spotPerDocRate
+        ? spotPerDocRate
+        : isSpot
+          ? undefined
+          : contract?.rkbmMuatPerDoc || contract?.rkbmMuatPublicFee,
+    rkbmMuatDocQty: muatDocQty,
+    rkbmMuatLumpsum: data.rkbmMuatLumpsum
+      ? Number(data.rkbmMuatLumpsum)
+      : isSpot && isSingleRkbmMuat && spotLumpsumTotal
+        ? spotLumpsumTotal
+        : isSpot
+          ? undefined
+          : contract?.rkbmMuatLumpsum,
+    rkbmBongkarPerTon: data.rkbmBongkarPerTon
+      ? Number(data.rkbmBongkarPerTon)
+      : isSpot && isSingleRkbmBongkar && spotPerTon
+        ? spotPerTon
+        : isSpot
+          ? undefined
+          : contract?.rkbmBongkarPerTon,
+    rkbmBongkarPerDoc: data.rkbmBongkarPerDoc
+      ? Number(data.rkbmBongkarPerDoc)
+      : isSpot && isSingleRkbmBongkar && spotPerDocRate
+        ? spotPerDocRate
+        : isSpot
+          ? undefined
+          : contract?.rkbmBongkarPerDoc || contract?.rkbmBongkarFee,
+    rkbmBongkarDocQty: bongkarDocQty,
+    rkbmBongkarLumpsum: data.rkbmBongkarLumpsum
+      ? Number(data.rkbmBongkarLumpsum)
+      : isSpot && isSingleRkbmBongkar && spotLumpsumTotal
+        ? spotLumpsumTotal
+        : isSpot
+          ? undefined
+          : contract?.rkbmBongkarLumpsum,
+    // Integrasi Master Kontrak ke Order Baru
+    contractNo: data.rateType === "Contract" ? contract?.contractNo : undefined,
+    // Integrasi Satuan Charge dari Form atau Kontrak
+    chargeUnit:
+      data.chargeUnit ||
+      contract?.chargeUnit ||
+      contract?.contractBasis ||
+      "/MT",
+    // Jasa Fender & Mooring (hanya diisi untuk LAYANAN JASA FENDER & MOORING -> PT ZADIN)
+    fenderFee: !isFenderMooringService(data.service)
+      ? undefined
+      : data.fenderMooringType === "Mooring"
+        ? 0
+        : data.rateType === "Spot" && data.fenderFee
+          ? Number(data.fenderFee)
+          : (contract?.fenderFee ?? 500),
+    mooringFee: !isFenderMooringService(data.service)
+      ? undefined
+      : data.fenderMooringType === "Fender"
+        ? 0
+        : data.rateType === "Spot" && data.mooringFee
+          ? Number(data.mooringFee)
+          : (contract?.mooringFee ?? 400),
+    fenderMooringFee: !isFenderMooringService(data.service)
+      ? undefined
+      : data.fenderMooringType === "Fender"
+        ? data.rateType === "Spot" && data.fenderFee
+          ? Number(data.fenderFee)
+          : (contract?.fenderFee ?? 500)
+        : data.fenderMooringType === "Mooring"
+          ? data.rateType === "Spot" && data.mooringFee
+            ? Number(data.mooringFee)
+            : (contract?.mooringFee ?? 400)
+          : data.rateType === "Spot"
+            ? Number(data.fenderFee || 0) + Number(data.mooringFee || 0) ||
+              undefined
+            : (contract?.fenderFee ?? 500) + (contract?.mooringFee ?? 400) ||
+              contract?.fenderMooringFee,
+    kepabeananFee:
+      data.rateType === "Spot" && data.kepabeananFee
+        ? Number(data.kepabeananFee)
+        : contract?.kepabeananFee,
+    cooFee:
+      data.rateType === "Spot" && data.cooFee
+        ? Number(data.cooFee)
+        : contract?.cooFee,
     startDate: data.startDate,
-    estimatedTonnage: Number(data.estimatedTonnage.replace(/\./g, "")) || 0,
+    estimatedTonnage: Number(data.estimatedTonnage?.replace(/\./g, "") || 0),
+    fleetPairs: data.fleetPairs,
     customerPic: data.customerPic,
     notes: data.notes,
     status: "Draft Sales",

@@ -10,38 +10,17 @@ import {
 import { Modal, Button } from "@/components/ui";
 import { Input, Select } from "@/components/forms";
 import type {
-  ManagedUser,
+  UserFormContentProps,
+  UserFormModalProps,
   UserRole,
-  UserInputPayload,
-} from "@/stores/user-store";
+} from "@/types/users/user";
+import { getDefaultDept, USER_ROLE_OPTIONS } from "../utils/user-utils";
 
-interface UserFormModalProps {
-  isOpen: boolean;
-  userToEdit: ManagedUser | null;
-  onClose: () => void;
-  onSave: (payload: UserInputPayload) => void;
-}
-
-interface FormContentProps {
-  userToEdit: ManagedUser | null;
-  onClose: () => void;
-  onSave: (payload: UserInputPayload) => void;
-}
-
-const getDefaultDept = (r: UserRole): string => {
-  switch (r) {
-    case "admin":
-      return "Divisi IT & Manajemen Sistem";
-    case "sales":
-      return "Divisi Komersial & Sales";
-    case "operasional":
-      return "Divisi Operasional Lapangan";
-    case "finance":
-      return "Divisi Keuangan & Billing";
-  }
-};
-
-const UserFormContent = ({ userToEdit, onClose, onSave }: FormContentProps) => {
+const UserFormContent = ({
+  userToEdit,
+  onClose,
+  onSave,
+}: UserFormContentProps) => {
   const isEdit = Boolean(userToEdit);
 
   const [name, setName] = useState(userToEdit?.name || "");
@@ -55,17 +34,51 @@ const UserFormContent = ({ userToEdit, onClose, onSave }: FormContentProps) => {
     userToEdit?.status || "Aktif",
   );
   const [password, setPassword] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<{
+    name?: string;
+    email?: string;
+    password?: string;
+  }>({});
 
   const handleSubmit = (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
+    const nextErrors: { name?: string; email?: string; password?: string } = {};
+    const trimmedName = name.trim();
+    const trimmedEmail = email.trim();
+    const trimmedPassword = password.trim();
 
+    if (!trimmedName) {
+      nextErrors.name = "Nama lengkap staf wajib diisi.";
+    }
+    if (!trimmedEmail) {
+      nextErrors.email = "Alamat email wajib diisi.";
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+      nextErrors.email = "Format email tidak valid.";
+    }
+    if (!isEdit && !trimmedPassword) {
+      nextErrors.password = "Kata sandi wajib diisi.";
+    } else if (trimmedPassword.length > 0 && trimmedPassword.length < 8) {
+      nextErrors.password = "Kata sandi minimal 8 karakter.";
+    }
+
+    if (Object.keys(nextErrors).length > 0) {
+      setFieldErrors(nextErrors);
+      return;
+    }
+
+    setFieldErrors({});
     onSave({
-      name,
-      email,
+      name: trimmedName,
+      email: trimmedEmail,
       role,
       department: department || getDefaultDept(role),
       phone: phone || "-",
       status,
+      ...(trimmedPassword
+        ? {
+            password: trimmedPassword,
+          }
+        : {}),
     });
     onClose();
   };
@@ -81,7 +94,7 @@ const UserFormContent = ({ userToEdit, onClose, onSave }: FormContentProps) => {
           ? `Mengubah hak akses & profil ID: ${userToEdit?.id}`
           : "Daftarkan akun staf baru untuk mengakses sistem ARMADA"
       }>
-      <form onSubmit={handleSubmit} className="p-5 space-y-4">
+      <form noValidate onSubmit={handleSubmit} className="p-5 space-y-4">
         {/* Nama Lengkap */}
         <Input
           label="Nama Lengkap Staf"
@@ -89,7 +102,13 @@ const UserFormContent = ({ userToEdit, onClose, onSave }: FormContentProps) => {
           startIcon={UserIcon}
           placeholder="Contoh: Budi Santoso"
           value={name}
-          onChange={(e) => setName(e.target.value)}
+          error={fieldErrors.name}
+          onChange={(e) => {
+            setName(e.target.value);
+            if (fieldErrors.name) {
+              setFieldErrors((prev) => ({ ...prev, name: undefined }));
+            }
+          }}
         />
 
         {/* Email & No HP */}
@@ -101,7 +120,13 @@ const UserFormContent = ({ userToEdit, onClose, onSave }: FormContentProps) => {
             startIcon={Mail}
             placeholder="nama@gds.co.id"
             value={email}
-            onChange={(e) => setEmail(e.target.value)}
+            error={fieldErrors.email}
+            onChange={(e) => {
+              setEmail(e.target.value);
+              if (fieldErrors.email) {
+                setFieldErrors((prev) => ({ ...prev, email: undefined }));
+              }
+            }}
           />
 
           <Input
@@ -125,12 +150,7 @@ const UserFormContent = ({ userToEdit, onClose, onSave }: FormContentProps) => {
               setRole(newRole);
               setDepartment(getDefaultDept(newRole));
             }}
-            options={[
-              { label: "Admin System", value: "admin" },
-              { label: "Sales & Komersial", value: "sales" },
-              { label: "Operasional & RKBM", value: "operasional" },
-              { label: "Finance & Billing", value: "finance" },
-            ]}
+            options={USER_ROLE_OPTIONS}
           />
 
           <Select
@@ -164,10 +184,17 @@ const UserFormContent = ({ userToEdit, onClose, onSave }: FormContentProps) => {
           }
           type="password"
           required={!isEdit}
+          minLength={!isEdit || password.trim().length > 0 ? 8 : undefined}
           startIcon={KeyRound}
-          placeholder={isEdit ? "••••••••" : "Minimal 6 karakter"}
+          placeholder={isEdit ? "••••••••" : "Minimal 8 karakter"}
           value={password}
-          onChange={(e) => setPassword(e.target.value)}
+          error={fieldErrors.password}
+          onChange={(e) => {
+            setPassword(e.target.value);
+            if (fieldErrors.password) {
+              setFieldErrors((prev) => ({ ...prev, password: undefined }));
+            }
+          }}
           helperText={
             !isEdit
               ? "Klik ikon mata untuk memastikan kata sandi sudah benar."
@@ -195,7 +222,9 @@ export const UserFormModal = ({
   onClose,
   onSave,
 }: UserFormModalProps) => {
-  if (!isOpen) {return null;}
+  if (!isOpen) {
+    return null;
+  }
 
   return (
     <UserFormContent

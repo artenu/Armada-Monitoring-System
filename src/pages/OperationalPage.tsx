@@ -51,9 +51,9 @@ export const OperationalPage = () => {
           icon={Ship}
         />
         <KpiCard
-          title="Menunggu Izin RKBM"
-          value={stats.pendingRkbm}
-          subtitle="Belum ada nomor persetujuan KSOP"
+          title="Belum Diproses Ops"
+          value={stats.pending}
+          subtitle="Order baru dari Sales, belum di-update"
           icon={Clock}
           variant="warning"
         />
@@ -87,7 +87,9 @@ export const OperationalPage = () => {
         orders={filteredOrders}
         onUpdateOps={setSelectedOrderForRkbm}
         onCompleteLoading={setSelectedOrderForComplete}
-        onViewDetail={(id) => navigate(`/jobs/${id}/edit`)}
+        onViewDetail={(id) =>
+          navigate(`/jobs/${id}/edit`, { state: { from: "/operational" } })
+        }
       />
 
       {/* 5. Modal Perizinan RKBM & Plotting Armada */}

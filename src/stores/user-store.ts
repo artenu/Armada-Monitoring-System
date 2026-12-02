@@ -1,15 +1,14 @@
 import { create } from "zustand";
 import { userService } from "@/features/users/services/user-service";
-import { INITIAL_USERS } from "@/data/user-mock";
 import type { UserRole, ManagedUser, UserInputPayload } from "@/types";
 
 export type { UserRole, ManagedUser, UserInputPayload };
-export { INITIAL_USERS };
 
 interface UserState {
   users: ManagedUser[];
   isLoading: boolean;
   fetchUsers: () => Promise<void>;
+  resetUsers: () => void;
   addUser: (payload: UserInputPayload) => Promise<void>;
   updateUser: (id: string, updated: Partial<ManagedUser>) => Promise<void>;
   deleteUser: (id: string) => Promise<void>;
@@ -18,8 +17,10 @@ interface UserState {
 }
 
 export const useUserStore = create<UserState>((set, get) => ({
-  users: INITIAL_USERS,
+  users: [],
   isLoading: false,
+
+  resetUsers: () => set({ users: [], isLoading: false }),
 
   fetchUsers: async () => {
     set({ isLoading: true });

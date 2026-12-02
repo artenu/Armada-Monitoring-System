@@ -1,63 +1,112 @@
 import { create } from "zustand";
-import type { OrderItem } from "@/types";
+import type {
+  OrderItem,
+  OperationalUpdatePayload,
+  InvoicePayload,
+} from "@/types";
+import { jobsService } from "@/features/jobs/services/jobs-service";
 import {
-  jobsService,
-  getLocalOrders,
-} from "@/features/jobs/services/jobs-service";
+  operationalService,
+  type CompleteOperationPayload,
+} from "@/features/operational/services/operational-service";
+import { billingService } from "@/features/billing/services/billing-service";
 
 interface OrderState {
   orders: OrderItem[];
   isLoading: boolean;
   fetchOrders: () => Promise<void>;
+  resetOrders: () => void;
+  getOrderById: (id: string) => OrderItem | undefined;
+
+  // Sales
   addOrder: (order: OrderItem) => Promise<void>;
   updateOrder: (id: string, updated: Partial<OrderItem>) => Promise<void>;
   deleteOrder: (id: string) => Promise<void>;
   sendToOperational: (id: string) => Promise<void>;
-  getOrderById: (id: string) => OrderItem | undefined;
+
+  // Operasional
+  saveOperational: (
+    id: string,
+    payload: OperationalUpdatePayload,
+  ) => Promise<void>;
+  completeOperation: (
+    id: string,
+    payload: CompleteOperationPayload,
+  ) => Promise<void>;
+
+  // Finance
+  processInvoice: (id: string, payload: InvoicePayload) => Promise<void>;
+  markAsReceived: (id: string) => Promise<void>;
+  confirmPayment: (
+    id: string,
+    payload: { paymentDate: string; paymentNotes?: string },
+  ) => Promise<void>;
 }
 
-export const useOrderStore = create<OrderState>((set, get) => ({
-  orders: getLocalOrders(),
-  isLoading: false,
-
-  fetchOrders: async () => {
-    set({ isLoading: true });
-    try {
-      const orders = await jobsService.getSalesOrders();
-      set({ orders, isLoading: false });
-    } catch (err) {
-      console.error("Gagal mengambil data order:", err);
-      set({ isLoading: false });
-    }
-  },
-
-  addOrder: async (newOrder) => {
-    const created = await jobsService.createSalesOrder(newOrder);
-    set((state) => ({ orders: [created, ...state.orders] }));
-  },
-
-  updateOrder: async (id, updated) => {
-    const nextOrder = await jobsService.updateSalesOrder(id, updated);
+export const useOrderStore = create<OrderState>((set, get) => {
+  const replaceOrder = (next: OrderItem) =>
     set((state) => ({
-      orders: state.orders.map((o) => (o.id === id ? nextOrder : o)),
+      orders: state.orders.map((o) => (o.id === next.id ? next : o)),
     }));
-  },
 
-  deleteOrder: async (id) => {
-    await jobsService.deleteSalesOrder(id);
-    set((state) => ({
-      orders: state.orders.filter((o) => o.id !== id),
-    }));
-  },
+  return {
+    orders: [],
+    isLoading: false,
 
-  sendToOperational: async (id) => {
-    const nextOrder = await jobsService.sendToOperational(id);
-    set((state) => ({
-      orders: state.orders.map((o) => (o.id === id ? nextOrder : o)),
-    }));
-  },
+    resetOrders: () => set({ orders: [], isLoading: false }),
 
-  getOrderById: (id) => {
-    return get().orders.find((o) => o.id === id);
-  },
-}));
+    fetchOrders: async () => {
+      set({ isLoading: true });
+      try {
+        const orders = await jobsService.getSalesOrders();
+        set({ orders, isLoading: false });
+      } catch (err) {
+        console.error("Gagal mengambil data order:", err);
+        set({ isLoading: false });
+      }
+    },
+
+    getOrderById: (id) => get().orders.find((o) => o.id === id),
+
+    addOrder: async (newOrder) => {
+      const created = await jobsService.createSalesOrder(newOrder);
+      set((state) => ({ orders: [created, ...state.orders] }));
+    },
+
+    updateOrder: async (id, updated) => {
+      replaceOrder(await jobsService.updateSalesOrder(id, updated));
+    },
+
+    deleteOrder: async (id) => {
+      await jobsService.deleteSalesOrder(id);
+      set((state) => ({
+        orders: state.orders.filter((o) => o.id !== id),
+      }));
+    },
+
+    sendToOperational: async (id) => {
+      replaceOrder(await jobsService.sendToOperational(id));
+    },
+
+    saveOperational: async (id, payload) => {
+      replaceOrder(await operationalService.updateOperational(id, payload));
+    },
+
+    completeOperation: async (id, payload) => {
+      replaceOrder(await operationalService.completeOperation(id, payload));
+    },
+
+    processInvoice: async (id, payload) => {
+      replaceOrder(await billingService.processInvoice(id, payload));
+    },
+
+    markAsReceived: async (id) => {
+      const today = new Date().toISOString().split("T")[0];
+      replaceOrder(await billingService.markAsReceived(id, today));
+    },
+
+    confirmPayment: async (id, payload) => {
+      replaceOrder(await billingService.confirmPayment(id, payload));
+    },
+  };
+});

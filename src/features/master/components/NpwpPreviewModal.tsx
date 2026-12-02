@@ -1,17 +1,14 @@
 import { FileText } from "lucide-react";
 import { Modal, DocumentViewer } from "@/components/ui";
-import type { NpwpPreviewData } from "@/types/master/master-data";
-
-interface NpwpPreviewModalProps {
-  previewData: NpwpPreviewData | null;
-  onClose: () => void;
-}
+import type { NpwpPreviewModalProps } from "@/types/master/master-data";
 
 export const NpwpPreviewModal = ({
   previewData,
   onClose,
 }: NpwpPreviewModalProps) => {
-  if (!previewData) {return null;}
+  if (!previewData) {
+    return null;
+  }
 
   return (
     <Modal

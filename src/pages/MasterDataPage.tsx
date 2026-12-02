@@ -5,8 +5,10 @@ import {
   MasterSearchBar,
   MasterItemTable,
   ContractRateTable,
+  PnbpRateTable,
   MasterItemModal,
   ContractRateModal,
+  PnbpRateModal,
   NpwpPreviewModal,
 } from "@/features/master/components";
 
@@ -18,11 +20,14 @@ export const MasterDataPage = () => {
       {/* 1. Header & Aksi Tambah */}
       <MasterHeader
         isTarifTab={master.isTarifTab}
+        isPnbpTab={master.isPnbpTab}
         currentConfig={master.currentConfig}
         onAdd={
-          master.isTarifTab
-            ? master.handleOpenAddContract
-            : master.handleOpenAddModal
+          master.isPnbpTab
+            ? master.handleOpenAddPnbp
+            : master.isTarifTab
+              ? master.handleOpenAddContract
+              : master.handleOpenAddModal
         }
       />
 
@@ -30,6 +35,7 @@ export const MasterDataPage = () => {
       <MasterTabBar
         tabItems={master.tabItems}
         isTarifTab={master.isTarifTab}
+        isPnbpTab={master.isPnbpTab}
         activeTab={master.activeTab}
         onSelectTab={master.handleSelectTab}
         getTabCount={master.getTabCount}
@@ -38,13 +44,20 @@ export const MasterDataPage = () => {
       {/* 3. Bar Pencarian */}
       <MasterSearchBar
         isTarifTab={master.isTarifTab}
+        isPnbpTab={master.isPnbpTab}
         currentConfig={master.currentConfig}
         searchQuery={master.searchQuery}
         onSearchChange={master.setSearchQuery}
       />
 
-      {/* 4. Tabel Master (Tarif Kontrak atau Master Reguler) */}
-      {master.isTarifTab ? (
+      {/* 4. Tabel Master (Tarif PNBP, Tarif Kontrak, atau Master Reguler) */}
+      {master.isPnbpTab ? (
+        <PnbpRateTable
+          rates={master.filteredPnbpRates}
+          onEdit={master.handleOpenEditPnbp}
+          onDelete={master.handleDeletePnbpRate}
+        />
+      ) : master.isTarifTab ? (
         <ContractRateTable
           contracts={master.filteredContracts}
           onEdit={master.handleOpenEditContract}
@@ -71,6 +84,9 @@ export const MasterDataPage = () => {
         onSave={master.handleSaveItem}
         onClose={() => master.setIsModalOpen(false)}
         onPreviewNpwp={master.setPreviewNpwp}
+        isSaving={master.isSavingMaster}
+        nameError={master.masterNameError}
+        saveError={master.masterSaveError}
       />
 
       <ContractRateModal
@@ -81,6 +97,20 @@ export const MasterDataPage = () => {
         onFormChange={master.setContractForm}
         onSave={master.handleSaveContract}
         onClose={() => master.setIsContractModalOpen(false)}
+        isSaving={master.isSavingContract}
+        saveError={master.contractSaveError}
+      />
+
+      <PnbpRateModal
+        isOpen={master.isPnbpModalOpen}
+        editingRate={master.editingPnbpRate}
+        ports={master.portOptions}
+        formData={master.pnbpForm}
+        onFormChange={master.setPnbpForm}
+        onSave={master.handleSavePnbpRate}
+        onClose={() => master.setIsPnbpModalOpen(false)}
+        isSaving={master.isSavingPnbp}
+        saveError={master.pnbpSaveError}
       />
 
       <NpwpPreviewModal

@@ -17,6 +17,7 @@ import {
   Navigation,
   Building2,
   DollarSign,
+  Landmark,
   type LucideIcon,
 } from "lucide-react";
 import { useUiStore } from "@/stores/ui-store";
@@ -37,25 +38,31 @@ const navigationItems: NavItem[] = [
     name: "Job Sales",
     to: "/jobs",
     icon: CalendarDays,
-    roles: ["admin", "sales"],
+    roles: ["admin", "direktur", "sales", "sales_ops"],
   },
   {
     name: "Job Operational",
     to: "/operational",
     icon: Ship,
-    roles: ["admin", "operasional"],
+    roles: ["admin", "direktur", "operasional", "sales_ops"],
+  },
+  {
+    name: "Tracking Lokasi",
+    to: "/tracking-lokasi",
+    icon: MapPin,
+    roles: ["admin", "direktur", "operasional", "sales_ops", "sales"],
   },
   {
     name: "Job Finance",
     to: "/billing",
     icon: Receipt,
-    roles: ["admin", "finance"],
+    roles: ["admin", "direktur", "finance"],
   },
   {
     name: "User Management",
     to: "/users",
     icon: Users,
-    roles: ["admin"],
+    roles: ["admin", "direktur"],
   },
 ];
 
@@ -68,6 +75,8 @@ interface NavChildItem {
 const masterDataChildren: NavChildItem[] = [
   { name: "Customer", to: "/master-data/customer", icon: Users },
   { name: "Tarif Kontrak", to: "/master-data/tarif", icon: DollarSign },
+  { name: "Tarif PNBP", to: "/master-data/pnbp", icon: Landmark },
+  { name: "Mother Vessel", to: "/master-data/vessel", icon: Ship },
   { name: "Tug Boat", to: "/master-data/tug-boat", icon: Anchor },
   { name: "Barge", to: "/master-data/barge", icon: Boxes },
   { name: "Agen Kapal", to: "/master-data/agen", icon: Building2 },
@@ -80,9 +89,11 @@ export const Sidebar = () => {
   const { sidebarOpen, toggleSidebar, setSidebarOpen } = useUiStore();
   const location = useLocation();
   const user = useAuthStore((state) => state.user);
-  // Saring menu utama sesuai peran pengguna
+  // Saring menu utama sesuai peran pengguna (admin & direktur melihat semua halaman)
+  const hasFullAccess = user?.role === "admin" || user?.role === "direktur";
   const visibleNavItems = navigationItems.filter(
-    (item) => !item.roles || (user && item.roles.includes(user.role)),
+    (item) =>
+      !item.roles || hasFullAccess || (user && item.roles.includes(user.role)),
   );
   // 1. Cek apakah user sedang berada di rute /master-data
   const isMasterActive = location.pathname.startsWith("/master-data");
@@ -93,6 +104,7 @@ export const Sidebar = () => {
   // 3. Derived State: jika user pernah klik tombol, ikuti pilihan user.
   // Jika belum, buka otomatis saat rute aktif. (Tanpa useEffect, tanpa re-render beruntun!)
   const isMasterOpen = isManualExpanded ?? isMasterActive;
+  const showMasterChildren = isMasterOpen && sidebarOpen;
 
   const handleNavClick = () => {
     if (window.innerWidth < 1024) {
@@ -168,16 +180,8 @@ export const Sidebar = () => {
         </div>
 
         {/* Kategori Menu & Daftar Navigasi */}
-        <nav className="flex-1 py-5 px-3 space-y-6 overflow-y-auto">
+        <nav className="flex-1 px-3 space-y-6 overflow-y-auto">
           <div>
-            <div
-              className={clsx(
-                "px-3 mb-2.5 text-[11px] font-bold tracking-wider text-slate-500 uppercase",
-                !sidebarOpen && "lg:hidden",
-              )}>
-              Menu Utama
-            </div>
-
             <div className="space-y-1">
               {visibleNavItems.map((item) => {
                 const Icon = item.icon;
@@ -208,10 +212,11 @@ export const Sidebar = () => {
                 );
               })}
             </div>
-            {user?.role === "admin" && (
+            {hasFullAccess && (
               <div className="pt-1">
                 <button
                   type="button"
+                  aria-expanded={isMasterOpen}
                   onClick={() => setIsManualExpanded(!isMasterOpen)}
                   title={!sidebarOpen ? "Master Data" : undefined}
                   className={clsx(
@@ -230,37 +235,55 @@ export const Sidebar = () => {
                   </div>
                   <ChevronDown
                     className={clsx(
-                      "w-4 h-4 transition-transform duration-200",
+                      "w-4 h-4 transition-transform duration-300 ease-in-out",
                       isMasterOpen && "rotate-180",
                       !sidebarOpen && "lg:hidden",
                     )}
                   />
                 </button>
-                {/* Sub-menu Anak (Children) */}
-                {isMasterOpen && sidebarOpen && (
-                  <div className="pl-4 pr-1 py-1 mt-1 space-y-1">
-                    {masterDataChildren.map((child) => {
-                      const ChildIcon = child.icon;
-                      return (
-                        <NavLink
-                          key={child.to}
-                          to={child.to}
-                          onClick={handleNavClick}
-                          className={({ isActive }) =>
-                            clsx(
-                              "flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-medium transition-colors",
-                              isActive
-                                ? "bg-slate-800 text-white font-bold"
-                                : "text-slate-400 hover:text-white hover:bg-slate-900",
-                            )
-                          }>
-                          <ChildIcon className="w-3.5 h-3.5 shrink-0" />
-                          <span>{child.name}</span>
-                        </NavLink>
-                      );
-                    })}
+                {/* Sub-menu Anak (Children) dengan transisi accordion */}
+                <div
+                  aria-hidden={!showMasterChildren}
+                  className={clsx(
+                    "grid transition-all duration-300 ease-in-out",
+                    showMasterChildren
+                      ? "grid-rows-[1fr] opacity-100 mt-1"
+                      : "grid-rows-[0fr] opacity-0 mt-0 pointer-events-none",
+                  )}>
+                  <div className="overflow-hidden">
+                    <div className="pl-4 pr-1 py-1 space-y-1">
+                      {masterDataChildren.map((child, idx) => {
+                        const ChildIcon = child.icon;
+                        return (
+                          <NavLink
+                            key={child.to}
+                            to={child.to}
+                            tabIndex={showMasterChildren ? 0 : -1}
+                            onClick={handleNavClick}
+                            style={{
+                              transitionDelay: showMasterChildren
+                                ? `${idx * 20}ms`
+                                : "0ms",
+                            }}
+                            className={({ isActive }) =>
+                              clsx(
+                                "flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-medium transition-all duration-200",
+                                showMasterChildren
+                                  ? "translate-y-0 opacity-100"
+                                  : "-translate-y-1 opacity-0",
+                                isActive
+                                  ? "bg-slate-800 text-white font-bold"
+                                  : "text-slate-400 hover:text-white hover:bg-slate-900",
+                              )
+                            }>
+                            <ChildIcon className="w-3.5 h-3.5 shrink-0" />
+                            <span>{child.name}</span>
+                          </NavLink>
+                        );
+                      })}
+                    </div>
                   </div>
-                )}
+                </div>
               </div>
             )}
           </div>

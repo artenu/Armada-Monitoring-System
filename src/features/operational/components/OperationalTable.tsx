@@ -1,9 +1,7 @@
 import {
   Ship,
-  FileCheck2,
   Calendar,
   CheckCircle2,
-  Clock,
   MapPin,
   Eye,
   Boxes,
@@ -13,6 +11,7 @@ import {
 import {
   Button,
   Badge,
+  ServiceBadge,
   TableCard,
   Table,
   THead,
@@ -22,7 +21,16 @@ import {
   TD,
   EmptyState,
 } from "@/components/ui";
+import {
+  isCustomsService,
+  isRkbmService,
+} from "@/data/service-constants";
 import type { OperationalTableProps, OrderItem } from "@/types";
+import {
+  getMissingRequiredDocs,
+  getOpsDocBadges,
+  resolveOperationalTableStatus,
+} from "../utils/operational-utils";
 
 export const OperationalTable = ({
   orders,
@@ -39,7 +47,7 @@ export const OperationalTable = ({
             <TH>Mother Vessel</TH>
             <TH>Tug Boat / Barge</TH>
             <TH>Customer & Rute</TH>
-            <TH>No. RKBM KSOP</TH>
+            <TH>Layanan</TH>
             <TH>Tonase (MT)</TH>
             <TH>Dokumen Ops</TH>
             <TH>Status</TH>
@@ -55,9 +63,27 @@ export const OperationalTable = ({
             />
           ) : (
             orders.map((order: OrderItem) => {
-              const hasRkbm = order.rkbmNo && order.rkbmNo !== "-";
-              const isFinished = Boolean(order.vesselCompleteDate);
-              const isBongkarOnly = order.rkbmType === "Bongkar";
+              const statusMeta = resolveOperationalTableStatus(order);
+              const isBongkarOnly = statusMeta.actionTerm === "Bongkar";
+              const isRkbm = isRkbmService(order.service);
+              const usesBarge =
+                isRkbm ||
+                (isCustomsService(order.service) &&
+                  order.customsTransportMode !== "Vessel");
+              const armadaText =
+                !usesBarge &&
+                (!order.bargeNomination ||
+                  order.bargeNomination === "Menunggu Plotting Tongkang")
+                  ? "-"
+                  : order.bargeNomination || "-";
+              const positionLabel = isRkbm
+                ? order.position || "Belum Update"
+                : order.position ||
+                  order.operationalNotes ||
+                  (statusMeta.isFinished ? statusMeta.label : "Menunggu Update");
+              const docBadges = getOpsDocBadges(order);
+              const missingDocs = getMissingRequiredDocs(order);
+              const canComplete = missingDocs.length === 0;
 
               return (
                 <TR key={order.id}>
@@ -90,17 +116,20 @@ export const OperationalTable = ({
                     <div className="font-semibold text-slate-800">
                       {order.vessel}
                     </div>
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-blue-50 text-blue-700 border border-blue-200 rounded-md font-semibold text-[11px] mt-0.5">
-                      <MapPin className="w-3 h-3 text-blue-600" />
-                      <span>{order.position || "Belum Update"}</span>
-                    </span>
+                    <Badge
+                      variant="info"
+                      size="sm"
+                      icon={MapPin}
+                      className="mt-0.5 rounded-md">
+                      {positionLabel}
+                    </Badge>
                   </TD>
 
                   {/* Tug Boat / Barge */}
                   <TD>
                     <div className="flex items-center gap-1.5 font-medium text-slate-700">
                       <Boxes className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                      <span>{order.bargeNomination || "-"}</span>
+                      <span>{armadaText}</span>
                     </div>
                   </TD>
 
@@ -116,32 +145,9 @@ export const OperationalTable = ({
                     </div>
                   </TD>
 
-                  {/* No. RKBM */}
+                  {/* Layanan */}
                   <TD>
-                    <div className="mb-2">
-                      {order.service === "Jasa PBM" ? (
-                        <Badge variant="success" size="sm" dot>
-                          Jasa PBM
-                        </Badge>
-                      ) : order.service === "Pengurusan RKBM" ? (
-                        <Badge variant="warning" size="sm" dot>
-                          Pengurusan RKBM
-                        </Badge>
-                      ) : (
-                        <Badge variant="purple" size="sm" dot>
-                          {order.service || "Kepabeanan & COO"}
-                        </Badge>
-                      )}
-                    </div>
-                    {hasRkbm ? (
-                      <Badge variant="success" icon={FileCheck2}>
-                        {order.rkbmNo}
-                      </Badge>
-                    ) : (
-                      <Badge variant="warning" icon={Clock}>
-                        Menunggu Izin
-                      </Badge>
-                    )}
+                    <ServiceBadge service={order.service} dot short />
                   </TD>
 
                   {/* Tonase */}
@@ -166,70 +172,23 @@ export const OperationalTable = ({
                   {/* Checklist Dokumen Operasional */}
                   <TD>
                     <div className="flex items-center gap-1">
-                      <span
-                        className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
-                          order.hasSkab
-                            ? "bg-emerald-100 text-emerald-800"
-                            : "bg-slate-100 text-slate-400"
-                        }`}
-                        title="SKAB">
-                        SKAB
-                      </span>
-                      <span
-                        className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
-                          order.hasSkb
-                            ? "bg-emerald-100 text-emerald-800"
-                            : "bg-slate-100 text-slate-400"
-                        }`}
-                        title="SKB">
-                        SKB
-                      </span>
-                      <span
-                        className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
-                          order.hasRoyalty
-                            ? "bg-emerald-100 text-emerald-800"
-                            : "bg-slate-100 text-slate-400"
-                        }`}
-                        title="Royalty">
-                        RYL
-                      </span>
-                      <span
-                        className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
-                          order.hasLhv
-                            ? "bg-emerald-100 text-emerald-800"
-                            : "bg-slate-100 text-slate-400"
-                        }`}
-                        title="LHV">
-                        LHV
-                      </span>
-                      <span
-                        className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
-                          order.hasBo
-                            ? "bg-emerald-100 text-emerald-800"
-                            : "bg-slate-100 text-slate-400"
-                        }`}
-                        title="Bunker Order">
-                        BO
-                      </span>
+                      {docBadges.map((docBadge) => (
+                        <Badge
+                          key={docBadge.key}
+                          variant={docBadge.ready ? "success" : "neutral"}
+                          size="sm"
+                          title={docBadge.title}
+                          className="rounded font-bold border-transparent">
+                          {docBadge.shortLabel}
+                        </Badge>
+                      ))}
                     </div>
                   </TD>
 
                   {/* Status Badge */}
                   <TD>
-                    <Badge
-                      variant={
-                        isFinished ? "success" : hasRkbm ? "info" : "warning"
-                      }
-                      dot>
-                      {isFinished
-                        ? isBongkarOnly
-                          ? "Selesai Bongkar"
-                          : "Selesai Muat"
-                        : hasRkbm
-                          ? isBongkarOnly
-                            ? "Proses Bongkar"
-                            : "Proses Muat"
-                          : "Operational"}
+                    <Badge variant={statusMeta.variant} dot>
+                      {statusMeta.label}
                     </Badge>
                   </TD>
 
@@ -245,14 +204,19 @@ export const OperationalTable = ({
                         Update Ops
                       </Button>
 
-                      {hasRkbm && !isFinished && (
+                      {!statusMeta.isFinished && (
                         <Button
                           size="sm"
                           variant="success"
                           leftIcon={CheckCircle2}
+                          disabled={!canComplete}
                           onClick={() => onCompleteLoading(order)}
-                          title={`Konfirmasi Selesai ${isBongkarOnly ? "Bongkar" : "Muat"} & Realisasi Tonase DSR`}>
-                          {isBongkarOnly ? "Selesai Bongkar" : "Selesai Muat"}
+                          title={
+                            canComplete
+                              ? `Konfirmasi Selesai ${statusMeta.actionTerm} & Realisasi Tonase DSR`
+                              : `Dokumen wajib belum lengkap: ${missingDocs.join(", ")}. Unggah lewat "Update Ops" terlebih dahulu.`
+                          }>
+                          Selesai {statusMeta.actionTerm}
                         </Button>
                       )}
 

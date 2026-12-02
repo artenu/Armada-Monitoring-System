@@ -14,7 +14,7 @@ export const DashboardKpiCards = ({ metrics }: DashboardKpiCardsProps) => {
       <KpiCard
         title="Sebaran Layanan"
         value={`${metrics.totalOrders} Order`}
-        subtitle={`PBM: ${metrics.pbmCount} | RKBM: ${metrics.rkbmCount} | Customs: ${metrics.customsCount}`}
+        subtitle={`PBM: ${metrics.pbmCount} | RKBM: ${metrics.rkbmCount} | Fender: ${metrics.fenderMooringCount} | Customs: ${metrics.customsCount}`}
         variant="info"
         icon={Layers}
       />

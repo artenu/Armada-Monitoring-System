@@ -1,0 +1,159 @@
+import { isRkbmService } from "@/data/service-constants";
+import type { OrderItem, LocationHistoryEntry } from "@/types";
+import type {
+  DeadlineInfo,
+  RkbmPhaseFilter,
+} from "@/types/Operational/operationalTypes";
+
+const FINISHED_TRACKING_STATUSES = new Set([
+  "Selesai Muat",
+  "Siap Ditagihkan",
+  "Menunggu Pembayaran",
+  "Terkirim",
+  "Diterima",
+  "Lunas",
+]);
+
+export const getLocationHistoryEntries = (
+  order: OrderItem,
+): LocationHistoryEntry[] => {
+  if (order.positionHistory && order.positionHistory.length > 0) {
+    return order.positionHistory;
+  }
+  if (order.position) {
+    return [
+      {
+        position: order.position,
+        timestamp: order.positionUpdatedAt || order.startDate || "-",
+        notes: order.operationalNotes,
+      },
+    ];
+  }
+  return [];
+};
+
+export const isTrackingOrderFinished = (order: OrderItem): boolean =>
+  Boolean(order.vesselCompleteDate) ||
+  FINISHED_TRACKING_STATUSES.has(order.status);
+
+export const getLocationDeadlineInfo = (
+  etaPod: string | undefined,
+  finished: boolean,
+): DeadlineInfo | null => {
+  if (!etaPod) {
+    return null;
+  }
+  const parsed = new Date(`${etaPod}T00:00:00`);
+  if (Number.isNaN(parsed.getTime())) {
+    return { formattedDate: etaPod };
+  }
+
+  const formattedDate = parsed.toLocaleDateString("id-ID", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  });
+
+  if (finished) {
+    return { formattedDate };
+  }
+
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const diffDays = Math.round(
+    (parsed.getTime() - today.getTime()) / (1000 * 60 * 60 * 24),
+  );
+
+  if (diffDays < 0) {
+    return {
+      formattedDate,
+      badgeText: `Lewat ${Math.abs(diffDays)} hari`,
+      badgeVariant: "danger",
+    };
+  }
+  if (diffDays === 0) {
+    return {
+      formattedDate,
+      badgeText: "Hari ini",
+      badgeVariant: "warning",
+    };
+  }
+  if (diffDays <= 3) {
+    return {
+      formattedDate,
+      badgeText: `H-${diffDays}`,
+      badgeVariant: "warning",
+    };
+  }
+  return {
+    formattedDate,
+    badgeText: `H-${diffDays}`,
+    badgeVariant: "neutral",
+  };
+};
+
+export const getBaseRkbmTrackingOrders = (orders: OrderItem[]): OrderItem[] =>
+  orders.filter((o) => isRkbmService(o.service) && o.status !== "Draft Sales");
+
+export const extractUniqueTrackingLocations = (
+  orders: OrderItem[],
+): string[] => {
+  const locs = new Set<string>();
+  orders.forEach((o) => {
+    if (o.position) {
+      locs.add(o.position);
+    }
+    o.positionHistory?.forEach((h) => {
+      if (h.position) {
+        locs.add(h.position);
+      }
+    });
+  });
+  return Array.from(locs);
+};
+
+export const filterRkbmTrackingOrders = (
+  baseOrders: OrderItem[],
+  phaseFilter: RkbmPhaseFilter,
+  locationFilter: string,
+  query: string,
+  maxRows?: number,
+): OrderItem[] => {
+  const byPhase =
+    phaseFilter === "all"
+      ? baseOrders
+      : phaseFilter === "in_progress"
+        ? baseOrders.filter((o) => !isTrackingOrderFinished(o))
+        : baseOrders.filter(isTrackingOrderFinished);
+
+  const byLocation =
+    locationFilter === "ALL"
+      ? byPhase
+      : byPhase.filter((o) => {
+          const entries = getLocationHistoryEntries(o);
+          return (
+            o.position === locationFilter ||
+            entries.some((e) => e.position === locationFilter)
+          );
+        });
+
+  const normalizedQuery = query.trim().toLowerCase();
+  const filtered = normalizedQuery
+    ? byLocation.filter((o) => {
+        const historyText = getLocationHistoryEntries(o)
+          .map((h) => `${h.position} ${h.notes || ""}`)
+          .join(" ")
+          .toLowerCase();
+        return (
+          o.id.toLowerCase().includes(normalizedQuery) ||
+          o.customer.toLowerCase().includes(normalizedQuery) ||
+          (o.vessel || "").toLowerCase().includes(normalizedQuery) ||
+          (o.pod || "").toLowerCase().includes(normalizedQuery) ||
+          (o.etaPod || "").toLowerCase().includes(normalizedQuery) ||
+          historyText.includes(normalizedQuery)
+        );
+      })
+    : byLocation;
+
+  return maxRows ? filtered.slice(0, maxRows) : filtered;
+};

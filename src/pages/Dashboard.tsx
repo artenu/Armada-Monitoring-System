@@ -1,9 +1,10 @@
 import { useDashboardMetrics } from "@/features/jobs/hooks/useDashboardMetrics";
 import { DashboardKpiCards } from "@/features/dashboard/components/DashboardKpiCards";
 import { DashboardOrdersTable } from "@/features/dashboard/components/DashboardOrdersTable";
+import { RkbmLocationTrackingCard } from "@/features/operational/components/RkbmLocationTrackingCard";
 
 export const DashboardPage = () => {
-  const { metrics, orders } = useDashboardMetrics();
+  const { metrics, orders, lastSyncedAt, refreshOrders } = useDashboardMetrics();
 
   return (
     <div className="space-y-6">
@@ -23,6 +24,15 @@ export const DashboardPage = () => {
 
       {/* Tabel Live Monitoring Armada */}
       <DashboardOrdersTable orders={orders} />
+
+      {/* Log Tracking Lokasi RKBM (MOM 25 Nov Poin 7) */}
+      <RkbmLocationTrackingCard
+        orders={orders}
+        maxRows={5}
+        isLive
+        lastSyncedAt={lastSyncedAt}
+        onRefresh={() => void refreshOrders()}
+      />
     </div>
   );
 };

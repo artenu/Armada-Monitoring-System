@@ -1,10 +1,12 @@
 import { useState, useMemo, useEffect } from "react";
 import { useOrderStore } from "@/stores/order-store";
+import { toast } from "@/stores/toast-store";
 import type {
   OrderItem,
   OperationalTab,
   OperationalUpdatePayload,
 } from "@/types";
+import { getErrorMessage } from "@/utils/error";
 import {
   getOperationalOrders,
   computeOperationalStats,
@@ -12,7 +14,8 @@ import {
 } from "../utils/operational-utils";
 
 export const useOperational = () => {
-  const { orders, fetchOrders, updateOrder } = useOrderStore();
+  const { orders, fetchOrders, saveOperational, completeOperation } =
+    useOrderStore();
 
   useEffect(() => {
     void fetchOrders();
@@ -39,32 +42,50 @@ export const useOperational = () => {
     [operationalOrders, activeTab, searchQuery],
   );
 
-  const handleSaveRkbm = (
+  const handleSaveRkbm = async (
     orderId: string,
     payload: OperationalUpdatePayload,
-  ) => {
-    void updateOrder(orderId, {
-      ...payload,
-      status: payload.status || "Proses Muat",
-    });
+  ): Promise<boolean> => {
+    try {
+      await saveOperational(orderId, payload);
+      toast.success(`Update operasional order ${orderId} berhasil disimpan.`);
+      return true;
+    } catch (err) {
+      console.error("Gagal menyimpan update operasional:", err);
+      toast.error(
+        getErrorMessage(
+          err,
+          "Gagal menyimpan update operasional. Silakan coba lagi.",
+        ),
+      );
+      return false;
+    }
   };
 
-  const handleCompleteLoading = (
+  const handleCompleteLoading = async (
     orderId: string,
     completeDate: string,
     finalDsr: number,
-  ) => {
+  ): Promise<boolean | string> => {
     const targetOrder = orders.find((o) => o.id === orderId);
-    const isBongkarOnly = targetOrder?.rkbmType === "Bongkar";
 
-    void updateOrder(orderId, {
-      vesselCompleteDate: completeDate,
-      ...(isBongkarOnly
-        ? { dischargeEndDate: completeDate }
-        : { loadingEndDate: completeDate }),
-      finalDsr,
-      status: "Siap Ditagihkan",
-    });
+    try {
+      await completeOperation(orderId, {
+        completeDate,
+        finalDsr,
+        isBongkar: targetOrder?.rkbmType === "Bongkar",
+      });
+      toast.success(`Order ${orderId} selesai dan diteruskan ke Finance.`);
+      return true;
+    } catch (err) {
+      console.error("Gagal konfirmasi selesai operasi:", err);
+      const errMsg = getErrorMessage(
+        err,
+        "Gagal konfirmasi selesai operasi. Silakan coba lagi.",
+      );
+      toast.error(errMsg);
+      return errMsg;
+    }
   };
 
   return {

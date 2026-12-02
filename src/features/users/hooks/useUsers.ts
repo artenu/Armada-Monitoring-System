@@ -1,5 +1,14 @@
-import { useState, useMemo, useEffect } from "react";
-import { useUserStore } from "@/stores/user-store";
+import { useState, useMemo } from "react";
+import {
+  useUsersQuery,
+  useCreateUserMutation,
+  useUpdateUserMutation,
+  useDeleteUserMutation,
+  useToggleUserStatusMutation,
+} from "@/features/users/hooks/useUserQueries";
+import { toast } from "@/stores/toast-store";
+import { confirmDialog } from "@/stores/confirm-store";
+import { getErrorMessage } from "@/utils/error";
 import type {
   ManagedUser,
   UserInputPayload,
@@ -8,18 +17,11 @@ import type {
 } from "@/types";
 
 export const useUsers = () => {
-  const {
-    users,
-    fetchUsers,
-    addUser,
-    updateUser,
-    deleteUser,
-    toggleUserStatus,
-  } = useUserStore();
-
-  useEffect(() => {
-    void fetchUsers();
-  }, [fetchUsers]);
+  const { data: users = [] } = useUsersQuery();
+  const createUserMutation = useCreateUserMutation();
+  const updateUserMutation = useUpdateUserMutation();
+  const deleteUserMutation = useDeleteUserMutation();
+  const toggleStatusMutation = useToggleUserStatusMutation();
 
   const [searchQuery, setSearchQuery] = useState("");
   const [activeTab, setActiveTab] = useState<RoleFilter>("all");
@@ -76,17 +78,48 @@ export const useUsers = () => {
     setIsModalOpen(true);
   };
 
-  const handleSaveUser = (payload: UserInputPayload) => {
-    if (selectedUserToEdit) {
-      updateUser(selectedUserToEdit.id, payload);
-    } else {
-      addUser(payload);
+  const handleSaveUser = async (payload: UserInputPayload) => {
+    try {
+      if (selectedUserToEdit) {
+        await updateUserMutation.mutateAsync({
+          id: selectedUserToEdit.id,
+          payload,
+        });
+        toast.success(`Data pengguna "${payload.name}" berhasil diperbarui.`);
+      } else {
+        await createUserMutation.mutateAsync(payload);
+        toast.success(`Pengguna "${payload.name}" berhasil ditambahkan.`);
+      }
+    } catch (err) {
+      console.error("Gagal menyimpan user:", err);
+      toast.error(getErrorMessage(err, "Gagal menyimpan data pengguna."));
     }
   };
 
-  const handleDeleteConfirm = (id: string, name: string) => {
-    if (window.confirm(`Apakah Anda yakin ingin menghapus user "${name}"?`)) {
-      deleteUser(id);
+  const handleDeleteConfirm = async (id: string, name: string) => {
+    const ok = await confirmDialog({
+      title: "Hapus Pengguna",
+      message: `Apakah Anda yakin ingin menghapus user "${name}"?`,
+      confirmLabel: "Ya, Hapus",
+      variant: "danger",
+    });
+    if (ok) {
+      try {
+        await deleteUserMutation.mutateAsync(id);
+        toast.success(`Pengguna "${name}" berhasil dihapus.`);
+      } catch (err) {
+        console.error("Gagal menghapus user:", err);
+        toast.error(getErrorMessage(err, "Gagal menghapus pengguna."));
+      }
+    }
+  };
+
+  const toggleUserStatus = async (id: string) => {
+    try {
+      await toggleStatusMutation.mutateAsync(id);
+    } catch (err) {
+      console.error("Gagal mengubah status user:", err);
+      toast.error(getErrorMessage(err, "Gagal mengubah status pengguna."));
     }
   };
 

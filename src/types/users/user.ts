@@ -1,4 +1,10 @@
-export type UserRole = "admin" | "sales" | "operasional" | "finance";
+export type UserRole =
+  | "admin"
+  | "direktur"
+  | "sales"
+  | "operasional"
+  | "finance"
+  | "sales_ops";
 
 export interface User {
   id: string;
@@ -24,7 +30,9 @@ export interface ManagedUser {
 export type UserInputPayload = Omit<
   ManagedUser,
   "id" | "createdAt" | "lastLogin"
->;
+> & {
+  password?: string;
+};
 
 export type RoleFilter = "all" | UserRole | "nonaktif";
 
@@ -33,4 +41,24 @@ export interface UserStats {
   active: number;
   ops: number;
   salesFinance: number;
+}
+
+export interface UserFormModalProps {
+  isOpen: boolean;
+  userToEdit: ManagedUser | null;
+  onClose: () => void;
+  onSave: (payload: UserInputPayload) => void;
+}
+
+export interface UserFormContentProps {
+  userToEdit: ManagedUser | null;
+  onClose: () => void;
+  onSave: (payload: UserInputPayload) => void;
+}
+
+export interface UserTableProps {
+  users: ManagedUser[];
+  onEdit: (user: ManagedUser) => void;
+  onDelete: (id: string, name: string) => void;
+  onToggleStatus: (id: string) => void;
 }
