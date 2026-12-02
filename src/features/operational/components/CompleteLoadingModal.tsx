@@ -3,7 +3,10 @@ import { CheckCircle2, Scale, AlertCircle } from "lucide-react";
 import { Modal, Button } from "@/components/ui";
 import { DateInput, Input } from "@/components/forms";
 import { isFenderMooringService, isRkbmService } from "@/data/service-constants";
-import { getMissingRequiredDocs } from "@/features/operational/utils/operational-utils";
+import {
+  getMissingRequiredDocs,
+  resolveOperationalActionMeta,
+} from "@/features/operational/utils/operational-utils";
 import type {
   CompleteLoadingFormProps,
   CompleteLoadingModalProps,
@@ -17,7 +20,7 @@ const CompleteLoadingForm = ({
   const isRkbm = isRkbmService(order.service);
   const isFenderMooring = isFenderMooringService(order.service);
   const isBongkarOnly = isRkbm && order.rkbmType === "Bongkar";
-  const actionTerm = isBongkarOnly ? "Bongkar" : "Muat";
+  const actionMeta = resolveOperationalActionMeta(order);
   const serviceLabel = isRkbm
     ? `RKBM ${order.rkbmType || "Muat / Bongkar"}`
     : order.service;
@@ -66,9 +69,7 @@ const CompleteLoadingForm = ({
     }
 
     if (!completeDate) {
-      setErrorMessage(
-        `Tanggal selesai ${actionTerm.toLowerCase()} wajib diisi.`,
-      );
+      setErrorMessage(`${actionMeta.dateLabel} wajib diisi.`);
       return;
     }
 
@@ -93,7 +94,7 @@ const CompleteLoadingForm = ({
       isOpen={true}
       onClose={onClose}
       icon={CheckCircle2}
-      title={`Konfirmasi Selesai ${actionTerm}`}
+      title={actionMeta.modalTitle}
       description={`Order: ${order.id} • ${order.vessel || order.bargeNomination || "-"} (${serviceLabel})`}
       maxWidth="md">
       <form noValidate onSubmit={(e) => void handleSubmit(e)} className="p-5 space-y-4">
@@ -101,8 +102,8 @@ const CompleteLoadingForm = ({
         <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-xs text-emerald-900 flex items-start gap-2.5">
           <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
           <div className="leading-relaxed">
-            Menyelesaikan {actionTerm.toLowerCase()} akan mengunci status
-            operasional kapal dan meneruskan order ke bagian{" "}
+            {actionMeta.bannerLead} akan mengunci status operasional dan
+            meneruskan order ke bagian{" "}
             <strong>Finance (Siap Ditagihkan)</strong>.
           </div>
         </div>
@@ -129,7 +130,7 @@ const CompleteLoadingForm = ({
         {/* Tanggal Selesai */}
         <DateInput
           required
-          label={`Tanggal Selesai ${actionTerm}`}
+          label={actionMeta.dateLabel}
           value={completeDate}
           onChange={(e) => {
             setCompleteDate(e.target.value);
@@ -167,7 +168,7 @@ const CompleteLoadingForm = ({
             leftIcon={CheckCircle2}
             disabled={hasMissingDocs}
             isLoading={isSubmitting}>
-            Selesai {actionTerm} & Lanjutkan ke Finance
+            Selesai {actionMeta.submitLabel} & Lanjutkan ke Finance
           </Button>
         </div>
       </form>

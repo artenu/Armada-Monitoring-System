@@ -388,7 +388,7 @@ export interface OperationalSectionCardProps {
 export interface OperationalTableStatusMeta {
   variant: BadgeVariant;
   label: string;
-  actionTerm: "Bongkar" | "Muat";
+  actionTerm: string;
   isFinished: boolean;
 }
 

@@ -239,14 +239,86 @@ export const buildNextPositionHistory = (params: {
   ];
 };
 
+export interface OperationalActionMeta {
+  actionTerm: string;
+  modalTitle: string;
+  dateLabel: string;
+  bannerLead: string;
+  submitLabel: string;
+}
+
+export const resolveOperationalActionMeta = (
+  order: OrderItem,
+): OperationalActionMeta => {
+  if (isPbmService(order.service)) {
+    return {
+      actionTerm: "Bongkar Muat",
+      modalTitle: "Konfirmasi Selesai Bongkar Muat (PBM)",
+      dateLabel: "Tanggal Selesai Bongkar Muat",
+      bannerLead: "Menyelesaikan pekerjaan bongkar muat (PBM)",
+      submitLabel: "Bongkar Muat",
+    };
+  }
+  if (isCustomsService(order.service)) {
+    return {
+      actionTerm: "Kepabeanan",
+      modalTitle: "Konfirmasi Selesai Pengawasan Kepabeanan",
+      dateLabel: "Tanggal Selesai Kepabeanan",
+      bannerLead: "Menyelesaikan pengawasan kepabeanan",
+      submitLabel: "Kepabeanan",
+    };
+  }
+  if (isFenderMooringService(order.service)) {
+    return {
+      actionTerm: "Fender & Mooring",
+      modalTitle: "Konfirmasi Selesai Fender & Mooring",
+      dateLabel: "Tanggal Selesai Fender & Mooring",
+      bannerLead: "Menyelesaikan layanan fender & mooring",
+      submitLabel: "Fender & Mooring",
+    };
+  }
+  if (isRkbmService(order.service)) {
+    if (order.rkbmType === "Bongkar") {
+      return {
+        actionTerm: "Bongkar",
+        modalTitle: "Konfirmasi Selesai Bongkar (RKBM)",
+        dateLabel: "Tanggal Selesai Bongkar",
+        bannerLead: "Menyelesaikan proses bongkar (RKBM)",
+        submitLabel: "Bongkar",
+      };
+    }
+    if (order.rkbmType === "Muat & Bongkar") {
+      return {
+        actionTerm: "Muat & Bongkar",
+        modalTitle: "Konfirmasi Selesai Muat & Bongkar (RKBM)",
+        dateLabel: "Tanggal Selesai Muat & Bongkar",
+        bannerLead: "Menyelesaikan proses muat & bongkar (RKBM)",
+        submitLabel: "Muat & Bongkar",
+      };
+    }
+    return {
+      actionTerm: "Muat",
+      modalTitle: "Konfirmasi Selesai Muat (RKBM)",
+      dateLabel: "Tanggal Selesai Muat",
+      bannerLead: "Menyelesaikan proses muat (RKBM)",
+      submitLabel: "Muat",
+    };
+  }
+  return {
+    actionTerm: "Operasi",
+    modalTitle: "Konfirmasi Selesai Operasional",
+    dateLabel: "Tanggal Selesai Operasional",
+    bannerLead: "Menyelesaikan pekerjaan operasional",
+    submitLabel: "Operasi",
+  };
+};
+
 export const resolveOperationalTableStatus = (
   order: OrderItem,
 ): OperationalTableStatusMeta => {
   const isFinished = isOperationalCompleted(order);
   const isInProgress = order.status !== "Operational";
-  const isBongkarOnly =
-    isRkbmService(order.service) && order.rkbmType === "Bongkar";
-  const actionTerm = isBongkarOnly ? "Bongkar" : "Muat";
+  const { actionTerm } = resolveOperationalActionMeta(order);
 
   if (isFinished) {
     return {
