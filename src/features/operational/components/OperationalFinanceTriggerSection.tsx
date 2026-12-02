@@ -10,10 +10,12 @@ import {
   isCustomsService,
   isFenderMooringService,
 } from "@/data/service-constants";
+import { PBM_REQUIRED_DOC_NAMES } from "@/features/operational/utils/operational-utils";
 import type { OperationalFinanceTriggerSectionProps } from "@/types/Operational/operationalTypes";
 
 export const OperationalFinanceTriggerSection = ({
   order,
+  sectionNumber = 4,
   rkbmMuatFile,
   setRkbmMuatFile,
   rkbmBongkarFile,
@@ -47,14 +49,14 @@ export const OperationalFinanceTriggerSection = ({
     : isFenderMooring
       ? "Begitu berkas BAST Penggunaan Fender dan/atau Mooring diunggah di bawah ini, status order otomatis berubah menjadi 'Siap Ditagihkan' dan diteruskan ke antrean Finance."
       : isPbm
-        ? "Layanan Jasa PBM mensyaratkan 5 dokumen pendukung lengkap (SOF, Fender, Staleweight, Final DSR, No Damage) agar order otomatis berstatus 'Siap Ditagihkan'."
+        ? `Layanan Jasa PBM mensyaratkan ${PBM_REQUIRED_DOC_NAMES.length} dokumen pendukung lengkap (${PBM_REQUIRED_DOC_NAMES.join(", ")}) agar order otomatis berstatus 'Siap Ditagihkan'.`
         : `Pengurusan Kepabeanan memerlukan dokumen PEB${
             order.includeCoo ? " dan COO" : ""
           } yang sah untuk menerbitkan status 'Siap Ditagihkan'.`;
 
   return (
     <OperationalSectionCard
-      title="4. Dokumen Kesiapan Penagihan (Finance Trigger)"
+      title={`${sectionNumber}. Dokumen Kesiapan Penagihan (Finance Trigger)`}
       icon={ShieldCheck}
       tone="emerald"
       headerRight={

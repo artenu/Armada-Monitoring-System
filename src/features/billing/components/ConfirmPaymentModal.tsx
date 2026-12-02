@@ -15,12 +15,18 @@ export const ConfirmPaymentModal = ({
   );
   const [paymentNotes, setPaymentNotes] = useState("Transfer Bank Rek Mandiri");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [dateError, setDateError] = useState<string | null>(null);
 
   const handleSubmit = async (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (isSubmitting) {
       return;
     }
+    if (!paymentDate) {
+      setDateError("Tanggal masuk pembayaran wajib diisi.");
+      return;
+    }
+    setDateError(null);
     setIsSubmitting(true);
     try {
       await onConfirm(paymentDate, paymentNotes);
@@ -37,7 +43,7 @@ export const ConfirmPaymentModal = ({
       title="Konfirmasi Pelunasan Tagihan"
       description={`Invoice: ${order.invoiceNo} • ${order.customer}`}
       maxWidth="md">
-      <form onSubmit={(e) => void handleSubmit(e)} className="p-5 space-y-4">
+      <form noValidate onSubmit={(e) => void handleSubmit(e)} className="p-5 space-y-4">
         <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-xs text-emerald-900 space-y-1">
           <div className="flex justify-between">
             <span>Customer:</span>
@@ -55,7 +61,11 @@ export const ConfirmPaymentModal = ({
           required
           label="Tanggal Masuk Pembayaran"
           value={paymentDate}
-          onChange={(e) => setPaymentDate(e.target.value)}
+          error={dateError || undefined}
+          onChange={(e) => {
+            setPaymentDate(e.target.value);
+            if (dateError) {setDateError(null);}
+          }}
         />
 
         <Input

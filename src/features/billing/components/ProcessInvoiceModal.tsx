@@ -42,6 +42,7 @@ export const ProcessInvoiceModal = (props: ProcessInvoiceModalProps) => {
     totalJasaNetto,
     billTo,
     setBillTo,
+    suggestedInvoiceNo,
     invoiceNo,
     setInvoiceNo,
     invoiceNoError,
@@ -58,6 +59,7 @@ export const ProcessInvoiceModal = (props: ProcessInvoiceModalProps) => {
     handleInvoicePaid,
     handleCancelInvoice,
     invoiceFile,
+    invoiceFileError,
     invoiceDocUrl,
     invoiceDocName,
     handleInvoiceFileChange,
@@ -72,6 +74,10 @@ export const ProcessInvoiceModal = (props: ProcessInvoiceModalProps) => {
     rkbmFee,
     kepabeananFee,
     cooFee,
+    customsDocQty,
+    customsUnit,
+    customsCooUnit,
+    isCustomsContractMissing,
     subtotalJasa,
     ppn,
     pnbpCalc,
@@ -91,7 +97,7 @@ export const ProcessInvoiceModal = (props: ProcessInvoiceModalProps) => {
       title="Upload & Verifikasi Invoice Resmi"
       description={`Order: ${order.id} • ${order.customer} (${order.vessel || "Tanpa Kapal"})`}
       maxWidth="2xl">
-      <form onSubmit={(e) => void handleSubmit(e)} className="p-5 space-y-4">
+      <form noValidate onSubmit={(e) => void handleSubmit(e)} className="p-5 space-y-4">
         <ProcessInvoiceSummaryBanner
           order={order}
           tonase={tonase}
@@ -127,7 +133,7 @@ export const ProcessInvoiceModal = (props: ProcessInvoiceModalProps) => {
               <Input
                 label="No. Invoice (Manual)"
                 required
-                placeholder="Contoh: 040/30112026/PTB/GSB"
+                placeholder={`Contoh: ${suggestedInvoiceNo}`}
                 value={invoiceNo}
                 onChange={(e) => setInvoiceNo(e.target.value)}
                 error={invoiceNoError || undefined}
@@ -249,6 +255,7 @@ export const ProcessInvoiceModal = (props: ProcessInvoiceModalProps) => {
             existingFileUrl={invoiceDocUrl}
             previewTitle={`Pratinjau Invoice - ${invoiceNo}`}
             placeholder="Pilih berkas invoice (PDF atau gambar)..."
+            error={invoiceFileError ?? undefined}
             onFileChange={handleInvoiceFileChange}
           />
 
@@ -334,6 +341,10 @@ export const ProcessInvoiceModal = (props: ProcessInvoiceModalProps) => {
           rkbmFee={rkbmFee}
           kepabeananFee={kepabeananFee}
           cooFee={cooFee}
+          customsDocQty={customsDocQty}
+          customsUnit={customsUnit}
+          customsCooUnit={customsCooUnit}
+          isCustomsContractMissing={isCustomsContractMissing}
           fenderFee={fenderFee}
           mooringFee={mooringFee}
           fenderMooringFee={fenderMooringFee}

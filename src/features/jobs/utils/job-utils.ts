@@ -162,9 +162,13 @@ export const buildNewOrder = (
     vessel: data.vessel,
   });
 
-  const armadaName = isFenderMooring
-    ? "-"
-    : formatArmadaNomination(data.tugBoat, data.bargeNomination);
+  const usesBargeArmada =
+    isRkbmService(data.service) ||
+    (isCustomsService(data.service) && data.customsTransportMode !== "Vessel");
+  const armadaName =
+    isFenderMooring || !usesBargeArmada
+      ? "-"
+      : formatArmadaNomination(data.tugBoat, data.bargeNomination);
 
   // Lookup Kontrak Aktif Ketat Sesuai Customer + Layanan + Lokasi (PBM langsung mengacu ke POL/POD)
   const contract = getContractRateByCustomerAndService(

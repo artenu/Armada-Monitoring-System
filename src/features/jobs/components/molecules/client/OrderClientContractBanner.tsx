@@ -1,11 +1,16 @@
 import { CheckCircle2 } from "lucide-react";
 import { Badge } from "@/components/ui";
-import { formatContractMoney } from "@/features/jobs/utils/create-order-modal-utils";
+import {
+  formatContractMoney,
+  formatPbmContractRateSummary,
+} from "@/features/jobs/utils/create-order-modal-utils";
 import type { OrderClientContractBannerProps } from "@/types/jobs/jobTypes";
 
 export const OrderClientContractBanner = ({
   contractInfo,
   selectedService,
+  activityType,
+  tonnage,
   isPbm,
   isCustoms,
   isRkbm,
@@ -40,10 +45,11 @@ export const OrderClientContractBanner = ({
               {" "}
               • Tarif PBM:{" "}
               <strong>
-                {contractInfo.pbmRatePerTon !== undefined &&
-                contractInfo.pbmRatePerTon >= 0
-                  ? `${formatContractMoney(contractInfo.pbmRatePerTon, contractInfo.currency)} ${contractInfo.chargeUnit || "/ MT"}`
-                  : "(Belum diketahui)"}
+                {formatPbmContractRateSummary(
+                  contractInfo,
+                  activityType,
+                  tonnage,
+                )}
               </strong>
             </span>
           )}

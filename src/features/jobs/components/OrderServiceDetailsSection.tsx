@@ -1,4 +1,7 @@
-import { formatContractMoney } from "@/features/jobs/utils/create-order-modal-utils";
+import {
+  formatContractMoney,
+  parseTonnageInput,
+} from "@/features/jobs/utils/create-order-modal-utils";
 import type { UseCreateOrderModalReturn } from "@/features/jobs/hooks/useCreateOrderModal";
 import {
   isPbmService,
@@ -22,6 +25,7 @@ export const OrderServiceDetailsSection = ({
     selectedService,
     selectedRateType,
     selectedActivity,
+    rawTonnage,
     selectedIncludeCoo,
     selectedRkbmType,
     selectedPolJettyType,
@@ -84,6 +88,7 @@ export const OrderServiceDetailsSection = ({
         selectedRateType={selectedRateType}
         selectedPolJettyType={selectedPolJettyType}
         selectedActivity={selectedActivity}
+        tonnage={parseTonnageInput(rawTonnage)}
         contractInfo={contractInfo}
         autoPrivateJettyMatch={autoPrivateJettyMatch}
         pnbpPreview={pnbpPreview}

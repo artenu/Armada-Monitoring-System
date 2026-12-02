@@ -84,6 +84,9 @@ export const MasterDataPage = () => {
         onSave={master.handleSaveItem}
         onClose={() => master.setIsModalOpen(false)}
         onPreviewNpwp={master.setPreviewNpwp}
+        isSaving={master.isSavingMaster}
+        nameError={master.masterNameError}
+        saveError={master.masterSaveError}
       />
 
       <ContractRateModal
@@ -94,6 +97,8 @@ export const MasterDataPage = () => {
         onFormChange={master.setContractForm}
         onSave={master.handleSaveContract}
         onClose={() => master.setIsContractModalOpen(false)}
+        isSaving={master.isSavingContract}
+        saveError={master.contractSaveError}
       />
 
       <PnbpRateModal
@@ -104,6 +109,8 @@ export const MasterDataPage = () => {
         onFormChange={master.setPnbpForm}
         onSave={master.handleSavePnbpRate}
         onClose={() => master.setIsPnbpModalOpen(false)}
+        isSaving={master.isSavingPnbp}
+        saveError={master.pnbpSaveError}
       />
 
       <NpwpPreviewModal

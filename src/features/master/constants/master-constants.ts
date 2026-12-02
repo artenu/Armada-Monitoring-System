@@ -58,6 +58,7 @@ export const MASTER_CHARGE_UNIT_OPTIONS = [
 export const MASTER_CONTRACT_LOCATIONS = [
   "Muara Berau",
   "Muara Jawa",
+  "Jetty BET",
   "Jetty CEP",
   "Jetty ADP",
   "Samarinda",

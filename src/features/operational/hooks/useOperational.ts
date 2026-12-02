@@ -66,7 +66,7 @@ export const useOperational = () => {
     orderId: string,
     completeDate: string,
     finalDsr: number,
-  ): Promise<boolean> => {
+  ): Promise<boolean | string> => {
     const targetOrder = orders.find((o) => o.id === orderId);
 
     try {
@@ -79,13 +79,12 @@ export const useOperational = () => {
       return true;
     } catch (err) {
       console.error("Gagal konfirmasi selesai operasi:", err);
-      toast.error(
-        getErrorMessage(
-          err,
-          "Gagal konfirmasi selesai operasi. Silakan coba lagi.",
-        ),
+      const errMsg = getErrorMessage(
+        err,
+        "Gagal konfirmasi selesai operasi. Silakan coba lagi.",
       );
-      return false;
+      toast.error(errMsg);
+      return errMsg;
     }
   };
 

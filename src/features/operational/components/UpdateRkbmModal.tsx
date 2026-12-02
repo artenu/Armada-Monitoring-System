@@ -19,6 +19,7 @@ const UpdateRkbmForm = ({ order, onClose, onSave }: UpdateRkbmFormProps) => {
       description={`Order: ${order.id} • ${order.vessel || order.bargeNomination || "-"} (${order.customer})`}
       maxWidth="4xl">
       <form
+        noValidate
         onSubmit={(e) => void form.handleSubmit(e)}
         className="p-5 space-y-5">
         {/* SEKSI 1: DATA PLOTTING ARMADA SALES (Read-Only) & KOORDINASI LAPANGAN */}
@@ -101,9 +102,10 @@ const UpdateRkbmForm = ({ order, onClose, onSave }: UpdateRkbmFormProps) => {
           />
         )}
 
-        {/* SEKSI 4: DOKUMEN KESIAPAN PENAGIHAN (FINANCE TRIGGER) */}
+        {/* SEKSI 3/4: DOKUMEN KESIAPAN PENAGIHAN (FINANCE TRIGGER) */}
         <OperationalFinanceTriggerSection
           order={order}
+          sectionNumber={isRkbmService(order.service) ? 4 : 3}
           rkbmMuatFile={form.rkbmMuatFile}
           setRkbmMuatFile={form.setRkbmMuatFile}
           rkbmBongkarFile={form.rkbmBongkarFile}

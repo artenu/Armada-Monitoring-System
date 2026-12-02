@@ -1,4 +1,5 @@
 import { formatRupiah } from "@/utils/formatters";
+import { nextSequentialId } from "@/utils/id";
 import { DEFAULT_USD_IDR_RATE } from "@/lib/exchange-rate";
 import type {
   ContractLocationRate,
@@ -85,6 +86,7 @@ export const createEmptyContractForm = (): ContractRateFormData => ({
   customerId: "",
   customerName: "",
   endCustomer: "",
+  endCustomerByService: {},
   service: "LAYANAN PBM",
   location: "",
   currency: undefined,
@@ -139,6 +141,7 @@ export const hydrateContractForm = (
             pbmRatePerTon: rate.pbmRatePerTon,
             pbmRatePerDoc: rate.pbmRatePerDoc,
             pbmRateLumpsum: rate.pbmRateLumpsum,
+            pbmCargoTiered: rate.pbmCargoTiered,
             rkbmBongkarPerTon: rate.rkbmBongkarPerTon,
             rkbmBongkarPerDoc: rate.rkbmBongkarPerDoc ?? rate.rkbmBongkarFee,
             rkbmBongkarLumpsum: rate.rkbmBongkarLumpsum,
@@ -170,6 +173,7 @@ export const hydrateContractForm = (
     pbmRatePerTon: rate.pbmRatePerTon,
     pbmRatePerDoc: rate.pbmRatePerDoc,
     pbmRateLumpsum: rate.pbmRateLumpsum,
+    pbmCargoTiered: rate.pbmCargoTiered,
     chargeUnit: rate.chargeUnit || "/MT",
     pnbpBarangType: rate.pnbpBarangType || "Gratis",
     pnbpPengawasanType: rate.pnbpPengawasanType || "Gratis",
@@ -199,6 +203,9 @@ export const hydrateContractForm = (
     cooChargeUnit: rate.cooChargeUnit || "/Document",
     notes: rate.notes || "",
     status: rate.status || "Aktif",
+    endCustomerByService: {
+      [rate.service || "LAYANAN PBM"]: rate.endCustomer || "",
+    },
   };
 };
 
@@ -208,13 +215,13 @@ export const resolveChargeUnitFromValues = (
   lumpsum?: number,
   fallback?: string,
 ): string => {
-  if (perTon && perTon > 0 && !perDoc && !lumpsum) {
+  if (perTon && perTon > 0) {
     return "/MT";
   }
-  if (perDoc && perDoc > 0 && !perTon && !lumpsum) {
+  if (perDoc && perDoc > 0) {
     return "/Document";
   }
-  if (lumpsum && lumpsum > 0 && !perTon && !perDoc) {
+  if (lumpsum && lumpsum > 0) {
     return "/Lumpsum";
   }
   if (perTon !== undefined && perDoc === undefined && lumpsum === undefined) {
@@ -229,10 +236,78 @@ export const resolveChargeUnitFromValues = (
   return fallback || "/Document";
 };
 
+export const inferContractChargeUnit = (
+  service: string | undefined,
+  primaryLoc: ContractLocationRate | undefined,
+  contractForm: ContractRateFormData,
+  isFenderMooring: boolean,
+): "/MT" | "/Document" | "/Lumpsum" => {
+  if (isFenderMooring) {
+    return "/Lumpsum";
+  }
+  const s = (service || "").toUpperCase();
+  if (s.includes("RKBM")) {
+    return resolveChargeUnitFromValues(
+      primaryLoc?.rkbmMuatPerTon ??
+        contractForm.rkbmMuatPerTon ??
+        primaryLoc?.rkbmBongkarPerTon ??
+        contractForm.rkbmBongkarPerTon,
+      primaryLoc?.rkbmMuatPerDoc ??
+        contractForm.rkbmMuatPerDoc ??
+        contractForm.rkbmMuatPublicFee ??
+        primaryLoc?.rkbmBongkarPerDoc ??
+        contractForm.rkbmBongkarPerDoc ??
+        contractForm.rkbmBongkarFee,
+      primaryLoc?.rkbmMuatLumpsum ??
+        contractForm.rkbmMuatLumpsum ??
+        primaryLoc?.rkbmBongkarLumpsum ??
+        contractForm.rkbmBongkarLumpsum,
+      "/Document",
+    ) as "/MT" | "/Document" | "/Lumpsum";
+  }
+  if (s.includes("KEPABEANAN") || s.includes("COO")) {
+    return resolveChargeUnitFromValues(
+      primaryLoc?.kepabeananPerTon ??
+        contractForm.kepabeananPerTon ??
+        primaryLoc?.cooPerTon ??
+        contractForm.cooPerTon,
+      primaryLoc?.kepabeananFee ??
+        contractForm.kepabeananFee ??
+        contractForm.kepabeananPerDoc ??
+        primaryLoc?.cooFee ??
+        contractForm.cooFee ??
+        contractForm.cooPerDoc,
+      primaryLoc?.kepabeananLumpsum ??
+        contractForm.kepabeananLumpsum ??
+        primaryLoc?.cooLumpsum ??
+        contractForm.cooLumpsum,
+      "/Document",
+    ) as "/MT" | "/Document" | "/Lumpsum";
+  }
+  // Default: PBM
+  if (primaryLoc?.pbmCargoTiered?.enabled || contractForm.pbmCargoTiered?.enabled) {
+    return "/MT";
+  }
+  return resolveChargeUnitFromValues(
+    primaryLoc?.pbmRatePerTon ?? contractForm.pbmRatePerTon,
+    primaryLoc?.pbmRatePerDoc ?? contractForm.pbmRatePerDoc,
+    primaryLoc?.pbmRateLumpsum ?? contractForm.pbmRateLumpsum,
+    "/MT",
+  ) as "/MT" | "/Document" | "/Lumpsum";
+};
+
 const extractLocationRateValues = (lr: ContractLocationRate) => [
   lr.pbmRatePerTon,
   lr.pbmRatePerDoc,
   lr.pbmRateLumpsum,
+  ...(lr.pbmCargoTiered?.enabled
+    ? [
+        lr.pbmCargoTiered.intlAboveOrEqualUsdPerTon,
+        lr.pbmCargoTiered.intlBelowUsdPerTon,
+        lr.pbmCargoTiered.domestikAboveOrEqualIdrPerTon,
+        lr.pbmCargoTiered.domestikBelowIdrPerTon,
+      ]
+    : []),
   lr.rkbmMuatPerTon,
   lr.rkbmMuatPerDoc,
   lr.rkbmMuatLumpsum,
@@ -278,7 +353,12 @@ export const validateContractRateForm = (
     };
   }
 
-  if (!isFenderMooring) {
+  const hasTieredPbm = Boolean(
+    contractForm.locationRates?.some((lr) => lr.pbmCargoTiered?.enabled) ||
+      contractForm.pbmCargoTiered?.enabled,
+  );
+
+  if (!isFenderMooring && !hasTieredPbm) {
     if (contractForm.currency !== "IDR" && contractForm.currency !== "USD") {
       return {
         error:
@@ -420,12 +500,40 @@ export const formatLocationParts = (
   return parts;
 };
 
+const extractTrailingSeq = (id?: string): number | null => {
+  const match = (id || "").match(/(\d+)\s*$/);
+  return match ? Number(match[1]) : null;
+};
+
+/**
+ * Mengurutkan item terbaru di paling atas: prioritaskan nomor urut ID menurun (mis. RATE-010 > RATE-009),
+ * lalu urutan posisi array menurun (item terakhir dari backend berada di indeks tertinggi).
+ */
+export const sortBySeqOrIndexDesc = <T extends { id?: string }>(
+  items: T[],
+): T[] =>
+  items
+    .map((item, index) => ({ item, index }))
+    .sort((a, b) => {
+      const seqA = extractTrailingSeq(a.item.id);
+      const seqB = extractTrailingSeq(b.item.id);
+      if (seqA !== null && seqB !== null && seqA !== seqB) {
+        return seqB - seqA;
+      }
+      return b.index - a.index;
+    })
+    .map(({ item }) => item);
+
+export const sortContractRatesDesc = (
+  rates: CustomerContractRate[],
+): CustomerContractRate[] => sortBySeqOrIndexDesc(rates);
+
 export const groupContractRates = (
   contracts: CustomerContractRate[],
   selectedService: string,
   selectedLocation: string,
 ): ContractRateGroup[] => {
-  const filtered = contracts.filter((cr) => {
+  const filtered = sortContractRatesDesc(contracts).filter((cr) => {
     const matchService =
       selectedService === "ALL" || cr.service === selectedService;
     const matchLocation =
@@ -439,18 +547,20 @@ export const groupContractRates = (
     return matchService && matchLocation;
   });
 
-  const groups: Record<string, ContractRateGroup> = {};
+  const groups = new Map<string, ContractRateGroup>();
   filtered.forEach((cr) => {
     const srv = cr.service || "LAYANAN PBM";
     const loc = cr.location || "Muara Berau";
     const key = `${srv}__${loc}`;
-    if (!groups[key]) {
-      groups[key] = { service: srv, location: loc, items: [] };
+    const existingGroup = groups.get(key);
+    if (existingGroup) {
+      existingGroup.items.push(cr);
+    } else {
+      groups.set(key, { service: srv, location: loc, items: [cr] });
     }
-    groups[key].items.push(cr);
   });
 
-  return Object.values(groups);
+  return Array.from(groups.values());
 };
 
 export const resolveRkbmDisplayRate = (
@@ -479,11 +589,13 @@ export const filterMasterItems = (
   items: MasterItem[],
   searchQuery: string,
 ): MasterItem[] => {
+  // Backend mengembalikan master items berurutan position ASC; balik agar data terbaru muncul paling atas
+  const sorted = [...items].reverse();
   const q = searchQuery.trim().toLowerCase();
   if (!q) {
-    return items;
+    return sorted;
   }
-  return items.filter(
+  return sorted.filter(
     (item) =>
       item.nama.toLowerCase().includes(q) ||
       item.kode.toLowerCase().includes(q) ||
@@ -497,11 +609,12 @@ export const filterContractRates = (
   rates: CustomerContractRate[],
   searchQuery: string,
 ): CustomerContractRate[] => {
+  const sorted = sortContractRatesDesc(rates);
   const q = searchQuery.trim().toLowerCase();
   if (!q) {
-    return rates;
+    return sorted;
   }
-  return rates.filter(
+  return sorted.filter(
     (cr) =>
       cr.customerName.toLowerCase().includes(q) ||
       cr.customerId.toLowerCase().includes(q) ||
@@ -513,14 +626,75 @@ export const filterPnbpRates = (
   rates: PnbpPortRate[],
   searchQuery: string,
 ): PnbpPortRate[] => {
+  const sorted = sortBySeqOrIndexDesc(rates);
   const q = searchQuery.trim().toLowerCase();
   if (!q) {
-    return rates;
+    return sorted;
   }
-  return rates.filter(
+  return sorted.filter(
     (pr) =>
       pr.portName.toLowerCase().includes(q) ||
       Boolean(pr.skRef?.toLowerCase().includes(q)) ||
       Boolean(pr.notes?.toLowerCase().includes(q)),
   );
+};
+
+const LEGAL_ENTITY_PREFIXES = new Set([
+  "PT",
+  "CV",
+  "UD",
+  "TBK",
+  "LTD",
+  "INC",
+  "CO",
+  "PD",
+  "FA",
+  "YAYASAN",
+  "KOPERASI",
+]);
+
+/**
+ * Generate kode customer otomatis dari inisial nama (contoh: "PT Mareta Persada" / "Mareta Persada" -> "MP").
+ * Bila 1 kata -> maksimal 3 huruf pertama kapital. Menjamin unik terhadap daftar kode yang ada.
+ */
+export const generateCustomerCode = (
+  nama: string,
+  namaLengkap: string | undefined,
+  existingCodes: string[],
+): string => {
+  const extractMeaningfulWords = (raw: string): string[] =>
+    raw
+      .replace(/[^a-zA-Z0-9\s]/g, " ")
+      .trim()
+      .split(/\s+/)
+      .filter((w) => w.length > 0 && !LEGAL_ENTITY_PREFIXES.has(w.toUpperCase()));
+
+  const fullWords = extractMeaningfulWords(namaLengkap || "");
+  const shortWords = extractMeaningfulWords(nama || "");
+  const words = fullWords.length >= 2 ? fullWords : shortWords.length > 0 ? shortWords : fullWords;
+
+  let base = "";
+  if (words.length >= 2) {
+    base = words
+      .slice(0, 4)
+      .map((w) => w[0].toUpperCase())
+      .join("");
+  } else if (words.length === 1) {
+    base = words[0].slice(0, 3).toUpperCase();
+  }
+
+  if (!base) {
+    return nextSequentialId(existingCodes, "CUST-");
+  }
+
+  const used = new Set(existingCodes.map((c) => c.trim().toUpperCase()));
+  if (!used.has(base)) {
+    return base;
+  }
+
+  let seq = 2;
+  while (used.has(`${base}${seq}`)) {
+    seq += 1;
+  }
+  return `${base}${seq}`;
 };

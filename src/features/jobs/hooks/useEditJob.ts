@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, type FormEvent } from "react";
+import { useState, useEffect, useRef, useMemo, type FormEvent } from "react";
 import { useParams, useNavigate, useLocation } from "react-router-dom";
 import { useAuthStore } from "@/stores/auth-store";
 import { useForm, useWatch, type Resolver } from "react-hook-form";
@@ -9,7 +9,12 @@ import {
   type OrderFormData,
 } from "@/features/jobs/schema/order-schema";
 import { loadJobMasterOptions } from "@/data/job-data";
-import { isPbmService, isRkbmService } from "@/data/service-constants";
+import { getContractRateByCustomerAndService } from "@/data/pricing-data";
+import {
+  isPbmService,
+  isRkbmService,
+  isFenderMooringService,
+} from "@/data/service-constants";
 import {
   findCustomerPic,
   parseFleetPairs,
@@ -21,7 +26,10 @@ import {
 } from "@/features/jobs/utils/job-utils";
 import { getErrorMessage } from "@/utils/error";
 import type { ReplacementDocEntry } from "@/types/jobs/jobTypes";
-import { masterService } from "@/features/master/services/master-service";
+import {
+  usePreloadMasterDataQuery,
+  useQuickAddMasterItemMutation,
+} from "@/features/master/hooks/useMasterQueries";
 import { toast } from "@/stores/toast-store";
 import { confirmDialog } from "@/stores/confirm-store";
 import type {
@@ -52,16 +60,13 @@ export const useEditJob = () => {
     }
   }, [order, fetchOrders]);
 
-  // Data master opsi (Customer, POL, POD, dll)
-  const [masterOptions, setMasterOptions] = useState(() =>
-    loadJobMasterOptions(),
+  // Data master opsi via TanStack Query
+  const { data: preloadedMaster } = usePreloadMasterDataQuery(true);
+  const quickAddMasterMutation = useQuickAddMasterItemMutation();
+  const masterOptions = useMemo(
+    () => preloadedMaster?.options ?? loadJobMasterOptions(),
+    [preloadedMaster],
   );
-
-  useEffect(() => {
-    void masterService.preloadAllMasterData().then(() => {
-      setMasterOptions(loadJobMasterOptions());
-    });
-  }, []);
 
   // Modal Lengkap Tambah Master Data Langsung dari Dropdown (MOM 24 Nov 2026: Poin 2)
   const [isQuickMasterOpen, setIsQuickMasterOpen] = useState(false);
@@ -117,10 +122,10 @@ export const useEditJob = () => {
       return;
     }
     try {
-      const createdItem = await masterService.quickAddMasterItem(
-        quickMasterResource,
-        quickMasterFormData.nama.trim(),
-        {
+      const createdItem = await quickAddMasterMutation.mutateAsync({
+        resource: quickMasterResource,
+        name: quickMasterFormData.nama.trim(),
+        extra: {
           subDetail: quickMasterFormData.subDetail.trim() || undefined,
           kontak: quickMasterFormData.kontak.trim() || undefined,
           picName: quickMasterFormData.picName.trim() || undefined,
@@ -128,10 +133,7 @@ export const useEditJob = () => {
           npwpDocUrl: quickMasterFormData.npwpDocUrl,
           status: quickMasterFormData.status,
         },
-      );
-
-      // Refresh master options
-      setMasterOptions(loadJobMasterOptions());
+      });
 
       // Update field value atau panggil callback
       if (onMasterCreatedCallback) {
@@ -276,6 +278,7 @@ export const useEditJob = () => {
       : undefined,
   });
 
+  const selectedCustomer = useWatch({ control, name: "customer" });
   const selectedService = useWatch({ control, name: "service" });
   const selectedRateType = useWatch({ control, name: "rateType" });
   const selectedIncludeCoo = useWatch({ control, name: "includeCoo" });
@@ -317,8 +320,9 @@ export const useEditJob = () => {
 
     const currEndUser = selectedEndUser ?? order?.endUser ?? "";
     const currPol = selectedPol ?? order?.pol ?? "";
+    const currPod = selectedPod ?? order?.pod ?? "";
     const currLok = selectedKegiatanLokasi ?? order?.kegiatanLokasi ?? "";
-    const triggerKey = `${currEndUser}|${currPol}|${currLok}`;
+    const triggerKey = `${currEndUser}|${currPol}|${currPod}|${currLok}`;
     const triggerChanged =
       prevEditJettyKeyRef.current !== null &&
       prevEditJettyKeyRef.current !== triggerKey;
@@ -339,12 +343,77 @@ export const useEditJob = () => {
     selectedService,
     selectedEndUser,
     selectedPol,
+    selectedPod,
     selectedKegiatanLokasi,
     order?.endUser,
     order?.pol,
+    order?.pod,
     order?.kegiatanLokasi,
     autoPrivateJettyMatch.isAutoPrivate,
     selectedPolJettyType,
+    setValue,
+  ]);
+
+  const prevCustomerServiceRef = useRef<string | null>(null);
+  const lastAutoEndUserRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!isEditable || !order || !selectedCustomer) {
+      return;
+    }
+    const key = `${order.id}|${selectedCustomer}|${selectedService || ""}`;
+    if (prevCustomerServiceRef.current === null) {
+      prevCustomerServiceRef.current = key;
+      return;
+    }
+    if (prevCustomerServiceRef.current === key) {
+      return;
+    }
+    prevCustomerServiceRef.current = key;
+
+    const loc = isFenderMooringService(selectedService)
+      ? undefined
+      : isPbmService(selectedService)
+        ? selectedPol?.trim() || undefined
+        : selectedKegiatanLokasi?.trim() || selectedPol?.trim() || undefined;
+    const matched =
+      getContractRateByCustomerAndService(
+        selectedCustomer,
+        selectedService,
+        loc,
+      ) ||
+      getContractRateByCustomerAndService(
+        selectedCustomer,
+        selectedService,
+        undefined,
+      );
+    const nextEndCustomer =
+      matched?.endCustomer?.trim() &&
+      matched.endCustomer.trim() !== "Pilih End Customer"
+        ? matched.endCustomer.trim()
+        : undefined;
+
+    if (nextEndCustomer) {
+      lastAutoEndUserRef.current = nextEndCustomer;
+      setValue("endUser", nextEndCustomer, {
+        shouldDirty: true,
+        shouldValidate: true,
+      });
+    } else if (
+      lastAutoEndUserRef.current &&
+      selectedEndUser === lastAutoEndUserRef.current
+    ) {
+      lastAutoEndUserRef.current = null;
+      setValue("endUser", "", { shouldDirty: true, shouldValidate: false });
+    }
+  }, [
+    isEditable,
+    order,
+    selectedCustomer,
+    selectedService,
+    selectedPol,
+    selectedKegiatanLokasi,
+    selectedEndUser,
     setValue,
   ]);
 
@@ -356,6 +425,30 @@ export const useEditJob = () => {
       shouldTouch: true,
       shouldValidate: Boolean(pic),
     });
+
+    const loc = isFenderMooringService(selectedService)
+      ? undefined
+      : isPbmService(selectedService)
+        ? selectedPol?.trim() || undefined
+        : selectedKegiatanLokasi?.trim() || selectedPol?.trim() || undefined;
+    const matched =
+      getContractRateByCustomerAndService(custName, selectedService, loc) ||
+      getContractRateByCustomerAndService(custName, selectedService, undefined);
+    const nextEndCustomer =
+      matched?.endCustomer?.trim() &&
+      matched.endCustomer.trim() !== "Pilih End Customer"
+        ? matched.endCustomer.trim()
+        : undefined;
+    if (nextEndCustomer) {
+      lastAutoEndUserRef.current = nextEndCustomer;
+      setValue("endUser", nextEndCustomer, {
+        shouldDirty: true,
+        shouldValidate: true,
+      });
+    } else {
+      lastAutoEndUserRef.current = null;
+      setValue("endUser", "", { shouldDirty: true, shouldValidate: false });
+    }
   };
 
   const handleFormSubmit = async (data: OrderFormData) => {

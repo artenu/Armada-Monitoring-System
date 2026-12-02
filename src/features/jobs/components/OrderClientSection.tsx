@@ -8,6 +8,7 @@ import {
 } from "@/components/forms";
 import { OrderSectionCard } from "@/features/jobs/components/atoms/OrderSectionCard";
 import { OrderClientContractBanner } from "@/features/jobs/components/molecules/client/OrderClientContractBanner";
+import { parseTonnageInput } from "@/features/jobs/utils/create-order-modal-utils";
 import {
   SERVICE_OPTIONS,
   isCustomsService,
@@ -30,6 +31,8 @@ export const OrderClientSection = ({
     contractInfo,
     selectedCustomer,
     selectedService,
+    selectedActivity,
+    rawTonnage,
     handleCustomerChange,
     handleAddNewMaster,
   } = form;
@@ -142,6 +145,8 @@ export const OrderClientSection = ({
         <OrderClientContractBanner
           contractInfo={contractInfo}
           selectedService={selectedService}
+          activityType={selectedActivity}
+          tonnage={parseTonnageInput(rawTonnage)}
           isPbm={isPbm}
           isCustoms={isCustoms}
           isRkbm={isRkbm}

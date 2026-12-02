@@ -1,5 +1,9 @@
 import { FileText, Calculator, ShieldCheck, FileCheck2 } from "lucide-react";
 import { FileUpload, Input, Radio } from "@/components/forms";
+import {
+  parseTonnageInput,
+  resolveContractRateLabelForOrder,
+} from "@/features/jobs/utils/create-order-modal-utils";
 import type { UseCreateOrderModalReturn } from "@/features/jobs/hooks/useCreateOrderModal";
 import {
   isPbmService,
@@ -30,6 +34,9 @@ export const OrderVolumeSection = ({
     selectedRkbmBongkarChargeUnit,
     contractInfo,
     selectedRateType,
+    selectedActivity,
+    rawTonnage,
+    fileError,
   } = form;
 
   const isPbm = isPbmService(selectedService);
@@ -41,82 +48,19 @@ export const OrderVolumeSection = ({
   const isContractRate = selectedRateType === "Contract";
   const isHybridRkbm = isRkbm && selectedRkbmType === "Muat & Bongkar";
 
-  // Helper menampilkan teks tarif kontrak acuan berdasarkan satuan yang dipilih
-  const isUsdContract = contractInfo?.currency === "USD";
-  const formatContractMoney = (val?: number) => {
-    const num = val || 0;
-    return isUsdContract
-      ? `$ ${num.toLocaleString("en-US", { maximumFractionDigits: 4 })}`
-      : `Rp ${num.toLocaleString("id-ID")}`;
-  };
-
-  const formatUnitRate = (
-    unit: string,
-    rates: { mt?: number; doc?: number; lumpsum?: number },
-  ) => {
-    if (unit === "/MT") {
-      return `${formatContractMoney(rates.mt)} / MT`;
-    }
-    if (unit === "/Document") {
-      return `${formatContractMoney(rates.doc)} / Dokumen`;
-    }
-    if (unit === "/Lumpsum") {
-      return `${formatContractMoney(rates.lumpsum)} (Borongan)`;
-    }
-    return `Sesuai Kontrak (${unit})`;
-  };
-
-  const getContractRateText = (unit: string) => {
-    if (!contractInfo) {
-      return "Sesuai Database Kontrak";
-    }
-    if (isPbm) {
-      return formatUnitRate(unit, {
-        mt: contractInfo.pbmRatePerTon ?? 11000,
-        doc: contractInfo.pbmRatePerDoc ?? 500000,
-        lumpsum: contractInfo.pbmRateLumpsum ?? 25000000,
-      });
-    }
-    if (
-      isRkbm &&
-      (selectedRkbmType === "Muat" ||
-        selectedRkbmType === "Muat / Bongkar" ||
-        !selectedRkbmType)
-    ) {
-      return formatUnitRate(unit, {
-        mt:
-          contractInfo.rkbmMuatPerTon ?? contractInfo.rkbmBongkarPerTon ?? 250,
-        doc:
-          contractInfo.rkbmMuatPerDoc ??
-          contractInfo.rkbmMuatPublicFee ??
-          contractInfo.rkbmBongkarPerDoc ??
-          contractInfo.rkbmBongkarFee ??
-          350000,
-        lumpsum:
-          contractInfo.rkbmMuatLumpsum ??
-          contractInfo.rkbmBongkarLumpsum ??
-          15000000,
-      });
-    }
-    if (isRkbm && selectedRkbmType === "Bongkar") {
-      return formatUnitRate(unit, {
-        mt: contractInfo.rkbmBongkarPerTon ?? 50,
-        doc:
-          contractInfo.rkbmBongkarPerDoc ??
-          contractInfo.rkbmBongkarFee ??
-          500000,
-        lumpsum: contractInfo.rkbmBongkarLumpsum ?? 15000000,
-      });
-    }
-    if (isCustoms) {
-      return formatUnitRate(unit, {
-        mt: contractInfo.kepabeananPerTon ?? 100,
-        doc: contractInfo.kepabeananFee ?? 10000000,
-        lumpsum: contractInfo.kepabeananLumpsum ?? 15000000,
-      });
-    }
-    return `Sesuai Kontrak (${unit})`;
-  };
+  // Helper menampilkan teks tarif kontrak acuan berdasarkan satuan, aktivitas & tonase
+  const tonnage = parseTonnageInput(rawTonnage);
+  const getContractRateText = (unit: string) =>
+    resolveContractRateLabelForOrder({
+      unit,
+      contractInfo,
+      isPbm,
+      isRkbm,
+      selectedRkbmType,
+      isCustoms,
+      activityType: selectedActivity,
+      tonnage,
+    });
 
   // Helper render tombol upload file (reuse komponen FileUpload dengan pratinjau)
   const renderFileInput = (
@@ -536,7 +480,12 @@ export const OrderVolumeSection = ({
 
         {/* 1. Layanan Jasa PBM: Upload SI */}
         {isPbm && (
-          <div className="pt-2 border-t border-slate-100">
+          <div id="order-file-upload-section" className="pt-2 border-t border-slate-100 space-y-2">
+            {fileError && (
+              <p className="text-xs font-semibold text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
+                {fileError}
+              </p>
+            )}
             {renderFileInput(
               "Surat Penunjukan / SI (PDF)",
               spFile,
@@ -548,7 +497,12 @@ export const OrderVolumeSection = ({
 
         {/* 2. Layanan Pengurusan RKBM: Upload 3 Berkas KSOP */}
         {isRkbm && (
-          <div className="pt-2 border-t border-slate-100 space-y-2">
+          <div id="order-file-upload-section" className="pt-2 border-t border-slate-100 space-y-2">
+            {fileError && (
+              <p className="text-xs font-semibold text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
+                {fileError}
+              </p>
+            )}
             <span className="text-xs font-bold text-slate-800 block">
               Unggah 3 Berkas Permohonan KSOP (PDF):
             </span>
@@ -581,7 +535,12 @@ export const OrderVolumeSection = ({
 
         {/* Layanan Pengurusan Kepabeanan & COO: Upload Dokumen SI (Shipment Instructions) */}
         {isCustoms && (
-          <div className="pt-2 border-t border-slate-100 space-y-1">
+          <div id="order-file-upload-section" className="pt-2 border-t border-slate-100 space-y-1.5">
+            {fileError && (
+              <p className="text-xs font-semibold text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
+                {fileError}
+              </p>
+            )}
             {renderFileInput(
               "Dokumen SI (Shipment Instructions) (PDF)",
               spFile,

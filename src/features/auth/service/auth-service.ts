@@ -6,6 +6,7 @@ import { useUserStore } from "@/stores/user-store";
 import type { LoginFormData } from "../schema/login-schema";
 import { clearMasterMemoryCache } from "@/data/master-storage";
 import { clearPricingMemoryCache } from "@/data/pricing-data";
+import { queryClient } from "@/lib/query-client";
 import { masterService } from "@/features/master/services/master-service";
 
 export interface LoginResponseData {
@@ -58,6 +59,7 @@ export const authService = {
     }
     clearMasterMemoryCache();
     clearPricingMemoryCache();
+    queryClient.clear();
     useOrderStore.getState().resetOrders();
     useUserStore.getState().resetUsers();
     useAuthStore.getState().logout();

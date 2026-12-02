@@ -8,6 +8,7 @@ import type {
   ApiResponse,
 } from "@/types/api";
 import { useAuthStore, type User } from "@/stores/auth-store";
+import { toast } from "@/stores/toast-store";
 
 // Class kustom error penyeragam error API di seluruh frontend
 export class ApiError extends Error {
@@ -40,6 +41,16 @@ interface RefreshResponseData {
 // tidak men-trigger rotasi ganda pada backend refresh token.
 let refreshPromise: Promise<RefreshResponseData> | null = null;
 
+const REFRESH_RETRY_DELAYS_MS = [1000, 2000, 4000] as const;
+
+const waitMs = (ms: number): Promise<void> =>
+  new Promise((resolve) => {
+    window.setTimeout(resolve, ms);
+  });
+
+const isTransientRefreshError = (err: unknown): boolean =>
+  err instanceof ApiError && (err.status === 429 || err.status === 0);
+
 export const refreshSessionToken = async (): Promise<RefreshResponseData> => {
   if (refreshPromise) {
     return refreshPromise;
@@ -47,16 +58,33 @@ export const refreshSessionToken = async (): Promise<RefreshResponseData> => {
 
   refreshPromise = (async () => {
     try {
-      const response =
-        await apiClient.post<ApiResponse<RefreshResponseData>>(
-          "/auth/refresh",
-        );
-      const session = response.data.data;
-      useAuthStore.getState().setAuth(session.user, session.token);
-      return session;
-    } catch (err) {
-      useAuthStore.getState().logout();
-      throw err;
+      let lastError: unknown;
+      for (let attempt = 0; attempt <= REFRESH_RETRY_DELAYS_MS.length; attempt++) {
+        try {
+          const response =
+            await apiClient.post<ApiResponse<RefreshResponseData>>(
+              "/auth/refresh",
+            );
+          const session = response.data.data;
+          useAuthStore.getState().setAuth(session.user, session.token);
+          return session;
+        } catch (err) {
+          lastError = err;
+          const retryDelay = REFRESH_RETRY_DELAYS_MS[attempt];
+          if (retryDelay !== undefined && isTransientRefreshError(err)) {
+            if (attempt === 0) {
+              toast.info("Server sedang sibuk, mencoba lagi…");
+            }
+            await waitMs(retryDelay);
+            continue;
+          }
+          break;
+        }
+      }
+      if (lastError instanceof ApiError && lastError.status === 401) {
+        useAuthStore.getState().logout();
+      }
+      throw lastError;
     } finally {
       refreshPromise = null;
     }
@@ -106,12 +134,20 @@ apiClient.interceptors.response.use(
           originalRequest.headers.Authorization = `Bearer ${session.token}`;
         }
         return await apiClient(originalRequest);
-      } catch {
-        useAuthStore.getState().logout();
-        if (window.location.pathname !== "/login") {
-          window.location.href = "/login";
+      } catch (refreshErr) {
+        if (!isTransientRefreshError(refreshErr)) {
+          useAuthStore.getState().logout();
+          if (window.location.pathname !== "/login") {
+            window.location.href = "/login";
+          }
+        } else {
+          toast.error("Server sedang sibuk, coba lagi beberapa saat.");
         }
-        return Promise.reject(new ApiError(status, message, errors));
+        return Promise.reject(
+          refreshErr instanceof ApiError
+            ? refreshErr
+            : new ApiError(status, message, errors),
+        );
       }
     }
 

@@ -356,8 +356,9 @@ export interface OrderServiceDetailCardProps {
 export interface OrderPbmDetailCardProps extends OrderServiceDetailCardProps {
   selectedPolJettyType?: string;
   selectedActivity?: string;
+  tonnage?: number;
   autoPrivateJettyMatch: AutoPrivateJettyMatch;
-  pnbpPreview: ReturnType<typeof calculatePnbp> | null;
+  pnbpPreview: (ReturnType<typeof calculatePnbp> & { isPnbpGratis?: boolean }) | null;
 }
 
 export interface OrderContractLocationCardProps extends OrderServiceDetailCardProps {
@@ -421,6 +422,8 @@ export interface UseCustomsFleetSyncParams {
 export interface OrderClientContractBannerProps {
   contractInfo: CustomerContractRate;
   selectedService: string;
+  activityType?: string;
+  tonnage?: number;
   isPbm: boolean;
   isCustoms: boolean;
   isRkbm: boolean;
