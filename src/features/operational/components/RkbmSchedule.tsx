@@ -1,6 +1,7 @@
 import { MapPin, Scale, Activity, Clock } from "lucide-react";
 import { DateInput, Input, Select } from "@/components/forms";
 import { OperationalSectionCard } from "@/features/operational/components/atoms/OperationalSectionCard";
+import { resolveOperationalActionMeta } from "@/features/operational/utils/operational-utils";
 import type { RkbmScheduleSectionProps } from "@/types";
 import {
   isPbmService,
@@ -148,8 +149,7 @@ export const RkbmScheduleSection = ({
           <div>
             <span className="font-bold">Final DSR (MT):</span>{" "}
             <span className="text-[11px] block text-amber-700">
-              Diinput pada modal Konfirmasi Selesai{" "}
-              {isRkbm && order.rkbmType === "Bongkar" ? "Bongkar" : "Muat"}
+              Diinput pada modal {resolveOperationalActionMeta(order).modalTitle}
             </span>
             {order.finalDsr ? (
               <span className="mt-1 inline-block font-mono font-bold text-amber-800 bg-white px-2 py-0.5 rounded border border-amber-300">
