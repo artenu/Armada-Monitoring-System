@@ -14,6 +14,51 @@ const FINISHED_TRACKING_STATUSES = new Set([
   "Lunas",
 ]);
 
+export interface PairTrackingHistoryGroup {
+  index: number;
+  label: string;
+  entries: LocationHistoryEntry[];
+  latest?: LocationHistoryEntry;
+}
+
+export const getPairPositionHistories = (
+  order: OrderItem,
+): PairTrackingHistoryGroup[] => {
+  const pairs = order.fleetPairs;
+  if (!pairs || pairs.length === 0) {
+    return [];
+  }
+  const hasAnyPairTracking = pairs.some(
+    (pair) =>
+      Boolean(pair.position) ||
+      Boolean(pair.positionHistory && pair.positionHistory.length > 0),
+  );
+  if (!hasAnyPairTracking) {
+    return [];
+  }
+
+  return pairs.map((pair, index) => {
+    const entries: LocationHistoryEntry[] =
+      pair.positionHistory && pair.positionHistory.length > 0
+        ? pair.positionHistory
+        : pair.position
+          ? [
+              {
+                position: pair.position,
+                timestamp: pair.positionUpdatedAt || order.startDate || "-",
+                notes: order.operationalNotes,
+              },
+            ]
+          : [];
+    return {
+      index,
+      label: `#${index + 1} ${pair.tugBoat || "-"} / ${pair.barge || "-"}`,
+      entries,
+      latest: entries[entries.length - 1],
+    };
+  });
+};
+
 export const getLocationHistoryEntries = (
   order: OrderItem,
 ): LocationHistoryEntry[] => {
@@ -108,6 +153,16 @@ export const extractUniqueTrackingLocations = (
         locs.add(h.position);
       }
     });
+    o.fleetPairs?.forEach((pair) => {
+      if (pair.position) {
+        locs.add(pair.position);
+      }
+      pair.positionHistory?.forEach((h) => {
+        if (h.position) {
+          locs.add(h.position);
+        }
+      });
+    });
   });
   return Array.from(locs);
 };
@@ -131,17 +186,29 @@ export const filterRkbmTrackingOrders = (
       ? byPhase
       : byPhase.filter((o) => {
           const entries = getLocationHistoryEntries(o);
+          const pairEntries = getPairPositionHistories(o).flatMap(
+            (g) => g.entries,
+          );
           return (
             o.position === locationFilter ||
-            entries.some((e) => e.position === locationFilter)
+            entries.some((e) => e.position === locationFilter) ||
+            pairEntries.some((e) => e.position === locationFilter)
           );
         });
 
   const normalizedQuery = query.trim().toLowerCase();
   const filtered = normalizedQuery
     ? byLocation.filter((o) => {
-        const historyText = getLocationHistoryEntries(o)
+        const pairGroups = getPairPositionHistories(o);
+        const historyText = [
+          ...getLocationHistoryEntries(o),
+          ...pairGroups.flatMap((g) => g.entries),
+        ]
           .map((h) => `${h.position} ${h.notes || ""}`)
+          .join(" ")
+          .toLowerCase();
+        const pairLabelsText = pairGroups
+          .map((g) => g.label)
           .join(" ")
           .toLowerCase();
         return (
@@ -150,7 +217,8 @@ export const filterRkbmTrackingOrders = (
           (o.vessel || "").toLowerCase().includes(normalizedQuery) ||
           (o.pod || "").toLowerCase().includes(normalizedQuery) ||
           (o.etaPod || "").toLowerCase().includes(normalizedQuery) ||
-          historyText.includes(normalizedQuery)
+          historyText.includes(normalizedQuery) ||
+          pairLabelsText.includes(normalizedQuery)
         );
       })
     : byLocation;

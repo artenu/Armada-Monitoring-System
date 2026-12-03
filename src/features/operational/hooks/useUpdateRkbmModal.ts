@@ -1,20 +1,15 @@
 import { useState, useEffect, type SubmitEvent } from "react";
 import type { OrderStatus } from "@/types";
-import {
-  getMasterAgentList,
-  getMasterLocationList,
-} from "@/data/operational-data";
+import { getMasterAgentList } from "@/data/operational-data";
 import { masterService } from "@/features/master/services/master-service";
 import {
   isRkbmService,
   isFenderMooringService,
 } from "@/data/service-constants";
 import { uploadOrKeep } from "@/lib/file-storage";
-import { useAuthStore } from "@/stores/auth-store";
 import { DEFAULT_OPERATIONAL_AGENT } from "@/features/operational/constants/operational-constants";
 import type { UseUpdateRkbmModalProps } from "@/types/Operational/operationalTypes";
 import {
-  buildNextPositionHistory,
   determineFenderMooringType,
   isInBillingStage,
 } from "../utils/operational-utils";
@@ -24,16 +19,12 @@ export const useUpdateRkbmModal = ({
   onClose,
   onSave,
 }: UseUpdateRkbmModalProps) => {
-  const [locationList, setLocationList] = useState<string[]>(() =>
-    getMasterLocationList(),
-  );
   const [agentList, setAgentList] = useState<string[]>(() =>
     getMasterAgentList(),
   );
 
   useEffect(() => {
     void masterService.preloadAllMasterData().then(() => {
-      setLocationList(getMasterLocationList());
       setAgentList(getMasterAgentList());
     });
   }, []);
@@ -48,12 +39,8 @@ export const useUpdateRkbmModal = ({
   const [agent, setAgent] = useState<string>(
     order.agent || DEFAULT_OPERATIONAL_AGENT,
   );
-  const [agentPhone, setAgentPhone] = useState<string>(
-    order.agentPhone || "",
-  );
-  const [mooringPic, setMooringPic] = useState<string>(
-    order.mooringPic || "",
-  );
+  const [agentPhone, setAgentPhone] = useState<string>(order.agentPhone || "");
+  const [mooringPic, setMooringPic] = useState<string>(order.mooringPic || "");
 
   // Logika adaptif berdasarkan pilihan Sales
   const showMuat =
@@ -70,11 +57,6 @@ export const useUpdateRkbmModal = ({
     order.rkbmType === "Muat & Bongkar" ||
     !order.rkbmType;
 
-  // Posisi & Jadwal Lapangan (default lokasi kosong sesuai MOM)
-  const [position, setPosition] = useState<string>(order.position || "");
-  const [positionUpdatedAt, setPositionUpdatedAt] = useState<string>(
-    order.positionUpdatedAt || new Date().toISOString().slice(0, 16),
-  );
   const [commencedDate, setCommencedDate] = useState<string>(
     order.commencedDate || order.loadingStartDate || order.startDate || "",
   );
@@ -117,7 +99,6 @@ export const useUpdateRkbmModal = ({
   );
   const [hasLhv, setHasLhv] = useState<boolean>(Boolean(order.lhvFileName));
   const [hasBo, setHasBo] = useState<boolean>(Boolean(order.boFileName));
-  const [hasDsr, setHasDsr] = useState<boolean>(Boolean(order.dsrFileName));
   const [docFiles, setDocFiles] = useState<Record<string, File | null>>({});
 
   const docCheckSetters: Record<
@@ -129,7 +110,6 @@ export const useUpdateRkbmModal = ({
     hasRoyalty: { setter: setHasRoyalty, existing: order.royaltyFileName },
     hasLhv: { setter: setHasLhv, existing: order.lhvFileName },
     hasBo: { setter: setHasBo, existing: order.boFileName },
-    hasDsr: { setter: setHasDsr, existing: order.dsrFileName },
   };
 
   const handleDocFileChange = (key: string, file: File | null) => {
@@ -191,23 +171,28 @@ export const useUpdateRkbmModal = ({
       ? order.status
       : "Proses Muat";
 
-    // Catat log perpindahan lokasi selama pengerjaan (MOM 25 Nov Poin 7)
-    const trimmedPosition = position.trim();
-    const timestampValue =
-      positionUpdatedAt || new Date().toISOString().slice(0, 16);
-    const currentUser = useAuthStore.getState().user;
-    const nextPositionHistory = buildNextPositionHistory({
-      order,
-      trimmedPosition,
-      timestampValue,
-      notes: operationalNotes.trim(),
-      updatedBy: currentUser?.name,
-    });
-
     setIsSaving(true);
     setSaveError(null);
 
-    let docs: Record<string, { name?: string; url?: string }>;
+    let docs: Record<
+      | "rkbmMuat"
+      | "rkbmBongkar"
+      | "sof"
+      | "fender"
+      | "mooringReport"
+      | "mooringJobOrder"
+      | "staleweight"
+      | "finalDsrDoc"
+      | "noDamage"
+      | "peb"
+      | "coo"
+      | "skabDoc"
+      | "skbDoc"
+      | "royaltyDoc"
+      | "lhvDoc"
+      | "boDoc",
+      { name?: string; url?: string }
+    >;
     try {
       const [
         rkbmMuat,
@@ -226,7 +211,6 @@ export const useUpdateRkbmModal = ({
         royaltyDoc,
         lhvDoc,
         boDoc,
-        dsrDoc,
       ] = await Promise.all([
         uploadOrKeep(
           rkbmMuatFile,
@@ -259,12 +243,27 @@ export const useUpdateRkbmModal = ({
         uploadOrKeep(noDamageFile, order.noDamageDocName, order.noDamageDocUrl),
         uploadOrKeep(pebFile, order.pebDocName, order.pebDocUrl),
         uploadOrKeep(cooFile, order.cooDocName, order.cooDocUrl),
-        uploadOrKeep(docFiles.hasSkab ?? null, order.skabFileName, order.skabFileUrl),
-        uploadOrKeep(docFiles.hasSkb ?? null, order.skbFileName, order.skbFileUrl),
-        uploadOrKeep(docFiles.hasRoyalty ?? null, order.royaltyFileName, order.royaltyFileUrl),
-        uploadOrKeep(docFiles.hasLhv ?? null, order.lhvFileName, order.lhvFileUrl),
+        uploadOrKeep(
+          docFiles.hasSkab ?? null,
+          order.skabFileName,
+          order.skabFileUrl,
+        ),
+        uploadOrKeep(
+          docFiles.hasSkb ?? null,
+          order.skbFileName,
+          order.skbFileUrl,
+        ),
+        uploadOrKeep(
+          docFiles.hasRoyalty ?? null,
+          order.royaltyFileName,
+          order.royaltyFileUrl,
+        ),
+        uploadOrKeep(
+          docFiles.hasLhv ?? null,
+          order.lhvFileName,
+          order.lhvFileUrl,
+        ),
         uploadOrKeep(docFiles.hasBo ?? null, order.boFileName, order.boFileUrl),
-        uploadOrKeep(docFiles.hasDsr ?? null, order.dsrFileName, order.dsrFileUrl),
       ]);
       docs = {
         rkbmMuat,
@@ -283,7 +282,6 @@ export const useUpdateRkbmModal = ({
         royaltyDoc,
         lhvDoc,
         boDoc,
-        dsrDoc,
       };
     } catch (err) {
       console.error("Gagal mengunggah berkas operasional:", err);
@@ -293,13 +291,8 @@ export const useUpdateRkbmModal = ({
     }
 
     try {
-      const result = await onSave(
-        order.id,
-        {
-          position: trimmedPosition,
-          positionUpdatedAt: timestampValue,
-          positionHistory: nextPositionHistory,
-          commencedDate: commencedDate || undefined,
+      const result = await onSave(order.id, {
+        commencedDate: commencedDate || undefined,
         completedDate: completedDate || undefined,
         etaPol: etaPol || undefined,
         etaPod: etaPod || undefined,
@@ -315,7 +308,6 @@ export const useUpdateRkbmModal = ({
         hasRoyalty,
         hasLhv,
         hasBo,
-        hasDsr,
         captainPhone: captainPhone.trim(),
         agent: agent.trim(),
         agentPhone: agentPhone.trim(),
@@ -369,27 +361,24 @@ export const useUpdateRkbmModal = ({
         lhvFileUrl: docs.lhvDoc.url,
         boFileName: docs.boDoc.name,
         boFileUrl: docs.boDoc.url,
-        dsrFileName: docs.dsrDoc.name,
-        dsrFileUrl: docs.dsrDoc.url,
-        },
-      );
+      });
 
+      if (typeof result === "string") {
+        setSaveError(result);
+        return;
+      }
       if (result !== false) {
         onClose();
       }
+    } catch (err) {
+      console.error("Gagal menyimpan update operasional:", err);
+      setSaveError("Gagal menyimpan update operasional. Silakan coba lagi.");
     } finally {
       setIsSaving(false);
     }
   };
 
   const agentOptions = [...agentList.map((ag) => ({ label: ag, value: ag }))];
-
-  const positionOptions = [
-    ...locationList.map((pos) => ({ label: pos, value: pos })),
-    ...(position && !locationList.includes(position)
-      ? [{ label: position, value: position }]
-      : []),
-  ];
 
   return {
     isSaving,
@@ -402,10 +391,6 @@ export const useUpdateRkbmModal = ({
     setAgentPhone,
     showMuat,
     showBongkar,
-    position,
-    setPosition,
-    positionUpdatedAt,
-    setPositionUpdatedAt,
     commencedDate,
     setCommencedDate,
     completedDate,
@@ -434,8 +419,6 @@ export const useUpdateRkbmModal = ({
     setHasLhv,
     hasBo,
     setHasBo,
-    hasDsr,
-    setHasDsr,
     docFiles,
     handleDocFileChange,
     // File Triggers
@@ -459,7 +442,6 @@ export const useUpdateRkbmModal = ({
     setCooFile,
     handleSubmit,
     agentOptions,
-    positionOptions,
     mooringReportFile,
     setMooringReportFile,
     mooringJobOrderFile,

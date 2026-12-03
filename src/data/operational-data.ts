@@ -44,10 +44,4 @@ export const OPERATIONAL_DOCUMENTS_CONFIG: OperationalDocumentConfig[] = [
     label: "Booking Order BUP",
     description: "Pemesanan Jasa Pelabuhan BUP",
   },
-  {
-    key: "hasDsr",
-    id: "chk-dsr",
-    label: "DSR",
-    description: "Daily Stevedoring Report",
-  },
 ];

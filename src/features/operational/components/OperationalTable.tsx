@@ -7,7 +7,9 @@ import {
   Boxes,
   ArrowRight,
   Compass,
+  FileCheck2,
 } from "lucide-react";
+import { useAuthStore } from "@/stores/auth-store";
 import {
   Button,
   Badge,
@@ -21,14 +23,12 @@ import {
   TD,
   EmptyState,
 } from "@/components/ui";
-import {
-  isCustomsService,
-  isRkbmService,
-} from "@/data/service-constants";
+import { isCustomsService, isRkbmService } from "@/data/service-constants";
 import type { OperationalTableProps, OrderItem } from "@/types";
 import {
   getMissingRequiredDocs,
   getOpsDocBadges,
+  getOrderPairDsrDocSummary,
   resolveOperationalTableStatus,
 } from "../utils/operational-utils";
 
@@ -36,8 +36,10 @@ export const OperationalTable = ({
   orders,
   onUpdateOps,
   onCompleteLoading,
+  onUpdateDsrDocs,
   onViewDetail,
 }: OperationalTableProps) => {
+  const userRole = useAuthStore((state) => state.user?.role);
   return (
     <TableCard>
       <Table>
@@ -76,14 +78,28 @@ export const OperationalTable = ({
                   order.bargeNomination === "Menunggu Plotting Tongkang")
                   ? "-"
                   : order.bargeNomination || "-";
+              const pairPositions = isRkbm
+                ? Array.from(
+                    new Set(
+                      (order.fleetPairs || [])
+                        .map((fp) => fp.position?.trim())
+                        .filter((pos): pos is string => Boolean(pos)),
+                    ),
+                  )
+                : [];
               const positionLabel = isRkbm
-                ? order.position || "Belum Update"
+                ? pairPositions.length > 0
+                  ? pairPositions.join(" • ")
+                  : order.position || "Belum Update"
                 : order.position ||
                   order.operationalNotes ||
-                  (statusMeta.isFinished ? statusMeta.label : "Menunggu Update");
+                  (statusMeta.isFinished
+                    ? statusMeta.label
+                    : "Menunggu Update");
               const docBadges = getOpsDocBadges(order);
               const missingDocs = getMissingRequiredDocs(order);
               const canComplete = missingDocs.length === 0;
+              const dsrDocSummary = getOrderPairDsrDocSummary(order, userRole);
 
               return (
                 <TR key={order.id}>
@@ -194,14 +210,14 @@ export const OperationalTable = ({
 
                   {/* Aksi Operasional */}
                   <TD className="text-center">
-                    <div className="flex items-center justify-center gap-1.5">
+                    <div className="flex flex-wrap items-center justify-center gap-1.5">
                       <Button
                         size="sm"
                         variant="secondary"
                         leftIcon={Compass}
                         onClick={() => onUpdateOps(order)}
                         title="Update Operasional & Plotting Armada">
-                        Update Ops
+                        Update
                       </Button>
 
                       {!statusMeta.isFinished && (
@@ -216,7 +232,27 @@ export const OperationalTable = ({
                               ? `Konfirmasi Selesai ${statusMeta.actionTerm} & Realisasi Tonase DSR`
                               : `Dokumen wajib belum lengkap: ${missingDocs.join(", ")}. Unggah lewat "Update Ops" terlebih dahulu.`
                           }>
-                          Selesai {statusMeta.actionTerm}
+                          Selesai
+                        </Button>
+                      )}
+
+                      {dsrDocSummary.eligible && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          leftIcon={FileCheck2}
+                          onClick={() => onUpdateDsrDocs(order)}
+                          title="Lengkapi, ganti, atau hapus dokumen DSR per pasangan armada">
+                          <span>Lengkapi Dokumen DSR</span>
+                          {dsrDocSummary.badgeText && (
+                            <Badge
+                              variant="warning"
+                              size="sm"
+                              className="ml-1 font-mono">
+                              {dsrDocSummary.badgeText}
+                            </Badge>
+                          )}
                         </Button>
                       )}
 

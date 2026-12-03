@@ -2,6 +2,8 @@ import { create } from "zustand";
 import type {
   OrderItem,
   OperationalUpdatePayload,
+  UpdateDsrDocsPayload,
+  UpdateOrderPositionPayload,
   InvoicePayload,
 } from "@/types";
 import { jobsService } from "@/features/jobs/services/jobs-service";
@@ -28,6 +30,14 @@ interface OrderState {
   saveOperational: (
     id: string,
     payload: OperationalUpdatePayload,
+  ) => Promise<void>;
+  updateOrderPosition: (
+    id: string,
+    payload: UpdateOrderPositionPayload,
+  ) => Promise<void>;
+  updateDsrDocs: (
+    id: string,
+    payload: UpdateDsrDocsPayload,
   ) => Promise<void>;
   completeOperation: (
     id: string,
@@ -90,6 +100,14 @@ export const useOrderStore = create<OrderState>((set, get) => {
 
     saveOperational: async (id, payload) => {
       replaceOrder(await operationalService.updateOperational(id, payload));
+    },
+
+    updateOrderPosition: async (id, payload) => {
+      replaceOrder(await operationalService.updateOrderPosition(id, payload));
+    },
+
+    updateDsrDocs: async (id, payload) => {
+      replaceOrder(await operationalService.updateDsrDocs(id, payload));
     },
 
     completeOperation: async (id, payload) => {

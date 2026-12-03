@@ -1,9 +1,9 @@
 import { DollarSign, Calculator } from "lucide-react";
-import { Badge } from "@/components/ui";
 import { Select } from "@/components/forms";
 import { OrderSectionCard } from "@/features/jobs/components/atoms/OrderSectionCard";
 import { ContractSummaryBanner } from "@/features/jobs/components/atoms/ContractSummaryBanner";
 import { JettyTypeField } from "@/features/jobs/components/atoms/JettyTypeField";
+import { PnbpEstimateCard } from "@/features/jobs/components/molecules/service-details/PnbpEstimateCard";
 import { resolvePbmTieredRate } from "@/data/pricing-data";
 import {
   formatContractMoney,
@@ -21,6 +21,8 @@ export const PbmServiceDetailCard = ({
   contractInfo,
   autoPrivateJettyMatch,
   pnbpPreview,
+  pnbpLoading,
+  pnbpError,
   formatMoney,
 }: OrderPbmDetailCardProps) => {
   const resolvedTier = contractInfo
@@ -96,72 +98,12 @@ export const PbmServiceDetailCard = ({
       />
     )}
 
-    {pnbpPreview && (
-      <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-1 text-xs">
-        <div className="flex items-center justify-between mb-1">
-          <span className="font-bold text-slate-700">
-            Estimasi Reimbursement PNBP (Kas Negara):
-          </span>
-          {selectedPolJettyType === "Private" || pnbpPreview.isPnbpGratis ? (
-            <Badge variant="success" size="sm">
-              GRATIS (Jetty Private / Bebas PNBP)
-            </Badge>
-          ) : !pnbpPreview.hasMasterRate ? (
-            <Badge variant="neutral" size="sm">
-              Tarif PNBP Belum Terdaftar
-            </Badge>
-          ) : (
-            <Badge variant="warning" size="sm">
-              Jetty Public ({pnbpPreview.portName})
-            </Badge>
-          )}
-        </div>
-        {selectedPolJettyType !== "Private" &&
-        !pnbpPreview.isPnbpGratis &&
-        !pnbpPreview.hasMasterRate ? (
-          <p className="text-amber-700 bg-amber-50/80 border border-amber-200 rounded-lg px-2.5 py-1.5 text-[11px] font-medium">
-            Untuk lokasi <strong>{pnbpPreview.portName}</strong> belum ada data
-            Tarif PNBP nya di Master Data (PNBP = Rp 0).
-          </p>
-        ) : (
-          <>
-            <div className="flex justify-between text-slate-600">
-              <span>
-                PNBP Barang ({selectedActivity} @ Rp{" "}
-                {pnbpPreview.rateBarang.toLocaleString("id-ID")}/MT):
-              </span>
-              <span className="font-mono font-medium">
-                Rp {pnbpPreview.pnbpBarang.toLocaleString("id-ID")}
-              </span>
-            </div>
-            <div className="flex justify-between text-slate-600">
-              <span>
-                PNBP Pengawasan Bongkar Muat (@ Rp{" "}
-                {pnbpPreview.ratePengawasan.toLocaleString("id-ID")}/MT):
-              </span>
-              <span className="font-mono font-medium">
-                Rp {pnbpPreview.pnbpPengawasan.toLocaleString("id-ID")}
-              </span>
-            </div>
-            <div className="flex justify-between text-slate-600">
-              <span>
-                PNBP Jasa PBM (@ Rp{" "}
-                {pnbpPreview.ratePbm.toLocaleString("id-ID")}/MT):
-              </span>
-              <span className="font-mono font-medium">
-                Rp {pnbpPreview.pnbpJasaPbm.toLocaleString("id-ID")}
-              </span>
-            </div>
-          </>
-        )}
-        <div className="flex justify-between items-center pt-1 border-t border-slate-200 font-bold text-slate-900">
-          <span>Total Reimbursement PNBP:</span>
-          <span className="font-mono text-emerald-700">
-            Rp {pnbpPreview.totalPnbp.toLocaleString("id-ID")}
-          </span>
-        </div>
-      </div>
-    )}
+    <PnbpEstimateCard
+      quote={pnbpPreview}
+      isLoading={pnbpLoading}
+      isError={pnbpError}
+      activityType={selectedActivity}
+    />
   </OrderSectionCard>
   );
 };

@@ -1,6 +1,5 @@
 import { formatRupiah } from "@/utils/formatters";
 import { readMasterStore } from "@/data/master-storage";
-import { calculatePnbp, resolvePnbpTargetPort } from "@/data/pricing-data";
 import {
   isFenderMooringService,
   isPbmService,
@@ -217,16 +216,6 @@ export const computeInvoiceSlipData = (order: OrderItem) => {
   const totalPnbp = order.totalPnbpReimbursement || 0;
   const grandTotal =
     order.totalInvoice || subtotalJasa + ppn - pph23 + totalPnbp;
-  const pnbpRef = calculatePnbp(
-    order.activityType || "Domestik",
-    tonase,
-    resolvePnbpTargetPort({
-      pod: order.pod,
-      pol: order.pol,
-      kegiatanLokasi: order.kegiatanLokasi,
-    }),
-    { shipmentType: order.shipmentType },
-  );
 
   const billedCustomerItem = (readMasterStore().customer || []).find((c) => {
     const q = order.customer.trim().toLowerCase();
@@ -256,7 +245,6 @@ export const computeInvoiceSlipData = (order: OrderItem) => {
     pph23,
     totalPnbp,
     grandTotal,
-    pnbpRef,
     billedCustomerItem,
     billToName,
     billToAddress,
@@ -280,7 +268,7 @@ export const buildInvoiceSlipLineItems = (
   order: OrderItem,
   slipData: ReturnType<typeof computeInvoiceSlipData>,
 ): InvoiceSlipLineItem[] => {
-  const { isPbm, isFenderMooring, tonase, rate, jasaPbm, pnbpRef } = slipData;
+  const { isPbm, isFenderMooring, tonase, rate, jasaPbm } = slipData;
   const items: InvoiceSlipLineItem[] = [];
 
   if (isPbm && jasaPbm) {
@@ -330,11 +318,11 @@ export const buildInvoiceSlipLineItems = (
     });
   }
 
-  if (isPbm && order.pnbpPengawasanAmount) {
+  if (order.pnbpPengawasanAmount) {
     items.push({
       key: "pnbp-pengawasan",
       code: "2.010",
-      description: `Reimburse PNBP Pengawasan Bongkar Muat (@ Rp ${pnbpRef.ratePengawasan.toLocaleString("id-ID")}/MT)`,
+      description: "Reimburse PNBP Pengawasan Bongkar Muat",
       italic: true,
       muted: true,
       volumeText: `${tonase.toLocaleString("id-ID")} MT`,
@@ -347,7 +335,7 @@ export const buildInvoiceSlipLineItems = (
     items.push({
       key: "pnbp-pbm",
       code: "2.010",
-      description: `Reimburse PNBP Jasa PBM (@ Rp ${pnbpRef.ratePbm.toLocaleString("id-ID")}/MT)`,
+      description: "Reimburse PNBP Jasa PBM",
       italic: true,
       muted: true,
       volumeText: `${tonase.toLocaleString("id-ID")} MT`,

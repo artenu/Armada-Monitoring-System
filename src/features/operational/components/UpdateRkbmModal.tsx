@@ -36,16 +36,11 @@ const UpdateRkbmForm = ({ order, onClose, onSave }: UpdateRkbmFormProps) => {
           onMooringPicChange={form.setMooringPic}
         />
 
-        {/* SEKSI 2: JADWAL & POSISI LAPANGAN / ETA */}
+        {/* SEKSI 2: JADWAL & ETA LAPANGAN */}
         <RkbmScheduleSection
           order={order}
           showMuat={form.showMuat}
           showBongkar={form.showBongkar}
-          position={form.position}
-          onPositionChange={form.setPosition}
-          positionOptions={form.positionOptions}
-          positionUpdatedAt={form.positionUpdatedAt}
-          onPositionUpdatedAtChange={form.setPositionUpdatedAt}
           commencedDate={form.commencedDate}
           onCommencedDateChange={form.setCommencedDate}
           completedDate={form.completedDate}
@@ -79,8 +74,6 @@ const UpdateRkbmForm = ({ order, onClose, onSave }: UpdateRkbmFormProps) => {
             onHasLhvChange={form.setHasLhv}
             hasBo={form.hasBo}
             onHasBoChange={form.setHasBo}
-            hasDsr={form.hasDsr}
-            onHasDsrChange={form.setHasDsr}
             docFiles={form.docFiles}
             existingDocNames={{
               hasSkab: order.skabFileName,
@@ -88,7 +81,6 @@ const UpdateRkbmForm = ({ order, onClose, onSave }: UpdateRkbmFormProps) => {
               hasRoyalty: order.royaltyFileName,
               hasLhv: order.lhvFileName,
               hasBo: order.boFileName,
-              hasDsr: order.dsrFileName,
             }}
             existingDocUrls={{
               hasSkab: order.skabFileUrl,
@@ -96,7 +88,6 @@ const UpdateRkbmForm = ({ order, onClose, onSave }: UpdateRkbmFormProps) => {
               hasRoyalty: order.royaltyFileUrl,
               hasLhv: order.lhvFileUrl,
               hasBo: order.boFileUrl,
-              hasDsr: order.dsrFileUrl,
             }}
             onDocFileChange={form.handleDocFileChange}
           />

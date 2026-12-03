@@ -1,12 +1,25 @@
 import { apiClient } from "@/lib/api-client";
 import type { ApiResponse } from "@/types/api";
 import type { OrderItem } from "@/types";
-import type { OperationalUpdatePayload } from "@/types/Operational/operationalTypes";
+import type {
+  OperationalUpdatePayload,
+  UpdateDsrDocsPayload,
+  UpdateOrderPositionPayload,
+} from "@/types/Operational/operationalTypes";
+
+export interface CompleteOperationFleetPairPayload {
+  barge: string;
+  tugBoat: string;
+  finalDsr: number;
+  finalDsrDocUrl?: string;
+  finalDsrDocName?: string;
+}
 
 export interface CompleteOperationPayload {
   completeDate: string;
-  finalDsr: number;
+  finalDsr?: number;
   isBongkar?: boolean;
+  fleetPairs?: CompleteOperationFleetPairPayload[];
 }
 
 export const operationalService = {
@@ -18,13 +31,37 @@ export const operationalService = {
     return response.data.data;
   },
 
-  // 2. Simpan Perizinan RKBM, Posisi Harian, & Checklist Dokumen Ops
+  // 2. Simpan Perizinan RKBM, Jadwal, & Checklist Dokumen Ops
   async updateOperational(
     orderId: string,
     payload: OperationalUpdatePayload,
   ): Promise<OrderItem> {
     const response = await apiClient.put<ApiResponse<OrderItem>>(
       `/operational/orders/${orderId}`,
+      payload,
+    );
+    return response.data.data;
+  },
+
+  // 2b. Update Lokasi Armada dari Dashboard / Tracking Lokasi
+  async updateOrderPosition(
+    orderId: string,
+    payload: UpdateOrderPositionPayload,
+  ): Promise<OrderItem> {
+    const response = await apiClient.put<ApiResponse<OrderItem>>(
+      `/operational/orders/${orderId}/position`,
+      payload,
+    );
+    return response.data.data;
+  },
+
+  // 2c. Lengkapi Dokumen DSR per Pasangan Armada setelah Selesai Muat/Bongkar
+  async updateDsrDocs(
+    orderId: string,
+    payload: UpdateDsrDocsPayload,
+  ): Promise<OrderItem> {
+    const response = await apiClient.put<ApiResponse<OrderItem>>(
+      `/operational/orders/${orderId}/dsr-docs`,
       payload,
     );
     return response.data.data;

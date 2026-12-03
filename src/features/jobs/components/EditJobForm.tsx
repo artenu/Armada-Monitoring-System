@@ -39,6 +39,7 @@ export const EditJobForm = ({ state }: { state: UseEditJobReturn }) => {
     selectedBargeNomination,
     selectedPolJettyType,
     autoPrivateJettyMatch,
+    endUserOptions,
     setValue,
     clearErrors,
     handleCustomerChange,
@@ -142,19 +143,32 @@ export const EditJobForm = ({ state }: { state: UseEditJobReturn }) => {
           ))}
         </Select>
 
-        <Select
-          label="End User"
-          required
-          defaultValue={order?.endUser}
-          disabled={!isEditable}
-          error={errors.endUser?.message}
-          {...register("endUser")}>
-          {masterOptions.customerList.map((c) => (
-            <option key={c.id} value={c.nama}>
-              {c.nama}
-            </option>
-          ))}
-        </Select>
+        <Controller
+          control={control}
+          name="endUser"
+          render={({ field }) => (
+            <SearchableSelect
+              label="End User"
+              required={!isCustoms}
+              disabled={!isEditable}
+              placeholder="Pilih atau cari End User"
+              options={endUserOptions}
+              value={field.value ?? ""}
+              onValueChange={field.onChange}
+              canAddNew={isEditable}
+              addNewLabel="+ Tambah End User Baru"
+              onAddNew={(val) => {
+                handleAddNewMaster("customer", val, "endUser", (createdName) => {
+                  setValue("endUser", createdName, {
+                    shouldDirty: true,
+                    shouldValidate: true,
+                  });
+                });
+              }}
+              error={errors.endUser?.message}
+            />
+          )}
+        />
 
         {(!isCustoms || transportMode === "Vessel") && (
           <SearchableSelect

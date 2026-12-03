@@ -1,4 +1,5 @@
 export * from "./UpdateRkbmModal";
+export * from "./UpdateDsrDocsModal";
 export * from "./CompleteLoadingModal";
 export * from "./OperationalFilterBar";
 export * from "./OperationalTable";

@@ -1,7 +1,10 @@
 import { useState, useMemo, useEffect } from "react";
 import { useOrderStore } from "@/stores/order-store";
 import { toast } from "@/stores/toast-store";
+import { ApiError } from "@/lib/api-client";
 import type {
+  CompleteOperationFailure,
+  CompleteOperationFleetPairInput,
   OrderItem,
   OperationalTab,
   OperationalUpdatePayload,
@@ -28,6 +31,8 @@ export const useOperational = () => {
     useState<OrderItem | null>(null);
   const [selectedOrderForComplete, setSelectedOrderForComplete] =
     useState<OrderItem | null>(null);
+  const [selectedOrderForDsrDocs, setSelectedOrderForDsrDocs] =
+    useState<OrderItem | null>(null);
 
   const operationalOrders = useMemo(
     () => getOperationalOrders(orders),
@@ -45,46 +50,58 @@ export const useOperational = () => {
   const handleSaveRkbm = async (
     orderId: string,
     payload: OperationalUpdatePayload,
-  ): Promise<boolean> => {
+  ): Promise<boolean | string> => {
     try {
       await saveOperational(orderId, payload);
       toast.success(`Update operasional order ${orderId} berhasil disimpan.`);
       return true;
     } catch (err) {
       console.error("Gagal menyimpan update operasional:", err);
-      toast.error(
-        getErrorMessage(
-          err,
-          "Gagal menyimpan update operasional. Silakan coba lagi.",
-        ),
+      if (err instanceof ApiError && err.status === 409) {
+        void fetchOrders();
+      }
+      const errMsg = getErrorMessage(
+        err,
+        "Gagal menyimpan update operasional. Silakan coba lagi.",
       );
-      return false;
+      toast.error(errMsg);
+      return errMsg;
     }
   };
 
   const handleCompleteLoading = async (
     orderId: string,
     completeDate: string,
-    finalDsr: number,
-  ): Promise<boolean | string> => {
+    finalDsr?: number,
+    fleetPairs?: CompleteOperationFleetPairInput[],
+  ): Promise<boolean | CompleteOperationFailure> => {
     const targetOrder = orders.find((o) => o.id === orderId);
 
     try {
       await completeOperation(orderId, {
         completeDate,
-        finalDsr,
+        ...(fleetPairs && fleetPairs.length > 0
+          ? { fleetPairs }
+          : { finalDsr: finalDsr ?? 0 }),
         isBongkar: targetOrder?.rkbmType === "Bongkar",
       });
       toast.success(`Order ${orderId} selesai dan diteruskan ke Finance.`);
       return true;
     } catch (err) {
       console.error("Gagal konfirmasi selesai operasi:", err);
+      if (err instanceof ApiError && err.status === 409) {
+        void fetchOrders();
+      }
       const errMsg = getErrorMessage(
         err,
         "Gagal konfirmasi selesai operasi. Silakan coba lagi.",
       );
       toast.error(errMsg);
-      return errMsg;
+      return {
+        errorMessage: errMsg,
+        status: err instanceof ApiError ? err.status : undefined,
+        fieldErrors: err instanceof ApiError ? err.errors : undefined,
+      };
     }
   };
 
@@ -98,6 +115,8 @@ export const useOperational = () => {
     setSelectedOrderForRkbm,
     selectedOrderForComplete,
     setSelectedOrderForComplete,
+    selectedOrderForDsrDocs,
+    setSelectedOrderForDsrDocs,
     stats,
     filteredOrders,
     handleSaveRkbm,

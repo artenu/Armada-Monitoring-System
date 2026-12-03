@@ -1,7 +1,8 @@
-import { MapPin, Scale, Activity, Clock } from "lucide-react";
-import { DateInput, Input, Select } from "@/components/forms";
+import { MapPin, Scale, Activity } from "lucide-react";
+import { DateInput, Input } from "@/components/forms";
 import { OperationalSectionCard } from "@/features/operational/components/atoms/OperationalSectionCard";
 import { resolveOperationalActionMeta } from "@/features/operational/utils/operational-utils";
+import { getPairPositionHistories } from "@/features/operational/utils/location-tracking-utils";
 import type { RkbmScheduleSectionProps } from "@/types";
 import {
   isPbmService,
@@ -12,11 +13,6 @@ import {
 
 export const RkbmScheduleSection = ({
   order,
-  position,
-  onPositionChange,
-  positionOptions,
-  positionUpdatedAt = "",
-  onPositionUpdatedAtChange,
   commencedDate = "",
   onCommencedDateChange,
   completedDate = "",
@@ -34,7 +30,7 @@ export const RkbmScheduleSection = ({
   const isFenderMooring = isFenderMooringService(order.service);
 
   const sectionTitle = isRkbm
-    ? "2. Posisi Armada (Datetime) & ETA"
+    ? "2. Jadwal ETA & Status Lapangan (RKBM)"
     : isPbm
       ? "2. Jadwal Commenced & Completed (PBM)"
       : isFenderMooring
@@ -42,7 +38,7 @@ export const RkbmScheduleSection = ({
         : "2. Jadwal Commenced & Completed (Kepabeanan)";
 
   const locationSubtitle = isRkbm
-    ? "Update posisi & jam tiap pergerakan"
+    ? "Update lokasi dilakukan via Dashboard / Tracking Lokasi"
     : isFenderMooring
       ? `Lokasi Kerja: ${order.vessel ? `STS ${order.vessel}` : "Area STS"}`
       : `Lokasi Kerja: ${order.pol || "-"}`;
@@ -58,35 +54,39 @@ export const RkbmScheduleSection = ({
         </span>
       }>
       {isRkbm && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          <Input
-            type="datetime-local"
-            label="Waktu Posisi (Tanggal & Jam)"
-            startIcon={Clock}
-            value={positionUpdatedAt}
-            onChange={(e) => onPositionUpdatedAtChange?.(e.target.value)}
-          />
-          <Select
-            label="Posisi Terkini Armada"
-            startIcon={MapPin}
-            placeholder="Pilih lokasi terkini..."
-            value={position}
-            onValueChange={onPositionChange}
-            options={[
-              { label: "— Kosongkan / Belum Dipilih —", value: "" },
-              ...positionOptions,
-            ]}
-          />
-          <DateInput
-            label="ETA POL (Loading)"
-            value={etaPol}
-            onChange={(e) => onEtaPolChange(e.target.value)}
-          />
-          <DateInput
-            label="ETA POD (Discharge)"
-            value={etaPod}
-            onChange={(e) => onEtaPodChange(e.target.value)}
-          />
+        <div className="space-y-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <DateInput
+              label="ETA POL (Loading)"
+              value={etaPol}
+              onChange={(e) => onEtaPolChange(e.target.value)}
+            />
+            <DateInput
+              label="ETA POD (Discharge)"
+              value={etaPod}
+              onChange={(e) => onEtaPodChange(e.target.value)}
+            />
+          </div>
+
+          <div className="p-2.5 bg-slate-50 border border-slate-200 rounded-xl flex flex-wrap items-center justify-between gap-2 text-xs text-slate-700">
+            <div className="flex items-center gap-2">
+              <MapPin className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+              <span>
+                Posisi Terakhir:{" "}
+                <strong className="text-slate-900">
+                  {order.position || "Belum Update"}
+                </strong>
+                {order.positionUpdatedAt && (
+                  <span className="ml-1.5 text-[10.5px] font-mono text-slate-500">
+                    ({order.positionUpdatedAt.replace("T", " ")})
+                  </span>
+                )}
+              </span>
+            </div>
+            <span className="text-[11px] text-blue-700 font-medium">
+              Update lokasi dilakukan melalui halaman Dashboard atau Tracking Lokasi.
+            </span>
+          </div>
         </div>
       )}
 
@@ -119,29 +119,82 @@ export const RkbmScheduleSection = ({
         </div>
       )}
 
-      {isRkbm && Boolean(order.positionHistory?.length) && (
-        <div className="p-3 bg-blue-50/70 border border-blue-200 rounded-xl space-y-1.5 text-xs">
-          <span className="font-bold text-blue-950 flex items-center gap-1.5">
-            <MapPin className="w-3.5 h-3.5 text-blue-600" />
-            Log Riwayat Perpindahan Lokasi RKBM:
-          </span>
-          <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-            {order.positionHistory?.map((entry, idx) => (
-              <div
-                key={`${entry.position}-${idx}`}
-                className="flex items-center gap-1.5">
-                {idx > 0 && <span className="text-blue-400 font-bold">→</span>}
-                <span className="px-2 py-0.5 rounded bg-white border border-blue-200 text-slate-800 font-medium">
-                  <strong>{entry.position}</strong>{" "}
-                  <span className="text-slate-400 font-mono text-[10px]">
-                    ({entry.timestamp.replace("T", " ")})
-                  </span>
+      {isRkbm &&
+        (() => {
+          const pairHistories = getPairPositionHistories(order);
+          if (pairHistories.length > 0) {
+            return (
+              <div className="p-3 bg-blue-50/70 border border-blue-200 rounded-xl space-y-2 text-xs">
+                <span className="font-bold text-blue-950 flex items-center gap-1.5">
+                  <MapPin className="w-3.5 h-3.5 text-blue-600" />
+                  Log Riwayat Perpindahan Lokasi per Pasangan Armada:
                 </span>
+                <div className="space-y-1.5">
+                  {pairHistories.map((group) => (
+                    <div key={`sched-hist-${group.index}`} className="space-y-1">
+                      <span className="text-[11px] font-bold text-blue-900 block">
+                        {group.label}
+                      </span>
+                      <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                        {group.entries.length === 0 ? (
+                          <span className="text-slate-400 italic">
+                            Belum ada riwayat lokasi
+                          </span>
+                        ) : (
+                          group.entries.map((entry, idx) => (
+                            <div
+                              key={`${group.index}-${entry.position}-${idx}`}
+                              className="flex items-center gap-1.5">
+                              {idx > 0 && (
+                                <span className="text-blue-400 font-bold">
+                                  →
+                                </span>
+                              )}
+                              <span className="px-2 py-0.5 rounded bg-white border border-blue-200 text-slate-800 font-medium">
+                                <strong>{entry.position}</strong>{" "}
+                                <span className="text-slate-400 font-mono text-[10px]">
+                                  ({entry.timestamp.replace("T", " ")})
+                                </span>
+                              </span>
+                            </div>
+                          ))
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
               </div>
-            ))}
-          </div>
-        </div>
-      )}
+            );
+          }
+          if (!order.positionHistory?.length) {
+            return null;
+          }
+          return (
+            <div className="p-3 bg-blue-50/70 border border-blue-200 rounded-xl space-y-1.5 text-xs">
+              <span className="font-bold text-blue-950 flex items-center gap-1.5">
+                <MapPin className="w-3.5 h-3.5 text-blue-600" />
+                Log Riwayat Perpindahan Lokasi RKBM:
+              </span>
+              <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                {order.positionHistory?.map((entry, idx) => (
+                  <div
+                    key={`${entry.position}-${idx}`}
+                    className="flex items-center gap-1.5">
+                    {idx > 0 && (
+                      <span className="text-blue-400 font-bold">→</span>
+                    )}
+                    <span className="px-2 py-0.5 rounded bg-white border border-blue-200 text-slate-800 font-medium">
+                      <strong>{entry.position}</strong>{" "}
+                      <span className="text-slate-400 font-mono text-[10px]">
+                        ({entry.timestamp.replace("T", " ")})
+                      </span>
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          );
+        })()}
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <div className="p-2.5 bg-amber-50/70 border border-amber-200 rounded-lg text-xs text-amber-900 flex items-center gap-2">

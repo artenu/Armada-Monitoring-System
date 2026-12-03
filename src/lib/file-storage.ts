@@ -29,6 +29,10 @@ export const uploadOrKeep = async (
   return { name: file.name, url: await uploadFile(file) };
 };
 
-export const useFileUrl = (url?: string | null): string => {
-  return url || "";
-};
+const API_ORIGIN = new URL(
+  import.meta.env.VITE_API_URL || "/",
+  window.location.origin,
+).origin;
+
+export const useFileUrl = (url?: string | null): string =>
+  url?.startsWith("/uploads/") ? `${API_ORIGIN}${url}` : url || "";

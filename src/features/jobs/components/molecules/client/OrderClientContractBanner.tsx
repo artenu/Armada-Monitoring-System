@@ -22,6 +22,11 @@ export const OrderClientContractBanner = ({
       <div className="space-y-0.5">
         <div className="flex items-center gap-1.5 flex-wrap">
           <strong>Kontrak Terdaftar:</strong> {contractInfo.customerName}
+          {contractInfo.endCustomer && (
+            <Badge variant="neutral" size="sm">
+              End Customer: {contractInfo.endCustomer}
+            </Badge>
+          )}
           {contractInfo.contractNo && (
             <Badge variant="success" size="sm" className="font-mono">
               No: {contractInfo.contractNo}

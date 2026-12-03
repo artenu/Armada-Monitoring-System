@@ -18,25 +18,6 @@ export const savePnbpPortRatesToStorage = (rates: PnbpPortRate[]): void => {
   memoryPnbpRates = rates;
 };
 
-export const getPnbpRateByPort = (
-  portName?: string,
-): PnbpPortRate | undefined => {
-  const q = (portName || "").trim().toLowerCase();
-  if (!q || q === "-") {
-    return undefined;
-  }
-  const activeRates = getPnbpPortRatesFromStorage().filter(
-    (r) => r.status === "Aktif" && r.portName.trim().length > 0,
-  );
-  return (
-    activeRates.find((r) => r.portName.trim().toLowerCase() === q) ||
-    activeRates.find((r) => {
-      const p = r.portName.trim().toLowerCase();
-      return q.includes(p) || p.includes(q);
-    })
-  );
-};
-
 export const resolvePnbpTargetPort = ({
   pod,
   pol,
@@ -92,10 +73,55 @@ const matchesContractService = (
   r.service === service ||
   (!r.service && service === "LAYANAN PBM");
 
+const normalizeEndCustomerValue = (val?: string): string => {
+  const trimmed = (val || "").trim();
+  if (
+    !trimmed ||
+    trimmed === "-" ||
+    trimmed === "Pilih End Customer" ||
+    trimmed === "Pilih End User" ||
+    trimmed.startsWith("— Tidak ditentukan")
+  ) {
+    return "";
+  }
+  return trimmed.toLowerCase();
+};
+
+const matchesContractLocation = (
+  r: CustomerContractRate,
+  normalizedLocation?: string,
+  isFenderService?: boolean,
+): boolean => {
+  if (isFenderService || !normalizedLocation || normalizedLocation === "-") {
+    return true;
+  }
+
+  const rLoc = (r.location || "").trim().toLowerCase();
+  const matchMainLocation =
+    isGlobalContractLocation(r.location) ||
+    rLoc === normalizedLocation ||
+    (Boolean(rLoc) &&
+      (normalizedLocation.includes(rLoc) || rLoc.includes(normalizedLocation)));
+
+  const matchSubLocation = Boolean(
+    r.locationRates?.some((lr) => {
+      const lrName = lr.location.trim().toLowerCase();
+      return (
+        Boolean(lrName) &&
+        (lrName === normalizedLocation ||
+          normalizedLocation.includes(lrName) ||
+          lrName.includes(normalizedLocation))
+      );
+    }),
+  );
+
+  return matchMainLocation || matchSubLocation;
+};
+
 /**
- * Ambil seluruh nama lokasi spesifik yang terdaftar pada kontrak aktif Customer + Layanan.
+ * Ambil daftar End Customer unik yang memiliki kontrak aktif untuk Customer + Layanan ini.
  */
-export const getContractLocationsByCustomerAndService = (
+export const getContractEndCustomersByCustomerAndService = (
   customerName?: string,
   service?: string,
 ): string[] => {
@@ -103,6 +129,82 @@ export const getContractLocationsByCustomerAndService = (
     return [];
   }
   const normalizedCustomer = customerName.trim().toLowerCase();
+  const seen = new Set<string>();
+  const endCustomers: string[] = [];
+
+  for (const r of getContractRatesFromStorage()) {
+    if (
+      r.status === "Nonaktif" ||
+      !matchesContractCustomer(r, normalizedCustomer) ||
+      !matchesContractService(r, service)
+    ) {
+      continue;
+    }
+    const raw = (r.endCustomer || "").trim();
+    const norm = normalizeEndCustomerValue(raw);
+    if (norm && !seen.has(norm)) {
+      seen.add(norm);
+      endCustomers.push(raw);
+    }
+  }
+
+  return endCustomers;
+};
+
+/**
+ * Cek apakah Customer + Layanan memiliki kontrak umum tanpa End Customer spesifik ("Tidak ditentukan").
+ */
+export const hasGeneralContractByCustomerAndService = (
+  customerName?: string,
+  service?: string,
+): boolean => {
+  if (!customerName?.trim()) {
+    return false;
+  }
+  const normalizedCustomer = customerName.trim().toLowerCase();
+  return getContractRatesFromStorage().some(
+    (r) =>
+      r.status !== "Nonaktif" &&
+      matchesContractCustomer(r, normalizedCustomer) &&
+      matchesContractService(r, service) &&
+      normalizeEndCustomerValue(r.endCustomer) === "",
+  );
+};
+
+/**
+ * Ambil seluruh nama lokasi spesifik yang terdaftar pada kontrak aktif Customer + Layanan (+ End Customer).
+ */
+export const getContractLocationsByCustomerAndService = (
+  customerName?: string,
+  service?: string,
+  endCustomer?: string,
+): string[] => {
+  if (!customerName?.trim()) {
+    return [];
+  }
+  const normalizedCustomer = customerName.trim().toLowerCase();
+  const normalizedEnd = normalizeEndCustomerValue(endCustomer);
+  const matchingRates = getContractRatesFromStorage().filter(
+    (r) =>
+      r.status !== "Nonaktif" &&
+      matchesContractCustomer(r, normalizedCustomer) &&
+      matchesContractService(r, service),
+  );
+
+  const exactEndRates = normalizedEnd
+    ? matchingRates.filter(
+        (r) => normalizeEndCustomerValue(r.endCustomer) === normalizedEnd,
+      )
+    : [];
+  const generalRates = matchingRates.filter(
+    (r) => normalizeEndCustomerValue(r.endCustomer) === "",
+  );
+  const scopedRates = normalizedEnd
+    ? exactEndRates.length > 0
+      ? exactEndRates
+      : generalRates
+    : generalRates;
+
   const seen = new Set<string>();
   const locations: string[] = [];
 
@@ -118,14 +220,7 @@ export const getContractLocationsByCustomerAndService = (
     }
   };
 
-  for (const r of getContractRatesFromStorage()) {
-    if (
-      r.status === "Nonaktif" ||
-      !matchesContractCustomer(r, normalizedCustomer) ||
-      !matchesContractService(r, service)
-    ) {
-      continue;
-    }
+  for (const r of scopedRates) {
     if (r.locationRates && r.locationRates.length > 0) {
       r.locationRates.forEach((lr) => pushLoc(lr.location));
     } else {
@@ -140,10 +235,15 @@ export const getContractRateByCustomerAndService = (
   customerName: string,
   service?: string,
   location?: string,
+  endCustomer?: string,
 ): CustomerContractRate | undefined => {
+  if (!customerName?.trim()) {
+    return undefined;
+  }
   const allRates = getContractRatesFromStorage();
   const normalizedCustomer = customerName.trim().toLowerCase();
   const normalizedLocation = location?.trim().toLowerCase();
+  const normalizedEnd = normalizeEndCustomerValue(endCustomer);
 
   const isFenderService =
     Boolean(service?.includes("FENDER")) ||
@@ -203,62 +303,25 @@ export const getContractRateByCustomerAndService = (
     };
   };
 
-  // Pencocokan ketat: wajib cocok Customer + Layanan (serta Lokasi untuk non-Fender/Mooring).
-  // Jika tidak cocok di lokasi/layanan tersebut, return undefined agar Job Sales memakai Spot Rate.
-  const matched = allRates.find((r) => {
-    if (
-      r.status === "Nonaktif" ||
-      !matchesContractCustomer(r, normalizedCustomer) ||
-      !matchesContractService(r, service)
-    ) {
-      return false;
-    }
+  // Pencocokan ketat: wajib cocok Customer + Layanan + Lokasi + End Customer.
+  // Jika End Customer dipilih: cari cocok persis dulu, lalu fallback kontrak umum (End Customer kosong).
+  // Jika End Customer belum dipilih: hanya cocok kontrak umum (End Customer kosong), selain itu pakai Spot Rate.
+  const candidates = allRates.filter(
+    (r) =>
+      r.status !== "Nonaktif" &&
+      matchesContractCustomer(r, normalizedCustomer) &&
+      matchesContractService(r, service) &&
+      matchesContractLocation(r, normalizedLocation, isFenderService),
+  );
 
-    if (isFenderService || !normalizedLocation || normalizedLocation === "-") {
-      return true;
-    }
-
-    const rLoc = (r.location || "").trim().toLowerCase();
-    const matchMainLocation =
-      isGlobalContractLocation(r.location) ||
-      rLoc === normalizedLocation ||
-      (Boolean(rLoc) &&
-        (normalizedLocation.includes(rLoc) || rLoc.includes(normalizedLocation)));
-
-    const matchSubLocation = Boolean(
-      r.locationRates?.some((lr) => {
-        const lrName = lr.location.trim().toLowerCase();
-        return (
-          Boolean(lrName) &&
-          (lrName === normalizedLocation ||
-            normalizedLocation.includes(lrName) ||
-            lrName.includes(normalizedLocation))
-        );
-      }),
-    );
-
-    return matchMainLocation || matchSubLocation;
-  });
+  const matched = normalizedEnd
+    ? candidates.find(
+        (r) => normalizeEndCustomerValue(r.endCustomer) === normalizedEnd,
+      ) ||
+      candidates.find((r) => normalizeEndCustomerValue(r.endCustomer) === "")
+    : candidates.find((r) => normalizeEndCustomerValue(r.endCustomer) === "");
 
   return applyLocationOverride(matched);
-};
-
-/**
- * Tarif Standar Reimbursement PNBP (fallback formula jika tarif pelabuhan belum dimuat)
- */
-export const PNBP_CONFIG = {
-  barangEksporPerTon: 1400, // Ekspor STS: Rp 1.400 / MT
-  barangLokalPerTon: 700, // Lokal STS Muara Berau: Rp 700 / MT
-  barangLokalMuaraJawaPerTon: 600, // Lokal STS Muara Jawa: Rp 600 / MT
-  pengawasanMuaraBerau: 58.94, // PNBP 1% Pengawasan Muara Berau: Rp 58,94 / MT
-  pengawasanMuaraJawa: 47.13, // PNBP 1% Pengawasan Muara Jawa: Rp 47,13 / MT
-  pengawasanBatuSplit: 353.75, // PNBP 1% Pengawasan Batu Split Muara Berau: Rp 353,75 / MT
-  pnbpJasaPbm: 62.31, // PNBP Jasa PBM: Rp 62,31 / MT (Non-Jetty CEP)
-  pnbpAlatBerat: 35000000, // PNBP Alat Berat: Rp 35.000.000 Flat
-  gearlessLokalPerTon: 903, // Harga Acuan Gearless Muara Berau Lokal: Rp 903 / MT
-  gearlessEksporUsdPerTon: 0.06, // Harga Acuan Gearless Muara Berau Ekspor: USD 0,06 / MT
-  barangInternasionalPerTon: 1400,
-  pengawasanBongkarMuatPerTon: 58.94,
 };
 
 /**
@@ -276,13 +339,6 @@ export const getContractRateByCustomer = (
         rate.customerName.toLowerCase().includes(customerName.toLowerCase())),
   );
 };
-
-export interface CalculatePnbpOptions {
-  shipmentType?: string;
-  isJettyCep?: boolean;
-  /** Mode RKBM Debit Note: PNBP Jasa Barang 50% STS (Ekspor Rp 700/MT, Domestik Rp 350/MT) tanpa Pengawasan 1% */
-  isRkbmMode?: boolean;
-}
 
 export interface ResolvedPbmTierRate {
   rate: number;
@@ -344,69 +400,5 @@ export const resolvePbmTieredRate = ({
     isAboveOrEqual,
     isIntl: false,
     tierLabel: `Domestik (${tierRange})`,
-  };
-};
-
-/**
- * Helper kalkulasi otomatis Reimbursement PNBP berdasarkan Master Data Tarif PNBP Pelabuhan.
- * Jika lokasi belum terdaftar (atau nonaktif) di Master Data PNBP, mengembalikan Rp 0 dengan hasMasterRate: false.
- */
-export const calculatePnbp = (
-  activityType: "Ekspor" | "Domestik" | "Impor",
-  volumeTon: number,
-  location?: string,
-  options?: CalculatePnbpOptions,
-) => {
-  const portRate = getPnbpRateByPort(location);
-  if (!portRate) {
-    return {
-      hasMasterRate: false,
-      rateBarang: 0,
-      pnbpBarang: 0,
-      ratePengawasan: 0,
-      pnbpPengawasan: 0,
-      ratePbm: 0,
-      pnbpJasaPbm: 0,
-      rateAlatBerat: 0,
-      totalPnbp: 0,
-      portName: location?.trim() || "-",
-    };
-  }
-
-  const isInternasional = activityType === "Ekspor" || activityType === "Impor";
-  const isBatuSplit = options?.shipmentType?.toLowerCase().includes("batu split");
-
-  const baseRateBarang = isInternasional
-    ? portRate.barangEksporPerTon
-    : portRate.barangDomestikPerTon;
-
-  const rateBarang = options?.isRkbmMode
-    ? Math.round(baseRateBarang * 0.5)
-    : baseRateBarang;
-
-  const ratePengawasan = options?.isRkbmMode
-    ? 0
-    : isBatuSplit
-      ? PNBP_CONFIG.pengawasanBatuSplit
-      : portRate.pengawasanPerTon;
-
-  const ratePbm = portRate.pbmPerTon ?? 0;
-  const rateAlatBerat = portRate.alatBeratLumpsum ?? 0;
-
-  const pnbpBarang = Math.round(volumeTon * rateBarang);
-  const pnbpPengawasan = Math.round(volumeTon * ratePengawasan);
-  const pnbpJasaPbm = Math.round(volumeTon * ratePbm);
-  const totalPnbp = pnbpBarang + pnbpPengawasan + pnbpJasaPbm;
-  return {
-    hasMasterRate: true,
-    rateBarang,
-    pnbpBarang,
-    ratePengawasan,
-    pnbpPengawasan,
-    ratePbm,
-    pnbpJasaPbm,
-    rateAlatBerat,
-    totalPnbp,
-    portName: portRate.portName,
   };
 };
