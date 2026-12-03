@@ -8,10 +8,11 @@ import type {
   FleetPairData,
 } from "@/types";
 import type { MasterItem } from "@/types/master/master-data";
+import type { SearchableOption } from "@/types/components/forms/formsTypes";
 import {
-  calculatePnbp,
+  getContractEndCustomersByCustomerAndService,
+  hasGeneralContractByCustomerAndService,
   resolvePbmTieredRate,
-  resolvePnbpTargetPort,
 } from "@/data/pricing-data";
 import { uploadOrKeep } from "@/lib/file-storage";
 import type { OrderFormData } from "../schema/order-schema";
@@ -60,6 +61,9 @@ export const fromFleetPairData = (
         tonnage: p.tonnage
           ? new Intl.NumberFormat("id-ID").format(p.tonnage)
           : "",
+        finalDsr: p.finalDsr,
+        position: p.position,
+        positionUpdatedAt: p.positionUpdatedAt,
       }))
     : null;
 
@@ -508,62 +512,6 @@ const matchPrivateJettyPort = (
   return { isAutoPrivate: false };
 };
 
-/**
- * 3. Hitung estimasi PNBP untuk preview (hanya PBM, mengacu POD/POL di Master Data PNBP)
- */
-export const computePnbpPreview = (
-  activityType?: string,
-  rawTonnage?: string,
-  location?: string,
-  polJettyType?: string,
-  customerName?: string,
-  endUser?: string,
-  customerList: MasterItem[] = [],
-  pod?: string,
-) => {
-  const numTonnage = Number((rawTonnage || "").replace(/\./g, "")) || 0;
-  if (numTonnage <= 0) {
-    return null;
-  }
-  const targetPort =
-    resolvePnbpTargetPort({ pod, pol: location, kegiatanLokasi: location }) ||
-    "";
-  const autoPrivateMatch = getAutoPrivateJettyMatch(
-    endUser,
-    location,
-    location,
-    customerList,
-    pod,
-  );
-  const isGratis =
-    polJettyType === "Private" ||
-    autoPrivateMatch.isAutoPrivate ||
-    (customerName || "").toUpperCase().includes("PTB");
-  if (isGratis) {
-    return {
-      isPnbpGratis: true,
-      hasMasterRate: true,
-      rateBarang: 0,
-      pnbpBarang: 0,
-      ratePengawasan: 0,
-      pnbpPengawasan: 0,
-      ratePbm: 0,
-      pnbpJasaPbm: 0,
-      rateAlatBerat: 0,
-      totalPnbp: 0,
-      portName: targetPort || "-",
-    };
-  }
-  return {
-    isPnbpGratis: false,
-    ...calculatePnbp(
-      (activityType as "Ekspor" | "Domestik" | "Impor") || "Domestik",
-      numTonnage,
-      targetPort,
-    ),
-  };
-};
-
 export const formatIndonesianIntegerInput = (value: string): string => {
   const raw = value.replace(/\D/g, "");
   return raw ? new Intl.NumberFormat("id-ID").format(Number(raw)) : "";
@@ -727,4 +675,89 @@ export const findCustomerPic = (
       c.kode?.trim().toLowerCase() === normalized,
   );
   return matched?.picName?.trim() || "";
+};
+
+/**
+ * 5. Susun opsi dropdown End User: tampilkan semua Customer Master,
+ *    prioritaskan & tandai di atas yang memiliki kontrak aktif untuk Customer + Layanan terpilih.
+ */
+export const buildEndUserSelectOptions = ({
+  customerList,
+  selectedCustomer,
+  selectedService,
+  selectedEndUser,
+}: {
+  customerList: MasterItem[];
+  selectedCustomer?: string;
+  selectedService?: string;
+  selectedEndUser?: string;
+}): SearchableOption[] => {
+  const contractEndCustomers = getContractEndCustomersByCustomerAndService(
+    selectedCustomer,
+    selectedService,
+  );
+  const hasGeneralContract = hasGeneralContractByCustomerAndService(
+    selectedCustomer,
+    selectedService,
+  );
+  const contractEndMap = new Map(
+    contractEndCustomers.map((name) => [name.trim().toLowerCase(), name]),
+  );
+
+  const prioritized: SearchableOption[] = [];
+  const others: SearchableOption[] = [];
+  const seen = new Set<string>();
+
+  for (const c of customerList) {
+    const trimmed = c.nama.trim();
+    if (!trimmed) {
+      continue;
+    }
+    const key = trimmed.toLowerCase();
+    seen.add(key);
+    const label = c.namaLengkap ? `${trimmed} - ${c.namaLengkap}` : trimmed;
+    const isContractMatch = contractEndMap.has(key);
+
+    if (isContractMatch) {
+      prioritized.push({
+        value: trimmed,
+        label,
+        subLabel: c.kode ? `${c.kode} • Kontrak Aktif` : "Kontrak Aktif",
+      });
+    } else {
+      const subLabel =
+        selectedCustomer && !hasGeneralContract
+          ? c.kode
+            ? `${c.kode} • Non-Kontrak (Spot Rate)`
+            : "Non-Kontrak (Spot Rate)"
+          : c.kode || undefined;
+      others.push({
+        value: trimmed,
+        label,
+        subLabel,
+      });
+    }
+  }
+
+  for (const [key, name] of contractEndMap.entries()) {
+    if (!seen.has(key)) {
+      seen.add(key);
+      prioritized.push({
+        value: name,
+        label: name,
+        subLabel: "Kontrak Aktif",
+      });
+    }
+  }
+
+  const trimmedSelected = selectedEndUser?.trim();
+  if (trimmedSelected && !seen.has(trimmedSelected.toLowerCase())) {
+    prioritized.unshift({
+      value: trimmedSelected,
+      label: trimmedSelected,
+      subLabel: "Dipilih",
+    });
+  }
+
+  return [...prioritized, ...others];
 };

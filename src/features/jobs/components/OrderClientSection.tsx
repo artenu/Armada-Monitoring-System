@@ -28,11 +28,13 @@ export const OrderClientSection = ({
     control,
     errors,
     customerList,
+    endUserOptions,
     contractInfo,
     selectedCustomer,
     selectedService,
     selectedActivity,
     rawTonnage,
+    setValue,
     handleCustomerChange,
     handleAddNewMaster,
   } = form;
@@ -87,20 +89,25 @@ export const OrderClientSection = ({
           control={control}
           name="endUser"
           render={({ field }) => (
-            <Select
+            <SearchableSelect
               label="End User"
-              required
-              placeholder="Pilih End User"
-              error={errors.endUser?.message}
-              name={field.name}
+              required={!isCustoms}
+              placeholder="Pilih atau cari End User"
+              options={endUserOptions}
               value={field.value ?? ""}
-              onValueChange={field.onChange}>
-              {customerList.map((c) => (
-                <option key={c.id} value={c.nama}>
-                  {c.nama}
-                </option>
-              ))}
-            </Select>
+              onValueChange={field.onChange}
+              canAddNew
+              addNewLabel="+ Tambah End User Baru"
+              onAddNew={(val) => {
+                handleAddNewMaster("customer", val, "endUser", (createdName) => {
+                  setValue("endUser", createdName, {
+                    shouldDirty: true,
+                    shouldValidate: true,
+                  });
+                });
+              }}
+              error={errors.endUser?.message}
+            />
           )}
         />
 

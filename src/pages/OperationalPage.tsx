@@ -6,6 +6,7 @@ import {
   OperationalFilterBar,
   OperationalTable,
   UpdateRkbmModal,
+  UpdateDsrDocsModal,
   CompleteLoadingModal,
 } from "@/features/operational/components";
 
@@ -20,6 +21,8 @@ export const OperationalPage = () => {
     setSelectedOrderForRkbm,
     selectedOrderForComplete,
     setSelectedOrderForComplete,
+    selectedOrderForDsrDocs,
+    setSelectedOrderForDsrDocs,
     stats,
     filteredOrders,
     handleSaveRkbm,
@@ -87,6 +90,7 @@ export const OperationalPage = () => {
         orders={filteredOrders}
         onUpdateOps={setSelectedOrderForRkbm}
         onCompleteLoading={setSelectedOrderForComplete}
+        onUpdateDsrDocs={setSelectedOrderForDsrDocs}
         onViewDetail={(id) =>
           navigate(`/jobs/${id}/edit`, { state: { from: "/operational" } })
         }
@@ -106,6 +110,13 @@ export const OperationalPage = () => {
         order={selectedOrderForComplete}
         onClose={() => setSelectedOrderForComplete(null)}
         onComplete={handleCompleteLoading}
+      />
+
+      {/* 7. Modal Lengkapi Dokumen DSR per Pasangan Armada */}
+      <UpdateDsrDocsModal
+        isOpen={Boolean(selectedOrderForDsrDocs)}
+        order={selectedOrderForDsrDocs}
+        onClose={() => setSelectedOrderForDsrDocs(null)}
       />
     </div>
   );

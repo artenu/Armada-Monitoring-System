@@ -13,10 +13,13 @@ import { validateOrderFiles } from "@/features/jobs/schema/order-validation";
 import {
   getDefaultOrderFormValues,
   buildOrderFilesPayload,
-  computePnbpPreview,
+  buildEndUserSelectOptions,
   findCustomerPic,
   getAutoPrivateJettyMatch,
+  parseTonnageInput,
 } from "@/features/jobs/utils/create-order-modal-utils";
+import { usePnbpQuoteQuery } from "@/features/billing/hooks/useBillingQueries";
+import type { PnbpQuoteRequest } from "@/types/finance/financeTypes";
 import {
   isPbmService,
   isRkbmService,
@@ -137,7 +140,10 @@ export const useCreateOrderModal = ({
         setValue(quickMasterFieldName, createdItem.nama, {
           shouldValidate: true,
         });
-        if (quickMasterResource === "customer") {
+        if (
+          quickMasterResource === "customer" &&
+          quickMasterFieldName === "customer"
+        ) {
           setValue("customerPic", createdItem.picName || "", {
             shouldValidate: Boolean(createdItem.picName),
           });
@@ -205,7 +211,7 @@ export const useCreateOrderModal = ({
     name: "customsTransportMode",
   });
 
-  // Daftar seluruh lokasi yang terdaftar di Master Kontrak untuk Customer + Layanan ini
+  // Daftar seluruh lokasi yang terdaftar di Master Kontrak untuk Customer + Layanan (+ End Customer) ini
   const contractLocations = useMemo(() => {
     void masterOptions;
     return isFenderMooringService(selectedService)
@@ -213,8 +219,25 @@ export const useCreateOrderModal = ({
       : getContractLocationsByCustomerAndService(
           selectedCustomer,
           selectedService,
+          selectedEndUser,
         );
-  }, [selectedCustomer, selectedService, masterOptions]);
+  }, [selectedCustomer, selectedService, selectedEndUser, masterOptions]);
+
+  // Opsi dropdown End User: semua Customer Master, prioritaskan yang punya kontrak aktif
+  const endUserOptions = useMemo(() => {
+    void masterOptions;
+    return buildEndUserSelectOptions({
+      customerList: masterOptions.customerList,
+      selectedCustomer,
+      selectedService,
+      selectedEndUser,
+    });
+  }, [
+    masterOptions,
+    selectedCustomer,
+    selectedService,
+    selectedEndUser,
+  ]);
 
   // Opsi dropdown Lokasi Kegiatan: prioritaskan lokasi kontrak customer, lalu lokasi master (Spot Rate)
   const kegiatanLokasiOptions: SearchableOption[] = useMemo(() => {
@@ -294,31 +317,15 @@ export const useCreateOrderModal = ({
       selectedCustomer,
       selectedService,
       isFenderMooringService(selectedService) ? undefined : contractLocation,
+      selectedEndUser,
     );
-  }, [selectedCustomer, selectedService, contractLocation, masterOptions]);
-
-  const resolvedEndCustomer = useMemo(() => {
-    void masterOptions;
-    const sanitize = (val?: string) => {
-      const trimmed = val?.trim();
-      return trimmed && trimmed !== "Pilih End Customer" ? trimmed : undefined;
-    };
-    const exactEndCustomer = sanitize(contractInfo?.endCustomer);
-    if (exactEndCustomer) {
-      return exactEndCustomer;
-    }
-    if (!selectedCustomer) {
-      return undefined;
-    }
-    // Fallback berdasarkan Customer + Layanan tanpa filter lokasi (misal saat baru ganti layanan & POL masih sisa layanan lama)
-    return sanitize(
-      getContractRateByCustomerAndService(
-        selectedCustomer,
-        selectedService,
-        undefined,
-      )?.endCustomer,
-    );
-  }, [contractInfo?.endCustomer, selectedCustomer, selectedService, masterOptions]);
+  }, [
+    selectedCustomer,
+    selectedService,
+    contractLocation,
+    selectedEndUser,
+    masterOptions,
+  ]);
 
   const autoPrivateJettyMatch = useMemo(
     () =>
@@ -380,31 +387,79 @@ export const useCreateOrderModal = ({
     setValue,
   ]);
 
-  const pnbpPreview = useMemo(
-    () =>
-      computePnbpPreview(
-        selectedActivity,
-        rawTonnage,
-        selectedPol || contractLocation,
-        autoPrivateJettyMatch.isAutoPrivate ? "Private" : selectedPolJettyType,
-        selectedCustomer,
-        selectedEndUser,
-        masterOptions.customerList,
-        selectedPod,
-      ),
+  const quoteTonnage = parseTonnageInput(rawTonnage);
+  const shouldQuotePnbp =
+    (isPbmService(selectedService) || isRkbmService(selectedService)) &&
+    quoteTonnage > 0 &&
+    Boolean(selectedCustomer?.trim());
+
+  const pnbpQuotePayload: PnbpQuoteRequest = useMemo(
+    () => ({
+      service: selectedService || "",
+      activityType: selectedActivity || "Domestik",
+      tonnage: quoteTonnage,
+      pod: selectedPod?.trim() || undefined,
+      pol: selectedPol?.trim() || undefined,
+      kegiatanLokasi: contractLocation || selectedKegiatanLokasi?.trim() || undefined,
+      customer: selectedCustomer?.trim() || "",
+      endUser: selectedEndUser?.trim() || undefined,
+      polJettyType: autoPrivateJettyMatch.isAutoPrivate
+        ? "Private"
+        : selectedPolJettyType || undefined,
+      shipmentType: selectedShipmentType || undefined,
+    }),
     [
+      selectedService,
       selectedActivity,
-      rawTonnage,
-      selectedPol,
+      quoteTonnage,
       selectedPod,
+      selectedPol,
       contractLocation,
-      autoPrivateJettyMatch.isAutoPrivate,
-      selectedPolJettyType,
+      selectedKegiatanLokasi,
       selectedCustomer,
       selectedEndUser,
-      masterOptions.customerList,
+      autoPrivateJettyMatch.isAutoPrivate,
+      selectedPolJettyType,
+      selectedShipmentType,
     ],
   );
+
+  const quotePayloadKey = useMemo(
+    () => JSON.stringify(pnbpQuotePayload),
+    [pnbpQuotePayload],
+  );
+
+  const [debouncedQuote, setDebouncedQuote] = useState<{
+    key: string;
+    payload: PnbpQuoteRequest | null;
+  }>({ key: "", payload: null });
+
+  useEffect(() => {
+    if (!shouldQuotePnbp) {
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      setDebouncedQuote({ key: quotePayloadKey, payload: pnbpQuotePayload });
+    }, 400);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [shouldQuotePnbp, quotePayloadKey, pnbpQuotePayload]);
+
+  const pnbpQuoteQuery = usePnbpQuoteQuery(
+    debouncedQuote.payload,
+    debouncedQuote.key,
+    Boolean(shouldQuotePnbp && debouncedQuote.payload),
+  );
+
+  const pnbpPreview = shouldQuotePnbp ? (pnbpQuoteQuery.data ?? null) : null;
+  const pnbpLoading =
+    shouldQuotePnbp &&
+    (debouncedQuote.key !== quotePayloadKey || pnbpQuoteQuery.isFetching);
+  const pnbpError =
+    shouldQuotePnbp &&
+    debouncedQuote.key === quotePayloadKey &&
+    pnbpQuoteQuery.isError;
 
   // 6. Action Handlers
   const handleClose = () => {
@@ -467,6 +522,9 @@ export const useCreateOrderModal = ({
   };
 
   const handleCustomerChange = (custName: string) => {
+    const prevCustomer = selectedCustomer?.trim().toLowerCase() || "";
+    const nextCustomer = custName.trim().toLowerCase();
+
     setValue("customer", custName, {
       shouldValidate: true,
       shouldDirty: true,
@@ -479,25 +537,8 @@ export const useCreateOrderModal = ({
       shouldValidate: Boolean(pic),
     });
 
-    // Auto-fill End Customer dari Tarif Kontrak jika cocok Customer + Layanan (+ fallback tanpa filter lokasi)
-    const matchedContract =
-      getContractRateByCustomerAndService(
-        custName,
-        selectedService,
-        isFenderMooringService(selectedService) ? undefined : contractLocation,
-      ) ||
-      getContractRateByCustomerAndService(custName, selectedService, undefined);
-    const matchedEndCustomer =
-      matchedContract?.endCustomer?.trim() &&
-      matchedContract.endCustomer.trim() !== "Pilih End Customer"
-        ? matchedContract.endCustomer.trim()
-        : undefined;
-    if (matchedEndCustomer) {
-      setValue("endUser", matchedEndCustomer, {
-        shouldDirty: true,
-        shouldValidate: true,
-      });
-    } else if (!initialData) {
+    // End Customer tidak pernah di-auto-fill dari kontrak; reset hanya jika user mengganti ke Customer lain
+    if (!initialData && prevCustomer && prevCustomer !== nextCustomer) {
       setValue("endUser", "", { shouldDirty: true, shouldValidate: false });
     }
   };
@@ -580,35 +621,6 @@ export const useCreateOrderModal = ({
     ]);
   }, [selectedService, clearErrors]);
 
-  const lastAutoEndUserRef = useRef<string | null>(null);
-
-  // Sinkronkan default End Customer saat kontrak berubah mengikuti layanan/lokasi
-  useEffect(() => {
-    if (initialData || !selectedCustomer) {
-      return;
-    }
-    if (resolvedEndCustomer) {
-      lastAutoEndUserRef.current = resolvedEndCustomer;
-      setValue("endUser", resolvedEndCustomer, {
-        shouldValidate: true,
-      });
-    } else if (
-      lastAutoEndUserRef.current &&
-      selectedEndUser === lastAutoEndUserRef.current
-    ) {
-      lastAutoEndUserRef.current = null;
-      setValue("endUser", "", {
-        shouldValidate: false,
-      });
-    }
-  }, [
-    resolvedEndCustomer,
-    initialData,
-    selectedCustomer,
-    selectedEndUser,
-    setValue,
-  ]);
-
   // Auto-pilih PT ZADIN ketika layanan Fender & Mooring dipilih dan customer belum terisi
   useEffect(() => {
     if (isFenderMooringService(selectedService) && !selectedCustomer) {
@@ -637,12 +649,14 @@ export const useCreateOrderModal = ({
     } else {
       setValue("chargeUnit", "/MT");
     }
-    if (contractInfo?.rkbmMuatChargeUnit) {
-      setValue("rkbmMuatChargeUnit", contractInfo.rkbmMuatChargeUnit);
-    }
-    if (contractInfo?.rkbmBongkarChargeUnit) {
-      setValue("rkbmBongkarChargeUnit", contractInfo.rkbmBongkarChargeUnit);
-    }
+    setValue(
+      "rkbmMuatChargeUnit",
+      contractInfo?.rkbmMuatChargeUnit || "/MT",
+    );
+    setValue(
+      "rkbmBongkarChargeUnit",
+      contractInfo?.rkbmBongkarChargeUnit || "/Document",
+    );
   }, [contractInfo, selectedService, setValue]);
 
   const selectedChargeUnit = useWatch({ control, name: "chargeUnit" });
@@ -695,10 +709,13 @@ export const useCreateOrderModal = ({
     selectedKegiatanLokasi,
     contractLocations,
     kegiatanLokasiOptions,
+    endUserOptions,
     handleAddNewMaster,
     contractInfo,
     autoPrivateJettyMatch,
     pnbpPreview,
+    pnbpLoading,
+    pnbpError,
     spFile,
     selectedChargeUnit,
     selectedRkbmMuatChargeUnit,

@@ -86,10 +86,6 @@ export interface ContractRateFormData {
   pbmCargoTiered?: PbmCargoTieredRate;
   chargeUnit?: string;
   contractBasis?: "/MT" | "/Document" | "/Lumpsum";
-  pnbpBarangType?: "Gratis" | "Standar" | "Nominal" | string;
-  pnbpPengawasanType?: "Gratis" | "Standar" | "Nominal" | string;
-  pnbpBarangAmount?: number;
-  pnbpPengawasanAmount?: number;
 
   // RKBM (MOM 23 Nov: Muat & Bongkar per MT, per Doc, Lumpsum)
   rkbmBongkarFee?: number;

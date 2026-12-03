@@ -16,6 +16,7 @@ import {
   isFenderMooringService,
 } from "@/data/service-constants";
 import {
+  buildEndUserSelectOptions,
   findCustomerPic,
   parseFleetPairs,
   getAutoPrivateJettyMatch,
@@ -142,7 +143,10 @@ export const useEditJob = () => {
         setValue(quickMasterFieldName, createdItem.nama, {
           shouldValidate: true,
         });
-        if (quickMasterResource === "customer") {
+        if (
+          quickMasterResource === "customer" &&
+          quickMasterFieldName === "customer"
+        ) {
           setValue("customerPic", createdItem.picName || "", {
             shouldValidate: Boolean(createdItem.picName),
           });
@@ -354,66 +358,103 @@ export const useEditJob = () => {
     setValue,
   ]);
 
-  const prevCustomerServiceRef = useRef<string | null>(null);
-  const lastAutoEndUserRef = useRef<string | null>(null);
+  const endUserOptions = useMemo(
+    () =>
+      buildEndUserSelectOptions({
+        customerList: masterOptions.customerList,
+        selectedCustomer: selectedCustomer ?? order?.customer,
+        selectedService: selectedService ?? order?.service,
+        selectedEndUser: selectedEndUser ?? order?.endUser,
+      }),
+    [
+      masterOptions.customerList,
+      selectedCustomer,
+      order?.customer,
+      selectedService,
+      order?.service,
+      selectedEndUser,
+      order?.endUser,
+    ],
+  );
+
+  const resolvedContractLocation = useMemo(() => {
+    const svc = selectedService ?? order?.service;
+    if (isFenderMooringService(svc)) {
+      return undefined;
+    }
+    if (isPbmService(svc)) {
+      return (selectedPol ?? order?.pol)?.trim() || undefined;
+    }
+    return (
+      (selectedKegiatanLokasi ?? order?.kegiatanLokasi)?.trim() ||
+      (selectedPol ?? order?.pol)?.trim() ||
+      undefined
+    );
+  }, [
+    selectedService,
+    order?.service,
+    selectedPol,
+    order?.pol,
+    selectedKegiatanLokasi,
+    order?.kegiatanLokasi,
+  ]);
+
+  const contractInfo = useMemo(() => {
+    void masterOptions;
+    const cust = selectedCustomer ?? order?.customer;
+    if (!cust) {
+      return undefined;
+    }
+    return getContractRateByCustomerAndService(
+      cust,
+      selectedService ?? order?.service,
+      resolvedContractLocation,
+      selectedEndUser ?? order?.endUser,
+    );
+  }, [
+    masterOptions,
+    selectedCustomer,
+    order?.customer,
+    selectedService,
+    order?.service,
+    resolvedContractLocation,
+    selectedEndUser,
+    order?.endUser,
+  ]);
+
+  const prevEditContractKeyRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (!isEditable || !order || !selectedCustomer) {
       return;
     }
-    const key = `${order.id}|${selectedCustomer}|${selectedService || ""}`;
-    if (prevCustomerServiceRef.current === null) {
-      prevCustomerServiceRef.current = key;
+    const triggerKey = `${order.id}|${selectedCustomer}|${selectedService || ""}|${selectedEndUser || ""}|${resolvedContractLocation || ""}`;
+    if (prevEditContractKeyRef.current === null) {
+      prevEditContractKeyRef.current = triggerKey;
       return;
     }
-    if (prevCustomerServiceRef.current === key) {
+    if (prevEditContractKeyRef.current === triggerKey) {
       return;
     }
-    prevCustomerServiceRef.current = key;
+    prevEditContractKeyRef.current = triggerKey;
 
-    const loc = isFenderMooringService(selectedService)
-      ? undefined
-      : isPbmService(selectedService)
-        ? selectedPol?.trim() || undefined
-        : selectedKegiatanLokasi?.trim() || selectedPol?.trim() || undefined;
-    const matched =
-      getContractRateByCustomerAndService(
-        selectedCustomer,
-        selectedService,
-        loc,
-      ) ||
-      getContractRateByCustomerAndService(
-        selectedCustomer,
-        selectedService,
-        undefined,
+    setValue("rateType", contractInfo ? "Contract" : "Spot", {
+      shouldValidate: false,
+    });
+    if (contractInfo?.chargeUnit || contractInfo?.contractBasis) {
+      setValue(
+        "chargeUnit",
+        contractInfo.chargeUnit || contractInfo.contractBasis || "/MT",
       );
-    const nextEndCustomer =
-      matched?.endCustomer?.trim() &&
-      matched.endCustomer.trim() !== "Pilih End Customer"
-        ? matched.endCustomer.trim()
-        : undefined;
-
-    if (nextEndCustomer) {
-      lastAutoEndUserRef.current = nextEndCustomer;
-      setValue("endUser", nextEndCustomer, {
-        shouldDirty: true,
-        shouldValidate: true,
-      });
-    } else if (
-      lastAutoEndUserRef.current &&
-      selectedEndUser === lastAutoEndUserRef.current
-    ) {
-      lastAutoEndUserRef.current = null;
-      setValue("endUser", "", { shouldDirty: true, shouldValidate: false });
     }
   }, [
     isEditable,
     order,
     selectedCustomer,
     selectedService,
-    selectedPol,
-    selectedKegiatanLokasi,
     selectedEndUser,
+    resolvedContractLocation,
+    contractInfo,
     setValue,
   ]);
 
@@ -426,29 +467,8 @@ export const useEditJob = () => {
       shouldValidate: Boolean(pic),
     });
 
-    const loc = isFenderMooringService(selectedService)
-      ? undefined
-      : isPbmService(selectedService)
-        ? selectedPol?.trim() || undefined
-        : selectedKegiatanLokasi?.trim() || selectedPol?.trim() || undefined;
-    const matched =
-      getContractRateByCustomerAndService(custName, selectedService, loc) ||
-      getContractRateByCustomerAndService(custName, selectedService, undefined);
-    const nextEndCustomer =
-      matched?.endCustomer?.trim() &&
-      matched.endCustomer.trim() !== "Pilih End Customer"
-        ? matched.endCustomer.trim()
-        : undefined;
-    if (nextEndCustomer) {
-      lastAutoEndUserRef.current = nextEndCustomer;
-      setValue("endUser", nextEndCustomer, {
-        shouldDirty: true,
-        shouldValidate: true,
-      });
-    } else {
-      lastAutoEndUserRef.current = null;
-      setValue("endUser", "", { shouldDirty: true, shouldValidate: false });
-    }
+    // End Customer tidak di-auto-fill dari kontrak; reset agar user memilih ulang End Customer yang sesuai
+    setValue("endUser", "", { shouldDirty: true, shouldValidate: false });
   };
 
   const handleFormSubmit = async (data: OrderFormData) => {
@@ -508,6 +528,13 @@ export const useEditJob = () => {
         data.pod,
       );
 
+      const matchedSubmitContract = getContractRateByCustomerAndService(
+        data.customer,
+        data.service,
+        resolvedKegiatanLokasi,
+        data.endUser,
+      );
+
       await updateOrder(order.id, {
         vessel: data.vessel,
         tugBoat: isFenderMooring ? undefined : data.tugBoat,
@@ -540,6 +567,10 @@ export const useEditJob = () => {
           ? "Private"
           : data.polJettyType || "Private") as "Private" | "Public",
         rateType: (data.rateType as "Contract" | "Spot") || "Contract",
+        contractNo:
+          data.rateType === "Contract"
+            ? matchedSubmitContract?.contractNo
+            : undefined,
         customsTransportMode: data.customsTransportMode || "Tongkang",
         includeCoo: Boolean(data.includeCoo),
         spotRateAmount: data.spotRateAmount
@@ -612,6 +643,8 @@ export const useEditJob = () => {
     selectedBargeNomination,
     selectedPolJettyType,
     autoPrivateJettyMatch,
+    endUserOptions,
+    contractInfo,
     setValue,
     clearErrors,
     handleCustomerChange,

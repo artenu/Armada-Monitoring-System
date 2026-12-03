@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
+import type { ApiFieldError } from "@/types/api";
 import type { BadgeVariant } from "@/types/components/ui/uiTypes";
 import type { OrderItem, OrderStatus } from "@/types";
 
@@ -47,7 +48,6 @@ export interface OperationalOrderFields {
   hasRoyalty?: boolean;
   hasLhv?: boolean;
   hasBo?: boolean; // Booking Order BUP
-  hasDsr?: boolean; // DSR RKBM (MOM 24 Nov Poin 4)
   dsrFileName?: string;
   dsrFileUrl?: string;
 
@@ -94,10 +94,61 @@ export interface OperationalOrderFields {
   shipmentType?: string;
 }
 
-export interface OperationalUpdatePayload {
+export interface FleetPositionUpdatePayload {
+  barge: string;
+  tugBoat: string;
   position: string;
   positionUpdatedAt?: string;
+}
+
+export interface CompleteOperationFleetPairInput {
+  barge: string;
+  tugBoat: string;
+  finalDsr: number;
+  finalDsrDocUrl?: string;
+  finalDsrDocName?: string;
+}
+
+export interface CompleteOperationFailure {
+  errorMessage: string;
+  status?: number;
+  fieldErrors?: ApiFieldError[];
+}
+
+export type CompleteOperationHandler = (
+  orderId: string,
+  completeDate: string,
+  finalDsr?: number,
+  fleetPairs?: CompleteOperationFleetPairInput[],
+) =>
+  | Promise<boolean | string | CompleteOperationFailure>
+  | boolean
+  | string
+  | CompleteOperationFailure;
+
+export interface UpdateOrderPositionPayload {
+  position?: string;
+  positionUpdatedAt?: string;
+  notes?: string;
+  fleetPositions?: FleetPositionUpdatePayload[];
+}
+
+export interface UpdateDsrDocFleetPairPayload {
+  barge: string;
+  tugBoat: string;
+  finalDsrDocUrl?: string;
+  finalDsrDocName?: string;
+}
+
+export interface UpdateDsrDocsPayload {
+  fleetPairs: UpdateDsrDocFleetPairPayload[];
+}
+
+export interface OperationalUpdatePayload {
+  position?: string;
+  positionUpdatedAt?: string;
   positionHistory?: LocationHistoryEntry[];
+  fleetPositions?: FleetPositionUpdatePayload[];
   etaPol?: string;
   etaPod?: string;
   etaJetty?: string;
@@ -113,7 +164,6 @@ export interface OperationalUpdatePayload {
   hasRoyalty?: boolean;
   hasLhv?: boolean;
   hasBo?: boolean;
-  hasDsr?: boolean;
   loadingStartDate?: string;
   loadingEndDate?: string;
   dischargeStartDate?: string;
@@ -178,6 +228,7 @@ export interface OperationalTableProps {
   orders: OrderItem[];
   onUpdateOps: (order: OrderItem) => void;
   onCompleteLoading: (order: OrderItem) => void;
+  onUpdateDsrDocs: (order: OrderItem) => void;
   onViewDetail: (orderId: string) => void;
 }
 
@@ -199,23 +250,22 @@ export interface OperationalFilterBarProps {
   stats: OperationalStats;
 }
 
+export type OperationalSaveHandler = (
+  orderId: string,
+  payload: OperationalUpdatePayload,
+) => Promise<boolean | string> | boolean | string;
+
 export interface UpdateRkbmModalProps {
   isOpen: boolean;
   order: OrderItem | null;
   onClose: () => void;
-  onSave: (
-    orderId: string,
-    payload: OperationalUpdatePayload,
-  ) => Promise<boolean> | boolean;
+  onSave: OperationalSaveHandler;
 }
 
 export interface UpdateRkbmFormProps {
   order: OrderItem;
   onClose: () => void;
-  onSave: (
-    orderId: string,
-    payload: OperationalUpdatePayload,
-  ) => Promise<boolean> | boolean;
+  onSave: OperationalSaveHandler;
 }
 
 export interface RkbmFleetSectionProps {
@@ -231,15 +281,19 @@ export interface RkbmFleetSectionProps {
   onMooringPicChange?: (val: string) => void;
 }
 
+export interface FleetPositionDraftRow {
+  barge: string;
+  tugBoat: string;
+  currentPosition?: string;
+  currentPositionUpdatedAt?: string;
+  position: string;
+  positionUpdatedAt: string;
+}
+
 export interface RkbmScheduleSectionProps {
   order: OrderItem;
   showMuat: boolean;
   showBongkar: boolean;
-  position: string;
-  onPositionChange: (val: string) => void;
-  positionOptions: Array<{ label: string; value: string }>;
-  positionUpdatedAt?: string;
-  onPositionUpdatedAtChange?: (val: string) => void;
   commencedDate?: string;
   onCommencedDateChange?: (val: string) => void;
   completedDate?: string;
@@ -271,8 +325,6 @@ export interface RkbmChecklistSectionProps {
   onHasLhvChange: (val: boolean) => void;
   hasBo: boolean;
   onHasBoChange: (val: boolean) => void;
-  hasDsr?: boolean;
-  onHasDsrChange?: (val: boolean) => void;
   docFiles?: Record<string, File | null>;
   existingDocNames?: Record<string, string | undefined>;
   existingDocUrls?: Record<string, string | undefined>;
@@ -280,7 +332,7 @@ export interface RkbmChecklistSectionProps {
 }
 
 export interface OperationalDocumentConfig {
-  key: "hasSkab" | "hasSkb" | "hasRoyalty" | "hasLhv" | "hasBo" | "hasDsr";
+  key: "hasSkab" | "hasSkb" | "hasRoyalty" | "hasLhv" | "hasBo";
   id: string;
   label: string;
   description: string;
@@ -303,21 +355,13 @@ export interface CompleteLoadingModalProps {
   isOpen: boolean;
   order: OrderItem | null;
   onClose: () => void;
-  onComplete: (
-    orderId: string,
-    completeDate: string,
-    finalDsr: number,
-  ) => Promise<boolean | string> | boolean | string;
+  onComplete: CompleteOperationHandler;
 }
 
 export interface CompleteLoadingFormProps {
   order: OrderItem;
   onClose: () => void;
-  onComplete: (
-    orderId: string,
-    completeDate: string,
-    finalDsr: number,
-  ) => Promise<boolean | string> | boolean | string;
+  onComplete: CompleteOperationHandler;
 }
 
 export interface OperationalFinanceTriggerSectionProps {
@@ -368,10 +412,7 @@ export interface RkbmLocationTrackingCardProps {
 export interface UseUpdateRkbmModalProps {
   order: OrderItem;
   onClose: () => void;
-  onSave: (
-    orderId: string,
-    payload: OperationalUpdatePayload,
-  ) => Promise<boolean> | boolean;
+  onSave: OperationalSaveHandler;
 }
 
 export type OperationalSectionTone = "slate" | "blue" | "emerald";

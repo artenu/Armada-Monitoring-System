@@ -4,6 +4,7 @@ import { billingService } from "@/features/billing/services/billing-service";
 import type {
   CreateOrderInvoicePayload,
   InvoiceDetail,
+  PnbpQuoteRequest,
 } from "@/types/finance/financeTypes";
 
 export const useOrderInvoicesQuery = (orderId: string) =>
@@ -113,3 +114,30 @@ export const useCancelInvoiceMutation = (orderId: string) => {
     },
   });
 };
+
+export const usePnbpQuoteQuery = (
+  payload: PnbpQuoteRequest | null,
+  payloadKey: string,
+  enabled: boolean,
+) =>
+  useQuery({
+    queryKey: queryKeys.orders.pnbpQuote(payloadKey),
+    queryFn: () => {
+      if (!payload) {
+        throw new Error("PNBP quote payload is required");
+      }
+      return billingService.quotePnbp(payload);
+    },
+    enabled: Boolean(enabled && payload),
+    staleTime: 1000 * 30,
+    retry: 0,
+  });
+
+export const useOrderPnbpQuery = (orderId: string, enabled: boolean) =>
+  useQuery({
+    queryKey: queryKeys.orders.pnbp(orderId),
+    queryFn: () => billingService.getOrderPnbp(orderId),
+    enabled: Boolean(orderId && enabled),
+    staleTime: 0,
+    retry: 0,
+  });

@@ -345,8 +345,6 @@ export const useMasterData = () => {
         primaryLoc?.pbmCargoTiered ?? contractForm.pbmCargoTiered,
       chargeUnit: inferredContractUnit,
       contractBasis: inferredContractUnit,
-      pnbpBarangType: contractForm.pnbpBarangType,
-      pnbpPengawasanType: contractForm.pnbpPengawasanType,
       rkbmBongkarFee:
         primaryLoc?.rkbmBongkarPerDoc ?? contractForm.rkbmBongkarFee ?? 0,
       rkbmBongkarPerTon:

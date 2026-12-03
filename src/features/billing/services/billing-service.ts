@@ -6,6 +6,8 @@ import type {
   InvoiceDetail,
   InvoiceNumberCheckResult,
   InvoicePayload,
+  PnbpQuoteRequest,
+  PnbpQuoteResponse,
 } from "@/types/finance/financeTypes";
 
 export const billingService = {
@@ -123,6 +125,23 @@ export const billingService = {
     const response = await apiClient.post<ApiResponse<InvoiceDetail>>(
       `/billing/invoices/${invoiceId}/cancel`,
       { reason },
+    );
+    return response.data.data;
+  },
+
+  // 11. Quote estimasi PNBP otomatis dari Master Data (untuk Job Sales)
+  async quotePnbp(payload: PnbpQuoteRequest): Promise<PnbpQuoteResponse> {
+    const response = await apiClient.post<ApiResponse<PnbpQuoteResponse>>(
+      "/billing/pnbp/quote",
+      payload,
+    );
+    return response.data.data;
+  },
+
+  // 12. Ambil rincian PNBP resmi order dari Master Data (untuk Modal Invoice)
+  async getOrderPnbp(orderId: string): Promise<PnbpQuoteResponse> {
+    const response = await apiClient.get<ApiResponse<PnbpQuoteResponse>>(
+      `/billing/orders/${orderId}/pnbp`,
     );
     return response.data.data;
   },

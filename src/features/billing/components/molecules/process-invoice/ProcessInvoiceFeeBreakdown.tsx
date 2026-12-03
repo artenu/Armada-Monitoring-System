@@ -29,8 +29,11 @@ export const ProcessInvoiceFeeBreakdown = ({
   ppn,
   pph23Amount,
   totalJasaNetto,
-  isPnbpGratis,
-  pnbpCalc,
+  pnbpQuote,
+  pnbpLoading = false,
+  pnbpError = false,
+  includePnbp = true,
+  existingPnbpInvoiceNo,
   totalPnbp,
   grandTotal,
 }: ProcessInvoiceFeeBreakdownProps) => (
@@ -141,53 +144,60 @@ export const ProcessInvoiceFeeBreakdown = ({
       />
     </div>
 
-    {isPbm && (
+    {pnbpQuote.applicable && (
       <div className="space-y-1.5 pb-2 border-b border-slate-200">
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="font-bold text-blue-900 block text-[11px] uppercase tracking-wider">
-            2. Reimbursement PNBP ({location} • Non PPN)
+            2. Reimbursement PNBP (Tarif Master:{" "}
+            {pnbpQuote.portName || location}
+            {order.activityType ? `, ${order.activityType}` : ""} • Non PPN)
           </span>
-          {isPnbpGratis ? (
+          {pnbpQuote.free ? (
             <Badge variant="success" size="sm">
-              GRATIS (Kontrak Khusus)
+              GRATIS ({pnbpQuote.freeReason || "Jetty Private / BUP"})
             </Badge>
-          ) : !pnbpCalc.hasMasterRate ? (
-            <Badge variant="neutral" size="sm">
+          ) : !pnbpQuote.hasMasterRate ? (
+            <Badge variant="warning" size="sm">
               Tarif PNBP Belum Terdaftar
             </Badge>
           ) : null}
         </div>
 
-        {isPnbpGratis ? (
+        {pnbpLoading ? (
           <div className="text-slate-500 italic pl-2 text-[11px]">
-            PNBP Jasa Barang &amp; Pengawasan dibebaskan (Rp 0).
+            Memuat rincian PNBP dari Master Data server...
           </div>
-        ) : !pnbpCalc.hasMasterRate ? (
+        ) : pnbpError ? (
+          <div className="text-slate-500 italic pl-2 text-[11px]">
+            Rincian PNBP dari server belum tersedia; total PNBP dihitung oleh
+            server saat invoice diterbitkan.
+          </div>
+        ) : pnbpQuote.free ? (
+          <div className="text-slate-500 italic pl-2 text-[11px]">
+            PNBP dibebaskan ({pnbpQuote.freeReason || "Jetty Private / BUP"} — Rp 0).
+          </div>
+        ) : !pnbpQuote.hasMasterRate ? (
           <div className="text-amber-800 bg-amber-50/90 border border-amber-200 rounded-lg px-2.5 py-1.5 text-[11px] font-medium">
-            Untuk lokasi <strong>{location}</strong> belum ada data Tarif PNBP
-            nya di Master Data (PNBP = Rp 0).
+            Tarif PNBP lokasi <strong>{pnbpQuote.portName || location}</strong>{" "}
+            belum terdaftar di Master Data (PNBP = Rp 0).
           </div>
         ) : (
           <>
-            <BillingAmountRow
-              label={`• PNBP Barang (${order.activityType || "Domestik"} @ Rp ${pnbpCalc.rateBarang.toLocaleString("id-ID")}/MT):`}
-              value={formatRupiah(pnbpCalc.pnbpBarang)}
-              valueClassName="font-mono font-medium text-blue-700"
-            />
-            <BillingAmountRow
-              label={`• PNBP Pengawasan (${
-                order.shipmentType?.toLowerCase().includes("batu split")
-                  ? "Batu Split "
-                  : ""
-              }@ Rp ${pnbpCalc.ratePengawasan.toLocaleString("id-ID")}/MT):`}
-              value={formatRupiah(pnbpCalc.pnbpPengawasan)}
-              valueClassName="font-mono font-medium text-blue-700"
-            />
-            <BillingAmountRow
-              label={`• PNBP Jasa PBM (@ Rp ${pnbpCalc.ratePbm.toLocaleString("id-ID")}/MT):`}
-              value={formatRupiah(pnbpCalc.pnbpJasaPbm)}
-              valueClassName="font-mono font-medium text-blue-700"
-            />
+            {pnbpQuote.lines.map((line) => (
+              <BillingAmountRow
+                key={line.key}
+                label={`• ${line.label} (@ Rp ${(line.ratePerTon || 0).toLocaleString("id-ID")}/MT):`}
+                value={formatRupiah(line.amount || 0)}
+                valueClassName="font-mono font-medium text-blue-700"
+              />
+            ))}
+            {!includePnbp && (
+              <div className="text-amber-700 italic pl-2 text-[11px]">
+                {existingPnbpInvoiceNo
+                  ? `Tidak disertakan di invoice ini (PNBP sudah ditagihkan di invoice ${existingPnbpInvoiceNo}).`
+                  : "Reimbursement PNBP tidak disertakan pada invoice ini."}
+              </div>
+            )}
           </>
         )}
 

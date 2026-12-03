@@ -10,6 +10,8 @@ import { OrderInvoicesListCard } from "@/features/billing/components/molecules/p
 
 export const ProcessInvoiceModal = (props: ProcessInvoiceModalProps) => {
   const {
+    register,
+    errors,
     order,
     tonase,
     location,
@@ -29,28 +31,20 @@ export const ProcessInvoiceModal = (props: ProcessInvoiceModalProps) => {
     fenderFee,
     mooringFee,
     fenderMooringFee,
-    isPnbpGratis,
-    isJettyCep,
     includePph23,
     setIncludePph23,
     includePnbp,
     setIncludePnbp,
-    customSubtotalInput,
-    setCustomSubtotalInput,
+    existingPnbpInvoiceNo,
     autoSubtotalJasa,
     pph23Amount,
     totalJasaNetto,
-    billTo,
-    setBillTo,
     suggestedInvoiceNo,
     invoiceNo,
-    setInvoiceNo,
     invoiceNoError,
     invoiceNoCheck,
     invoiceDate,
-    setInvoiceDate,
     dueDate,
-    setDueDate,
     invoiceTerms,
     orderInvoices,
     isLoadingInvoices,
@@ -64,11 +58,6 @@ export const ProcessInvoiceModal = (props: ProcessInvoiceModalProps) => {
     invoiceDocName,
     handleInvoiceFileChange,
     markAsPaidNow,
-    setMarkAsPaidNow,
-    paymentDate,
-    setPaymentDate,
-    paymentNotes,
-    setPaymentNotes,
     ratePerTon,
     jasaPbm,
     rkbmFee,
@@ -80,7 +69,9 @@ export const ProcessInvoiceModal = (props: ProcessInvoiceModalProps) => {
     isCustomsContractMissing,
     subtotalJasa,
     ppn,
-    pnbpCalc,
+    pnbpQuote,
+    pnbpLoading,
+    pnbpError,
     totalPnbp,
     grandTotal,
     handleSubmit,
@@ -129,15 +120,14 @@ export const ProcessInvoiceModal = (props: ProcessInvoiceModalProps) => {
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
+            <div id="invoice-field-invoiceNo">
               <Input
                 label="No. Invoice (Manual)"
                 required
                 placeholder={`Contoh: ${suggestedInvoiceNo}`}
-                value={invoiceNo}
-                onChange={(e) => setInvoiceNo(e.target.value)}
                 error={invoiceNoError || undefined}
                 className="font-mono font-semibold"
+                {...register("invoiceNo")}
               />
               {!invoiceNoError && invoiceNoCheck && (
                 <div className="mt-1 flex items-center gap-1 text-[11px]">
@@ -167,38 +157,46 @@ export const ProcessInvoiceModal = (props: ProcessInvoiceModalProps) => {
               )}
             </div>
 
-            <Input
-              label="Ditagihkan Kepada (Bill To)"
-              required
-              placeholder="Nama perusahaan / pihak tertagih"
-              value={billTo}
-              onChange={(e) => setBillTo(e.target.value)}
-            />
+            <div id="invoice-field-billTo">
+              <Input
+                label="Ditagihkan Kepada (Bill To)"
+                required
+                placeholder="Nama perusahaan / pihak tertagih"
+                error={errors.billTo?.message}
+                {...register("billTo")}
+              />
+            </div>
 
-            <DateInput
-              label="Tanggal Terbit Invoice"
-              required
-              value={invoiceDate}
-              onChange={(e) => setInvoiceDate(e.target.value)}
-            />
+            <div id="invoice-field-invoiceDate">
+              <DateInput
+                label="Tanggal Terbit Invoice"
+                required
+                error={errors.invoiceDate?.message}
+                {...register("invoiceDate")}
+              />
+            </div>
 
-            <DateInput
-              label="Tanggal Jatuh Tempo"
-              value={dueDate}
-              onChange={(e) => setDueDate(e.target.value)}
-            />
+            <div id="invoice-field-dueDate">
+              <DateInput
+                label="Tanggal Jatuh Tempo"
+                error={errors.dueDate?.message}
+                {...register("dueDate")}
+              />
+            </div>
 
-            <Input
-              type="number"
-              min="0"
-              step="1"
-              label="Nominal Jasa Invoice Ini (Rp)"
-              placeholder={`Default otomatis: ${autoSubtotalJasa.toLocaleString("id-ID")}`}
-              value={customSubtotalInput}
-              onChange={(e) => setCustomSubtotalInput(e.target.value)}
-              helperText="Kosongkan untuk pakai nominal otomatis penuh; isi jika tagihan dibagi ke beberapa pihak."
-              className="font-mono"
-            />
+            <div id="invoice-field-customSubtotalInput">
+              <Input
+                type="number"
+                min="0"
+                step="1"
+                label="Nominal Jasa Invoice Ini (Rp)"
+                placeholder={`Default otomatis: ${autoSubtotalJasa.toLocaleString("id-ID")}`}
+                helperText="Kosongkan untuk pakai nominal otomatis penuh; isi jika tagihan dibagi ke beberapa pihak."
+                error={errors.customSubtotalInput?.message}
+                className="font-mono"
+                {...register("customSubtotalInput")}
+              />
+            </div>
 
             <div className="flex flex-col justify-center gap-2 pt-1">
               <Checkbox
@@ -210,17 +208,27 @@ export const ProcessInvoiceModal = (props: ProcessInvoiceModalProps) => {
                   </span>
                 }
               />
-              {pnbpCalc.totalPnbp > 0 && (
-                <Checkbox
-                  checked={includePnbp}
-                  onChange={(e) => setIncludePnbp(e.target.checked)}
-                  label={
-                    <span className="text-xs font-semibold text-slate-700">
-                      Sertakan Reimbursement PNBP
-                    </span>
-                  }
-                />
-              )}
+              {pnbpQuote.applicable &&
+                !pnbpQuote.free &&
+                (pnbpQuote.total > 0 || Boolean(existingPnbpInvoiceNo)) && (
+                  <div className="space-y-0.5">
+                    <Checkbox
+                      checked={includePnbp}
+                      disabled={Boolean(existingPnbpInvoiceNo)}
+                      onChange={(e) => setIncludePnbp(e.target.checked)}
+                      label={
+                        <span className="text-xs font-semibold text-slate-700">
+                          Sertakan Reimbursement PNBP
+                        </span>
+                      }
+                    />
+                    {existingPnbpInvoiceNo && (
+                      <p className="text-[11px] text-amber-700 font-medium pl-6">
+                        PNBP sudah ditagihkan di invoice {existingPnbpInvoiceNo}
+                      </p>
+                    )}
+                  </div>
+                )}
             </div>
           </div>
         </div>
@@ -239,10 +247,14 @@ export const ProcessInvoiceModal = (props: ProcessInvoiceModalProps) => {
           />
         )}
 
-        <div className="p-3.5 bg-amber-50/60 border border-amber-200 rounded-xl space-y-2.5">
+        <div
+          id="invoice-field-invoiceFile"
+          tabIndex={-1}
+          className="p-3.5 bg-amber-50/60 border border-amber-200 rounded-xl space-y-2.5 outline-none focus:ring-2 focus:ring-red-400/50">
           <div className="flex items-center justify-between">
             <span className="block text-xs font-bold text-amber-900">
-              Upload Dokumen Invoice Resmi (PDF / Gambar)
+              Upload Dokumen Invoice Resmi (PDF / Gambar){" "}
+              {!order.invoiceDocUrl && <span className="text-red-500">*</span>}
             </span>
             <span className="text-[10.5px] text-amber-700 font-medium">
               Wajib untuk merilis ke status Terkirim
@@ -264,8 +276,7 @@ export const ProcessInvoiceModal = (props: ProcessInvoiceModalProps) => {
               <Checkbox
                 card
                 colorScheme="emerald"
-                checked={markAsPaidNow}
-                onChange={(e) => setMarkAsPaidNow(e.target.checked)}
+                {...register("markAsPaidNow")}
                 label={
                   <span className="text-xs font-bold text-emerald-950">
                     Otomatis Catat Dibayar &amp; Lunas Saat Upload
@@ -276,17 +287,18 @@ export const ProcessInvoiceModal = (props: ProcessInvoiceModalProps) => {
 
               {markAsPaidNow && (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 bg-emerald-50/70 border border-emerald-200 rounded-xl">
-                  <DateInput
-                    required
-                    label="Tanggal Dibayar / Lunas"
-                    value={paymentDate}
-                    onChange={(e) => setPaymentDate(e.target.value)}
-                  />
+                  <div id="invoice-field-paymentDate">
+                    <DateInput
+                      required
+                      label="Tanggal Dibayar / Lunas"
+                      error={errors.paymentDate?.message}
+                      {...register("paymentDate")}
+                    />
+                  </div>
                   <Input
                     label="Catatan Pembayaran / Rekening"
                     placeholder="Contoh: Transfer Bank Mandiri"
-                    value={paymentNotes}
-                    onChange={(e) => setPaymentNotes(e.target.value)}
+                    {...register("paymentNotes")}
                   />
                 </div>
               )}
@@ -352,9 +364,11 @@ export const ProcessInvoiceModal = (props: ProcessInvoiceModalProps) => {
           ppn={ppn}
           pph23Amount={pph23Amount}
           totalJasaNetto={totalJasaNetto}
-          isPnbpGratis={isPnbpGratis}
-          isJettyCep={isJettyCep}
-          pnbpCalc={pnbpCalc}
+          pnbpQuote={pnbpQuote}
+          pnbpLoading={pnbpLoading}
+          pnbpError={pnbpError}
+          includePnbp={includePnbp}
+          existingPnbpInvoiceNo={existingPnbpInvoiceNo}
           totalPnbp={totalPnbp}
           grandTotal={grandTotal}
         />

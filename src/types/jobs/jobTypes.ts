@@ -6,13 +6,16 @@ import type {
   UseFormRegister,
   UseFormSetValue,
 } from "react-hook-form";
-import type { OperationalOrderFields } from "@/types/Operational/operationalTypes";
+import type {
+  LocationHistoryEntry,
+  OperationalOrderFields,
+} from "@/types/Operational/operationalTypes";
 import type {
   CustomerContractRate,
   FinanceOrderFields,
+  PnbpQuoteResponse,
 } from "@/types/finance/financeTypes";
 import type { SearchableOption } from "@/types/components/forms/formsTypes";
-import type { calculatePnbp } from "@/data/pricing-data";
 import type { MasterItem, MasterResourceKey } from "@/types/master/master-data";
 
 export interface SalesOrderFields {
@@ -195,12 +198,23 @@ export interface FleetPair {
   barge: string;
   tugBoat: string;
   tonnage?: string;
+  finalDsr?: number;
+  finalDsrDocUrl?: string;
+  finalDsrDocName?: string;
+  position?: string;
+  positionUpdatedAt?: string;
 }
 
 export interface FleetPairData {
   barge: string;
   tugBoat: string;
   tonnage?: number;
+  finalDsr?: number;
+  finalDsrDocUrl?: string;
+  finalDsrDocName?: string;
+  position?: string;
+  positionUpdatedAt?: string;
+  positionHistory?: LocationHistoryEntry[];
 }
 
 export interface AutoPrivateJettyMatch {
@@ -358,7 +372,9 @@ export interface OrderPbmDetailCardProps extends OrderServiceDetailCardProps {
   selectedActivity?: string;
   tonnage?: number;
   autoPrivateJettyMatch: AutoPrivateJettyMatch;
-  pnbpPreview: (ReturnType<typeof calculatePnbp> & { isPnbpGratis?: boolean }) | null;
+  pnbpPreview: PnbpQuoteResponse | null;
+  pnbpLoading?: boolean;
+  pnbpError?: boolean;
 }
 
 export interface OrderContractLocationCardProps extends OrderServiceDetailCardProps {
@@ -377,7 +393,11 @@ export interface OrderContractLocationCardProps extends OrderServiceDetailCardPr
 export interface OrderRkbmDetailCardProps extends OrderContractLocationCardProps {
   selectedRkbmType?: string;
   selectedPolJettyType?: string;
+  selectedActivity?: string;
   autoPrivateJettyMatch: AutoPrivateJettyMatch;
+  pnbpPreview: PnbpQuoteResponse | null;
+  pnbpLoading?: boolean;
+  pnbpError?: boolean;
 }
 
 export interface OrderCustomsDetailCardProps extends OrderContractLocationCardProps {
