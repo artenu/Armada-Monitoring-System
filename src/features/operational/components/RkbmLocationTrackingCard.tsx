@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import {
   Badge,
+  Button,
   TableCard,
   Table,
   THead,
@@ -19,6 +20,9 @@ import {
   EmptyState,
 } from "@/components/ui";
 import { TrackingHeaderAndFilters } from "@/features/operational/components/molecules/location-tracking/TrackingHeaderAndFilters";
+import { useAuthStore } from "@/stores/auth-store";
+import type { LocationHistoryEntry, OrderItem } from "@/types";
+import { UpdateLocationModal } from "./UpdateLocationModal";
 import type {
   RkbmLocationTrackingCardProps,
   RkbmPhaseFilter,
@@ -29,8 +33,65 @@ import {
   getBaseRkbmTrackingOrders,
   getLocationDeadlineInfo,
   getLocationHistoryEntries,
+  getPairPositionHistories,
   isTrackingOrderFinished,
 } from "../utils/location-tracking-utils";
+
+const LocationTrailBadges = ({
+  orderId,
+  prefixKey,
+  entries,
+}: {
+  orderId: string;
+  prefixKey: string;
+  entries: LocationHistoryEntry[];
+}) => {
+  if (entries.length === 0) {
+    return (
+      <span className="text-slate-400 italic text-xs">
+        Belum ada perpindahan tercatat
+      </span>
+    );
+  }
+  return (
+    <div className="flex flex-wrap items-center gap-1.5 max-w-xl">
+      {entries.map((entry, idx) => (
+        <div
+          key={`${orderId}-${prefixKey}-${entry.position}-${idx}`}
+          className="inline-flex items-center gap-1.5">
+          {idx > 0 && (
+            <ArrowRight className="w-3 h-3 text-slate-400 shrink-0" />
+          )}
+          <div
+            className={`px-2 py-1 rounded-lg border text-[11px] ${
+              idx === entries.length - 1
+                ? "bg-blue-50 border-blue-300 text-blue-900 font-semibold"
+                : "bg-slate-50 border-slate-200 text-slate-700"
+            }`}
+            title={
+              entry.notes
+                ? `KET: ${entry.notes}${
+                    entry.updatedBy ? ` (${entry.updatedBy})` : ""
+                  }`
+                : entry.updatedBy
+            }>
+            <span>{entry.position}</span>
+            <span className="ml-1 text-[9.5px] font-mono text-slate-500">
+              {entry.timestamp.replace("T", " ")}
+            </span>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+};
+
+const ALLOWED_POSITION_ROLES = new Set([
+  "operasional",
+  "sales_ops",
+  "admin",
+  "direktur",
+]);
 
 export const RkbmLocationTrackingCard = ({
   orders,
@@ -41,6 +102,12 @@ export const RkbmLocationTrackingCard = ({
   isLive = true,
   lastSyncedAt,
 }: RkbmLocationTrackingCardProps) => {
+  const user = useAuthStore((state) => state.user);
+  const canUpdatePosition = Boolean(
+    user && ALLOWED_POSITION_ROLES.has(user.role),
+  );
+  const [selectedOrderForLocation, setSelectedOrderForLocation] =
+    useState<OrderItem | null>(null);
   const [query, setQuery] = useState("");
   const [phaseFilter, setPhaseFilter] = useState<RkbmPhaseFilter>("all");
   const [locationFilter, setLocationFilter] = useState<string>("ALL");
@@ -103,6 +170,7 @@ export const RkbmLocationTrackingCard = ({
               <TH>Posisi Terakhir</TH>
               <TH>Log Perpindahan Lokasi</TH>
               <TH>Status</TH>
+              {canUpdatePosition && <TH className="text-center">Aksi</TH>}
             </tr>
           </THead>
           <TBody>
@@ -110,10 +178,11 @@ export const RkbmLocationTrackingCard = ({
               <EmptyState
                 message="Belum ada log tracking lokasi untuk filter yang dipilih."
                 icon={MapPin}
-                colSpan={6}
+                colSpan={canUpdatePosition ? 7 : 6}
               />
             ) : (
               rkbmOrders.map((order) => {
+                const pairGroups = getPairPositionHistories(order);
                 const entries = getLocationHistoryEntries(order);
                 const latest = entries[entries.length - 1];
                 const finished = isTrackingOrderFinished(order);
@@ -169,7 +238,34 @@ export const RkbmLocationTrackingCard = ({
                     </TD>
 
                     <TD>
-                      {latest ? (
+                      {pairGroups.length > 0 ? (
+                        <div className="space-y-2">
+                          {pairGroups.map((group) => (
+                            <div
+                              key={`${order.id}-latest-${group.index}`}
+                              className="text-[11px]">
+                              <span className="font-semibold text-slate-700 block mb-0.5">
+                                {group.label}
+                              </span>
+                              {group.latest ? (
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <Badge variant="info" icon={MapPin} size="sm">
+                                    {group.latest.position}
+                                  </Badge>
+                                  <span className="text-[10px] font-mono text-slate-400 flex items-center gap-1">
+                                    <Clock className="w-2.5 h-2.5" />
+                                    {group.latest.timestamp.replace("T", " ")}
+                                  </span>
+                                </div>
+                              ) : (
+                                <span className="text-slate-400 italic">
+                                  Menunggu input lokasi
+                                </span>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      ) : latest ? (
                         <div>
                           <Badge variant="info" icon={MapPin}>
                             {latest.position}
@@ -187,42 +283,29 @@ export const RkbmLocationTrackingCard = ({
                     </TD>
 
                     <TD>
-                      {entries.length === 0 ? (
-                        <span className="text-slate-400 italic text-xs">
-                          Belum ada perpindahan tercatat
-                        </span>
-                      ) : (
-                        <div className="flex flex-wrap items-center gap-1.5 max-w-xl">
-                          {entries.map((entry, idx) => (
+                      {pairGroups.length > 0 ? (
+                        <div className="space-y-2">
+                          {pairGroups.map((group) => (
                             <div
-                              key={`${order.id}-${entry.position}-${idx}`}
-                              className="inline-flex items-center gap-1.5">
-                              {idx > 0 && (
-                                <ArrowRight className="w-3 h-3 text-slate-400 shrink-0" />
-                              )}
-                              <div
-                                className={`px-2 py-1 rounded-lg border text-[11px] ${
-                                  idx === entries.length - 1
-                                    ? "bg-blue-50 border-blue-300 text-blue-900 font-semibold"
-                                    : "bg-slate-50 border-slate-200 text-slate-700"
-                                }`}
-                                title={
-                                  entry.notes
-                                    ? `KET: ${entry.notes}${
-                                        entry.updatedBy
-                                          ? ` (${entry.updatedBy})`
-                                          : ""
-                                      }`
-                                    : entry.updatedBy
-                                }>
-                                <span>{entry.position}</span>
-                                <span className="ml-1 text-[9.5px] font-mono text-slate-500">
-                                  {entry.timestamp.replace("T", " ")}
-                                </span>
-                              </div>
+                              key={`${order.id}-log-${group.index}`}
+                              className="space-y-1">
+                              <span className="text-[10.5px] font-bold text-slate-600 block">
+                                {group.label}
+                              </span>
+                              <LocationTrailBadges
+                                orderId={order.id}
+                                prefixKey={`pair-${group.index}`}
+                                entries={group.entries}
+                              />
                             </div>
                           ))}
                         </div>
+                      ) : (
+                        <LocationTrailBadges
+                          orderId={order.id}
+                          prefixKey="order"
+                          entries={entries}
+                        />
                       )}
                     </TD>
 
@@ -231,6 +314,25 @@ export const RkbmLocationTrackingCard = ({
                         {order.status}
                       </Badge>
                     </TD>
+
+                    {canUpdatePosition && (
+                      <TD className="text-center">
+                        {!finished ? (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            leftIcon={MapPin}
+                            onClick={() => setSelectedOrderForLocation(order)}>
+                            Update Lokasi
+                          </Button>
+                        ) : (
+                          <span className="text-[11px] text-slate-400 italic">
+                            Selesai
+                          </span>
+                        )}
+                      </TD>
+                    )}
                   </TR>
                 );
               })
@@ -238,6 +340,13 @@ export const RkbmLocationTrackingCard = ({
           </TBody>
         </Table>
       </TableCard>
+
+      <UpdateLocationModal
+        isOpen={Boolean(selectedOrderForLocation)}
+        order={selectedOrderForLocation}
+        onClose={() => setSelectedOrderForLocation(null)}
+        onUpdated={onRefresh}
+      />
     </div>
   );
 };

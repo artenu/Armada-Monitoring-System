@@ -113,11 +113,20 @@ export const RkbmFleetSection = ({
                 <span className="font-semibold text-slate-800 truncate">
                   #{idx + 1} {pair.tugBoat || "-"} / {pair.barge || "-"}
                 </span>
-                {pair.tonnage && (
-                  <span className="font-mono text-[11px] font-bold text-slate-600 shrink-0">
-                    {pair.tonnage} MT
-                  </span>
-                )}
+                <div className="flex items-center gap-1.5 shrink-0 font-mono text-[11px] font-bold">
+                  {pair.tonnage && (
+                    <span className="text-slate-600">{pair.tonnage} MT</span>
+                  )}
+                  {pair.finalDsr !== undefined && (
+                    <span className="text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200">
+                      DSR:{" "}
+                      {pair.finalDsr.toLocaleString("id-ID", {
+                        maximumFractionDigits: 4,
+                      })}{" "}
+                      MT
+                    </span>
+                  )}
+                </div>
               </div>
             ))}
           </div>

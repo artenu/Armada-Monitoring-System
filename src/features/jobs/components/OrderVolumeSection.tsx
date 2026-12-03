@@ -107,9 +107,12 @@ export const OrderVolumeSection = ({
                   {contractInfo?.contractNo || contractInfo?.id}
                 </span>
                 <span className="text-[11.5px] text-blue-700">
-                  Customer {contractInfo?.customerName}. Tarif (Rp) otomatis
-                  mengunci dari database kontrak sesuai satuan tagihan yang
-                  dipilih di bawah.
+                  Customer {contractInfo?.customerName}
+                  {contractInfo?.endCustomer
+                    ? ` (End Customer: ${contractInfo.endCustomer})`
+                    : ""}
+                  . Tarif (Rp) otomatis mengunci dari database kontrak sesuai
+                  satuan tagihan yang dipilih di bawah.
                 </span>
               </div>
             </div>

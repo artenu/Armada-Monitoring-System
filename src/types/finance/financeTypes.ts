@@ -1,7 +1,37 @@
 import type { LucideIcon } from "lucide-react";
 import type { OrderItem } from "@/types";
-import type { calculatePnbp } from "@/data/pricing-data";
 import type { MasterItem } from "@/types/master/master-data";
+
+export interface PnbpQuoteLine {
+  key: "barang" | "pengawasan" | "jasaPbm" | string;
+  label: string;
+  ratePerTon: number;
+  tonnage: number;
+  amount: number;
+}
+
+export interface PnbpQuoteResponse {
+  applicable: boolean;
+  free: boolean;
+  freeReason?: "Jetty Private" | "BUP (PTB)" | string;
+  hasMasterRate: boolean;
+  portName: string;
+  lines: PnbpQuoteLine[];
+  total: number;
+}
+
+export interface PnbpQuoteRequest {
+  service: string;
+  activityType?: string;
+  tonnage: number;
+  pod?: string;
+  pol?: string;
+  kegiatanLokasi?: string;
+  customer: string;
+  endUser?: string;
+  polJettyType?: string;
+  shipmentType?: string;
+}
 
 // 3 Status Proses Siklus Finance sesuai MOM
 export type BillingStatus =
@@ -74,16 +104,12 @@ export interface CreateOrderInvoicePayload {
   subtotal?: number;
   discount?: number;
   includePph23?: boolean;
-  pnbpAmount?: number;
+  includePnbp?: boolean;
   contractNo?: string;
   chargeUnit?: string;
   ratePerTon?: number;
   kursFinal?: number;
   pbmUsdRatePerTon?: number;
-  pnbpBarangAmount?: number;
-  pnbpPengawasanAmount?: number;
-  pnbpJasaPbmAmount?: number;
-  totalPnbpReimbursement?: number;
   rkbmFee?: number;
   kepabeananFee?: number;
   cooFee?: number;
@@ -249,10 +275,6 @@ export interface CustomerContractRate {
   pbmCargoTiered?: PbmCargoTieredRate;
   chargeUnit?: string; // "/MT" | "/Document" | "/Lumpsum"
   contractBasis?: "/MT" | "/Document" | "/Lumpsum"; // Basis Kontrak Utama (MOM 24 Nov 2026)
-  pnbpBarangType?: "Gratis" | "Standar" | "Nominal" | string;
-  pnbpPengawasanType?: "Gratis" | "Standar" | "Nominal" | string;
-  pnbpBarangAmount?: number;
-  pnbpPengawasanAmount?: number;
 
   // Jasa RKBM (MOM 23 Nov: Muat & Bongkar ditentukan per MT, per Doc, dan Lumpsum)
   rkbmBongkarFee?: number;
@@ -455,9 +477,11 @@ export interface ProcessInvoiceFeeBreakdownProps {
   ppn: number;
   pph23Amount: number;
   totalJasaNetto: number;
-  isPnbpGratis: boolean;
-  isJettyCep: boolean;
-  pnbpCalc: ReturnType<typeof calculatePnbp>;
+  pnbpQuote: PnbpQuoteResponse;
+  pnbpLoading?: boolean;
+  pnbpError?: boolean;
+  includePnbp?: boolean;
+  existingPnbpInvoiceNo?: string;
   totalPnbp: number;
   grandTotal: number;
 }

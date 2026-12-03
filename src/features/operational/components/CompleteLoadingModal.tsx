@@ -2,15 +2,30 @@ import { useState, type SubmitEvent } from "react";
 import { CheckCircle2, Scale, AlertCircle } from "lucide-react";
 import { Modal, Button } from "@/components/ui";
 import { DateInput, Input } from "@/components/forms";
-import { isFenderMooringService, isRkbmService } from "@/data/service-constants";
 import {
+  isCustomsService,
+  isFenderMooringService,
+  isRkbmService,
+} from "@/data/service-constants";
+import { uploadFile } from "@/lib/file-storage";
+import {
+  formatIndonesianDecimalValue,
   getMissingRequiredDocs,
+  parseIndonesianDecimalInput,
   resolveOperationalActionMeta,
+  resolveOrderFleetPairs,
 } from "@/features/operational/utils/operational-utils";
 import type {
   CompleteLoadingFormProps,
   CompleteLoadingModalProps,
+  CompleteOperationFleetPairInput,
 } from "@/types/Operational/operationalTypes";
+import { DsrDocUploadControl } from "./molecules/DsrDocUploadControl";
+
+interface PairDocDraft {
+  newFile: File | null;
+  markDeleted: boolean;
+}
 
 const CompleteLoadingForm = ({
   order,
@@ -18,7 +33,12 @@ const CompleteLoadingForm = ({
   onComplete,
 }: CompleteLoadingFormProps) => {
   const isRkbm = isRkbmService(order.service);
+  const isCustoms = isCustomsService(order.service);
   const isFenderMooring = isFenderMooringService(order.service);
+  const isPairMode =
+    isRkbm || (isCustoms && order.customsTransportMode !== "Vessel");
+  const resolvedPairs = isPairMode ? resolveOrderFleetPairs(order) : [];
+  const showPairInputs = isPairMode && resolvedPairs.length > 0;
   const isBongkarOnly = isRkbm && order.rkbmType === "Bongkar";
   const actionMeta = resolveOperationalActionMeta(order);
   const serviceLabel = isRkbm
@@ -30,17 +50,115 @@ const CompleteLoadingForm = ({
       (isBongkarOnly ? order.dischargeEndDate : order.loadingEndDate) ||
       new Date().toISOString().split("T")[0],
   );
-  const [finalDsr, setFinalDsr] = useState<string>(
-    order.finalDsr
-      ? String(order.finalDsr)
-      : isFenderMooring
-        ? "0"
-        : "",
+  const [finalDsr, setFinalDsr] = useState<string>(() => {
+    if (order.finalDsr !== undefined && order.finalDsr !== null) {
+      return formatIndonesianDecimalValue(order.finalDsr);
+    }
+    return isFenderMooring ? "0" : "";
+  });
+  const [pairDsrInputs, setPairDsrInputs] = useState<string[]>(() =>
+    resolvedPairs.map((pair, idx) => {
+      const existing =
+        pair.finalDsr ??
+        (resolvedPairs.length === 1 && idx === 0 ? order.finalDsr : undefined);
+      return existing !== undefined && existing !== null
+        ? formatIndonesianDecimalValue(existing)
+        : "";
+    }),
   );
+  const [pairDocDrafts, setPairDocDrafts] = useState<PairDocDraft[]>(() =>
+    resolvedPairs.map(() => ({ newFile: null, markDeleted: false })),
+  );
+  const [rowErrors, setRowErrors] = useState<Record<number, string>>({});
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const missingDocs = getMissingRequiredDocs(order);
   const hasMissingDocs = missingDocs.length > 0;
+
+  const pairEstimatedSum = resolvedPairs.reduce(
+    (sum, pair) =>
+      sum +
+      (typeof pair.tonnage === "number" &&
+      Number.isFinite(pair.tonnage) &&
+      pair.tonnage > 0
+        ? pair.tonnage
+        : 0),
+    0,
+  );
+  const totalEstimatedTonnage =
+    pairEstimatedSum > 0 ? pairEstimatedSum : order.estimatedTonnage || 0;
+
+  const parsedPairValues = pairDsrInputs.map((val) =>
+    parseIndonesianDecimalInput(val),
+  );
+  const allPairRowsValid =
+    resolvedPairs.length > 0 &&
+    parsedPairValues.every((num) => Number.isFinite(num) && num >= 0);
+  const totalPairDsr = parsedPairValues.reduce(
+    (sum, num) => sum + (Number.isFinite(num) && num >= 0 ? num : 0),
+    0,
+  );
+  const isPairSubmitDisabled =
+    showPairInputs && (!allPairRowsValid || totalPairDsr <= 0);
+
+  const handleSelectPairFile = (idx: number, file: File | null) => {
+    setPairDocDrafts((prev) =>
+      prev.map((row, i) =>
+        i === idx
+          ? { newFile: file, markDeleted: file ? false : row.markDeleted }
+          : row,
+      ),
+    );
+    if (errorMessage) {
+      setErrorMessage(null);
+    }
+  };
+
+  const handleMarkPairDocDelete = (idx: number) => {
+    setPairDocDrafts((prev) =>
+      prev.map((row, i) =>
+        i === idx ? { newFile: null, markDeleted: true } : row,
+      ),
+    );
+    if (errorMessage) {
+      setErrorMessage(null);
+    }
+  };
+
+  const handleUndoPairDocDelete = (idx: number) => {
+    setPairDocDrafts((prev) =>
+      prev.map((row, i) => (i === idx ? { ...row, markDeleted: false } : row)),
+    );
+    if (errorMessage) {
+      setErrorMessage(null);
+    }
+  };
+
+  const handleCompleteResponse = (
+    result: Awaited<ReturnType<typeof onComplete>>,
+  ) => {
+    if (result === true || result === undefined) {
+      onClose();
+      return;
+    }
+    if (typeof result === "string") {
+      setErrorMessage(result);
+      return;
+    }
+    if (result && typeof result === "object") {
+      const nextRowErrors: Record<number, string> = {};
+      result.fieldErrors?.forEach((fe) => {
+        const match = /^fleetPairs\.(\d+)\.finalDsr$/.exec(fe.field || "");
+        if (match) {
+          nextRowErrors[Number(match[1])] = fe.message;
+        }
+      });
+      if (Object.keys(nextRowErrors).length > 0) {
+        setRowErrors(nextRowErrors);
+      }
+      setErrorMessage(result.errorMessage);
+    }
+  };
 
   const handleSubmit = async (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -53,11 +171,84 @@ const CompleteLoadingForm = ({
       );
       return;
     }
-    const cleanNumber = finalDsr.replace(/\./g, "").replace(",", ".");
-    const parsedDsr = parseFloat(cleanNumber);
+    if (!completeDate) {
+      setErrorMessage(`${actionMeta.dateLabel} wajib diisi.`);
+      return;
+    }
 
+    if (showPairInputs) {
+      const nextRowErrors: Record<number, string> = {};
+      parsedPairValues.forEach((val, idx) => {
+        if (!Number.isFinite(val) || val < 0) {
+          nextRowErrors[idx] = "Masukkan angka tonase valid (minimal 0).";
+        }
+      });
+      if (Object.keys(nextRowErrors).length > 0) {
+        setRowErrors(nextRowErrors);
+        setErrorMessage("Lengkapi Final DSR pada semua pasangan armada.");
+        return;
+      }
+      if (totalPairDsr <= 0) {
+        setErrorMessage("Total Final DSR seluruh pasangan harus lebih dari 0 MT.");
+        return;
+      }
+
+      setRowErrors({});
+      setErrorMessage(null);
+      setIsSubmitting(true);
+      try {
+        const fleetPairsPayload: CompleteOperationFleetPairInput[] =
+          await Promise.all(
+            resolvedPairs.map(async (pair, idx) => {
+              const docDraft = pairDocDrafts[idx];
+              if (docDraft?.newFile) {
+                const uploadedUrl = await uploadFile(docDraft.newFile);
+                return {
+                  barge: pair.barge,
+                  tugBoat: pair.tugBoat,
+                  finalDsr: parsedPairValues[idx],
+                  finalDsrDocUrl: uploadedUrl,
+                  finalDsrDocName: docDraft.newFile.name,
+                };
+              }
+              if (docDraft?.markDeleted) {
+                return {
+                  barge: pair.barge,
+                  tugBoat: pair.tugBoat,
+                  finalDsr: parsedPairValues[idx],
+                  finalDsrDocUrl: "",
+                  finalDsrDocName: "",
+                };
+              }
+              return {
+                barge: pair.barge,
+                tugBoat: pair.tugBoat,
+                finalDsr: parsedPairValues[idx],
+              };
+            }),
+          );
+
+        const result = await onComplete(
+          order.id,
+          completeDate,
+          totalPairDsr,
+          fleetPairsPayload,
+        );
+        handleCompleteResponse(result);
+      } catch (err) {
+        console.error("Gagal mengunggah dokumen DSR:", err);
+        setErrorMessage(
+          "Gagal mengunggah dokumen DSR. Pastikan format PDF/JPG/PNG dan coba lagi.",
+        );
+      } finally {
+        setIsSubmitting(false);
+      }
+      return;
+    }
+
+    const parsedDsr = parseIndonesianDecimalInput(finalDsr);
     if (
-      isNaN(parsedDsr) ||
+      !Number.isFinite(parsedDsr) ||
       (isFenderMooring ? parsedDsr < 0 : parsedDsr <= 0)
     ) {
       setErrorMessage(
@@ -68,22 +259,12 @@ const CompleteLoadingForm = ({
       return;
     }
 
-    if (!completeDate) {
-      setErrorMessage(`${actionMeta.dateLabel} wajib diisi.`);
-      return;
-    }
-
+    setRowErrors({});
     setErrorMessage(null);
     setIsSubmitting(true);
     try {
       const result = await onComplete(order.id, completeDate, parsedDsr);
-      if (typeof result === "string") {
-        setErrorMessage(result);
-        return;
-      }
-      if (result !== false) {
-        onClose();
-      }
+      handleCompleteResponse(result);
     } finally {
       setIsSubmitting(false);
     }
@@ -96,8 +277,11 @@ const CompleteLoadingForm = ({
       icon={CheckCircle2}
       title={actionMeta.modalTitle}
       description={`Order: ${order.id} • ${order.vessel || order.bargeNomination || "-"} (${serviceLabel})`}
-      maxWidth="md">
-      <form noValidate onSubmit={(e) => void handleSubmit(e)} className="p-5 space-y-4">
+      maxWidth={showPairInputs ? "2xl" : "md"}>
+      <form
+        noValidate
+        onSubmit={(e) => void handleSubmit(e)}
+        className="p-5 space-y-4">
         {/* Banner Info */}
         <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-xs text-emerald-900 flex items-start gap-2.5">
           <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
@@ -134,24 +318,141 @@ const CompleteLoadingForm = ({
           value={completeDate}
           onChange={(e) => {
             setCompleteDate(e.target.value);
-            if (errorMessage) {setErrorMessage(null);}
+            if (errorMessage) {
+              setErrorMessage(null);
+            }
           }}
         />
 
-        {/* Final DSR (Realisasi Tonase) */}
-        <Input
-          type="text"
-          required
-          label="Final DSR / Realisasi Tonase (MT)"
-          startIcon={Scale}
-          placeholder="Contoh: 7502"
-          value={finalDsr}
-          onChange={(e) => {
-            setFinalDsr(e.target.value);
-            if (errorMessage) {setErrorMessage(null);}
-          }}
-          helperText={`Estimasi awal dari Sales: ${(order.estimatedTonnage || 0).toLocaleString("id-ID")} MT`}
-        />
+        {/* Final DSR & Dokumen DSR (Mode Pasangan Armada 1 atau >1 Set vs Layanan Non-Pasangan) */}
+        {showPairInputs ? (
+          <div className="space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label className="text-xs font-bold text-slate-800">
+                Final DSR &amp; Dokumen DSR per Pasangan Armada ({resolvedPairs.length} Set){" "}
+                <span className="text-red-500">*</span>
+              </label>
+              <span className="text-[11px] text-slate-500 font-mono">
+                Estimasi Total:{" "}
+                {totalEstimatedTonnage.toLocaleString("id-ID", {
+                  maximumFractionDigits: 4,
+                })}{" "}
+                MT
+              </span>
+            </div>
+
+            <div className="space-y-2.5 max-h-80 overflow-y-auto pr-0.5">
+              {resolvedPairs.map((pair, idx) => (
+                <div
+                  key={`${pair.tugBoat}-${pair.barge}-${idx}`}
+                  className="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-bold text-slate-800">
+                      #{idx + 1} {pair.tugBoat || "-"} / {pair.barge || "-"}
+                    </span>
+                    <span className="text-[11px] text-slate-500 font-mono">
+                      Estimasi:{" "}
+                      {pair.tonnage
+                        ? `${pair.tonnage.toLocaleString("id-ID")} MT`
+                        : "-"}
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-start">
+                    <div className="sm:col-span-5">
+                      <Input
+                        type="text"
+                        required
+                        label="Final DSR (MT)"
+                        badgeText="MT"
+                        placeholder="Contoh: 7.300,83"
+                        className="font-mono font-bold"
+                        value={pairDsrInputs[idx] ?? ""}
+                        error={rowErrors[idx]}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setPairDsrInputs((prev) =>
+                            prev.map((item, i) => (i === idx ? val : item)),
+                          );
+                          if (rowErrors[idx]) {
+                            setRowErrors((prev) =>
+                              Object.fromEntries(
+                                Object.entries(prev).filter(
+                                  ([key]) => Number(key) !== idx,
+                                ),
+                              ),
+                            );
+                          }
+                          if (errorMessage) {
+                            setErrorMessage(null);
+                          }
+                        }}
+                      />
+                    </div>
+                    <div className="sm:col-span-7">
+                      <DsrDocUploadControl
+                        index={idx}
+                        tugBoat={pair.tugBoat}
+                        barge={pair.barge}
+                        existingDocUrl={pair.finalDsrDocUrl}
+                        existingDocName={pair.finalDsrDocName}
+                        newFile={pairDocDrafts[idx]?.newFile ?? null}
+                        markDeleted={pairDocDrafts[idx]?.markDeleted ?? false}
+                        disabled={isSubmitting}
+                        label="Dokumen DSR (opsional)"
+                        placeholder="Unggah Dokumen DSR (PDF/JPG/PNG)..."
+                        onSelectFile={handleSelectPairFile}
+                        onMarkDelete={handleMarkPairDocDelete}
+                        onUndoDelete={handleUndoPairDocDelete}
+                      />
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="p-2.5 bg-emerald-50/70 border border-emerald-200 rounded-xl space-y-1.5 text-xs">
+              <div className="flex items-center justify-between text-slate-700">
+                <span className="font-medium">
+                  Total Estimasi Tonase Muatan ({resolvedPairs.length} Set):
+                </span>
+                <span className="font-mono font-bold text-slate-900">
+                  {totalEstimatedTonnage.toLocaleString("id-ID", {
+                    maximumFractionDigits: 4,
+                  })}{" "}
+                  MT
+                </span>
+              </div>
+              <div className="pt-1.5 border-t border-emerald-200/80 flex items-center justify-between">
+                <span className="font-semibold text-emerald-950">
+                  Total Final DSR (Otomatis):
+                </span>
+                <span className="font-mono font-bold text-sm text-emerald-800">
+                  {totalPairDsr.toLocaleString("id-ID", {
+                    maximumFractionDigits: 4,
+                  })}{" "}
+                  MT
+                </span>
+              </div>
+            </div>
+          </div>
+        ) : (
+          <Input
+            type="text"
+            required
+            label="Final DSR / Realisasi Tonase (MT)"
+            startIcon={Scale}
+            placeholder="Contoh: 7.300,83"
+            value={finalDsr}
+            onChange={(e) => {
+              setFinalDsr(e.target.value);
+              if (errorMessage) {
+                setErrorMessage(null);
+              }
+            }}
+            helperText={`Total Estimasi Tonase Muatan (Sales): ${totalEstimatedTonnage.toLocaleString("id-ID", { maximumFractionDigits: 4 })} MT`}
+          />
+        )}
 
         {/* Footer Tombol */}
         <div className="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
@@ -166,7 +467,7 @@ const CompleteLoadingForm = ({
             type="submit"
             variant="success"
             leftIcon={CheckCircle2}
-            disabled={hasMissingDocs}
+            disabled={hasMissingDocs || isPairSubmitDisabled}
             isLoading={isSubmitting}>
             Selesai {actionMeta.submitLabel} & Lanjutkan ke Finance
           </Button>
@@ -182,7 +483,9 @@ export const CompleteLoadingModal = ({
   onClose,
   onComplete,
 }: CompleteLoadingModalProps) => {
-  if (!isOpen || !order) {return null;}
+  if (!isOpen || !order) {
+    return null;
+  }
 
   return (
     <CompleteLoadingForm

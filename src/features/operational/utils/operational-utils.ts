@@ -6,7 +6,8 @@ import type {
   RkbmChecklistSectionProps,
 } from "@/types";
 import { OPERATIONAL_DOCUMENTS_CONFIG } from "@/data/operational-data";
-import type { LocationHistoryEntry } from "@/types";
+import { parseFleetPairs } from "@/features/jobs/utils/create-order-modal-utils";
+import type { FleetPairData, LocationHistoryEntry } from "@/types";
 import {
   isCustomsService,
   isFenderMooringService,
@@ -51,10 +52,7 @@ export const getOperationalOrders = (orders: OrderItem[]): OrderItem[] => {
  * Helper: Cek apakah order sudah selesai tahap operasional (Selesai Muat / Siap Ditagihkan / Lunas)
  */
 export const isOperationalCompleted = (order: OrderItem): boolean => {
-  return (
-    order.status === "Selesai Muat" ||
-    isInBillingStage(order.status)
-  );
+  return order.status === "Selesai Muat" || isInBillingStage(order.status);
 };
 
 /**
@@ -99,9 +97,15 @@ export const filterOperationalOrders = (
     const isLoading = isOperationalLoading(order);
     const isCompleted = isOperationalCompleted(order);
 
-    if (activeTab === "pending" && !isPending) {return false;}
-    if (activeTab === "loading" && !isLoading) {return false;}
-    if (activeTab === "completed" && !isCompleted) {return false;}
+    if (activeTab === "pending" && !isPending) {
+      return false;
+    }
+    if (activeTab === "loading" && !isLoading) {
+      return false;
+    }
+    if (activeTab === "completed" && !isCompleted) {
+      return false;
+    }
 
     if (searchQuery.trim()) {
       const query = searchQuery.toLowerCase();
@@ -133,10 +137,6 @@ export const buildChecklistItems = (
     },
     hasLhv: { checked: props.hasLhv, onChange: props.onHasLhvChange },
     hasBo: { checked: props.hasBo, onChange: props.onHasBoChange },
-    hasDsr: {
-      checked: Boolean(props.hasDsr),
-      onChange: (val: boolean) => props.onHasDsrChange?.(val),
-    },
   };
 
   return OPERATIONAL_DOCUMENTS_CONFIG.map((doc) => ({
@@ -154,7 +154,10 @@ export const buildChecklistItems = (
 };
 
 export const OPERATIONAL_DOC_BADGES: Array<{
-  key: keyof Pick<OrderItem, "hasSkab" | "hasSkb" | "hasRoyalty" | "hasLhv" | "hasBo">;
+  key: keyof Pick<
+    OrderItem,
+    "hasSkab" | "hasSkb" | "hasRoyalty" | "hasLhv" | "hasBo"
+  >;
   shortLabel: string;
   title: string;
 }> = [
@@ -369,15 +372,40 @@ export interface OpsDocBadgeItem {
 export const getOpsDocBadges = (order: OrderItem): OpsDocBadgeItem[] => {
   if (isPbmService(order.service)) {
     return [
-      { key: "sof", shortLabel: "SOF", title: "Statement of Fact", ready: Boolean(order.sofDocUrl) },
-      { key: "sp", shortLabel: "SP", title: "Stowage Plan", ready: Boolean(order.staleweightDocUrl) },
-      { key: "dsr", shortLabel: "DSR", title: "Final DSR", ready: Boolean(order.finalDsrDocUrl) },
-      { key: "nd", shortLabel: "ND", title: "No Damage Report", ready: Boolean(order.noDamageDocUrl) },
+      {
+        key: "sof",
+        shortLabel: "SOF",
+        title: "Statement of Fact",
+        ready: Boolean(order.sofDocUrl),
+      },
+      {
+        key: "sp",
+        shortLabel: "SP",
+        title: "Stowage Plan",
+        ready: Boolean(order.staleweightDocUrl),
+      },
+      {
+        key: "dsr",
+        shortLabel: "DSR",
+        title: "Final DSR",
+        ready: Boolean(order.finalDsrDocUrl),
+      },
+      {
+        key: "nd",
+        shortLabel: "ND",
+        title: "No Damage Report",
+        ready: Boolean(order.noDamageDocUrl),
+      },
     ];
   }
   if (isCustomsService(order.service)) {
     const badges: OpsDocBadgeItem[] = [
-      { key: "peb", shortLabel: "PEB", title: "Dokumen PEB", ready: Boolean(order.pebDocUrl) },
+      {
+        key: "peb",
+        shortLabel: "PEB",
+        title: "Dokumen PEB",
+        ready: Boolean(order.pebDocUrl),
+      },
     ];
     if (order.includeCoo) {
       badges.push({
@@ -471,7 +499,7 @@ export const getRequiredOpsDocs = (
         label: "SK RKBM Bongkar",
         ready: Boolean(
           order.rkbmBongkarDocUrl ||
-            (meta.rkbmType === "Bongkar" ? order.rkbmDocUrl : undefined),
+          (meta.rkbmType === "Bongkar" ? order.rkbmDocUrl : undefined),
         ),
       });
     }
@@ -491,9 +519,9 @@ export const getRequiredOpsDocs = (
           "Minimal 1 form (Mooring Report / Job Order / Proof of Service Fender)",
         ready: Boolean(
           order.mooringReportDocUrl ||
-            order.mooringJobOrderDocUrl ||
-            order.fenderDocUrl ||
-            order.mooringDocUrl,
+          order.mooringJobOrderDocUrl ||
+          order.fenderDocUrl ||
+          order.mooringDocUrl,
         ),
       },
     ];
@@ -506,6 +534,84 @@ export const getMissingRequiredDocs = (order: OrderItem): string[] =>
     .filter((doc) => !doc.ready)
     .map((doc) => doc.label);
 
+export const parseIndonesianDecimalInput = (raw: string): number => {
+  const trimmed = raw.trim();
+  if (!trimmed) {
+    return Number.NaN;
+  }
+  const cleanNumber = trimmed.replace(/\./g, "").replace(",", ".");
+  return Number(cleanNumber);
+};
+
+export const formatIndonesianDecimalValue = (value?: number): string => {
+  if (value === undefined || value === null || !Number.isFinite(value)) {
+    return "";
+  }
+  return value.toLocaleString("id-ID", { maximumFractionDigits: 4 });
+};
+
+export const resolveOrderFleetPairs = (order: OrderItem): FleetPairData[] => {
+  if (order.fleetPairs && order.fleetPairs.length > 0) {
+    return order.fleetPairs.map((pair) => ({ ...pair }));
+  }
+  return parseFleetPairs(
+    order.bargeNomination,
+    order.tugBoat,
+    order.estimatedTonnage,
+  )
+    .filter((pair) => pair.tugBoat.trim() || pair.barge.trim())
+    .map((pair) => {
+      const parsedTon = parseIndonesianDecimalInput(pair.tonnage || "");
+      return {
+        barge: pair.barge,
+        tugBoat: pair.tugBoat,
+        tonnage:
+          Number.isFinite(parsedTon) && parsedTon > 0 ? parsedTon : undefined,
+      };
+    });
+};
+
+const DSR_DOC_ALLOWED_ROLES = new Set([
+  "operasional",
+  "sales_ops",
+  "admin",
+  "direktur",
+]);
+
+export interface PairDsrDocSummary {
+  eligible: boolean;
+  totalCount: number;
+  uploadedCount: number;
+  missingCount: number;
+  badgeText: string | null;
+}
+
+export const getOrderPairDsrDocSummary = (
+  order: OrderItem,
+  userRole?: string,
+): PairDsrDocSummary => {
+  const roleAllowed = Boolean(userRole && DSR_DOC_ALLOWED_ROLES.has(userRole));
+  const isPairService =
+    isRkbmService(order.service) ||
+    (isCustomsService(order.service) &&
+      order.customsTransportMode !== "Vessel");
+  const isCompleted = Boolean(order.vesselCompleteDate);
+  const pairs = isPairService ? resolveOrderFleetPairs(order) : [];
+  const totalCount = pairs.length;
+  const uploadedCount = pairs.filter((pair) =>
+    Boolean(pair.finalDsrDocUrl?.trim()),
+  ).length;
+  const missingCount = Math.max(0, totalCount - uploadedCount);
+
+  return {
+    eligible: roleAllowed && isPairService && isCompleted && totalCount > 0,
+    totalCount,
+    uploadedCount,
+    missingCount,
+    badgeText: missingCount > 0 ? `DSR ${uploadedCount}/${totalCount}` : null,
+  };
+};
+
 export const resolveFenderMooringDetection = (params: {
   order: OrderItem;
   fenderFile: File | null;
@@ -516,10 +622,10 @@ export const resolveFenderMooringDetection = (params: {
   const hasFenderDoc = Boolean(fenderFile || order.fenderDocName);
   const hasMooringDoc = Boolean(
     mooringReportFile ||
-      order.mooringReportDocName ||
-      order.mooringDocName ||
-      mooringJobOrderFile ||
-      order.mooringJobOrderDocName,
+    order.mooringReportDocName ||
+    order.mooringDocName ||
+    mooringJobOrderFile ||
+    order.mooringJobOrderDocName,
   );
 
   if (hasFenderDoc && hasMooringDoc) {

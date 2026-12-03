@@ -88,6 +88,7 @@ export const SearchableSelect = forwardRef<
       canAddNew,
       onAddNew,
       addNewLabel = "+ Tambah Data Baru",
+      allowCustomInput = false,
     },
     ref,
   ) => {
@@ -279,6 +280,8 @@ export const SearchableSelect = forwardRef<
         e.preventDefault();
         if (filteredOptions[highlightedIndex]) {
           handleSelect(filteredOptions[highlightedIndex].value);
+        } else if (allowCustomInput && searchTerm.trim()) {
+          handleSelect(searchTerm.trim());
         }
       } else if (e.key === "Escape") {
         e.preventDefault();
@@ -409,7 +412,15 @@ export const SearchableSelect = forwardRef<
                 {filteredOptions.length === 0 ? (
                   <div className="py-5 px-3 text-center text-xs text-slate-400 space-y-2">
                     <p>Tidak ada opsi yang cocok</p>
-                    {(canAddNew || onAddNew) && searchTerm.trim() ? (
+                    {allowCustomInput && searchTerm.trim() ? (
+                      <button
+                        type="button"
+                        onClick={() => handleSelect(searchTerm.trim())}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 rounded-lg cursor-pointer transition-colors shadow-2xs">
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>Gunakan &quot;{searchTerm.trim()}&quot;</span>
+                      </button>
+                    ) : (canAddNew || onAddNew) && searchTerm.trim() ? (
                       <button
                         type="button"
                         onClick={() => {
@@ -465,25 +476,43 @@ export const SearchableSelect = forwardRef<
                 )}
               </div>
 
-              {/* Footer Tambah Data Baru jika diaktifkan */}
-              {(canAddNew || onAddNew) && (
+              {/* Footer Tambah Data Baru atau Pakai Input Bebas jika diaktifkan */}
+              {allowCustomInput &&
+              searchTerm.trim() &&
+              !filteredOptions.some(
+                (o) => o.value.toLowerCase() === searchTerm.trim().toLowerCase(),
+              ) ? (
                 <div className="p-1.5 border-t border-slate-100 bg-slate-50">
                   <button
                     type="button"
-                    onClick={() => {
-                      const val = searchTerm.trim();
-                      setIsOpen(false);
-                      onAddNew?.(val);
-                    }}
-                    className="w-full px-3 py-1.5 text-xs text-red-600 font-semibold hover:bg-red-50 hover:text-red-700 rounded-lg flex items-center justify-center gap-1.5 transition-colors cursor-pointer border border-dashed border-red-200">
+                    onClick={() => handleSelect(searchTerm.trim())}
+                    className="w-full px-3 py-1.5 text-xs text-blue-700 font-semibold hover:bg-blue-50 hover:text-blue-800 rounded-lg flex items-center justify-center gap-1.5 transition-colors cursor-pointer border border-dashed border-blue-200">
                     <Plus className="w-3.5 h-3.5 shrink-0" />
                     <span className="truncate">
-                      {searchTerm.trim()
-                        ? `Tambahkan "${searchTerm.trim()}" ke Master Data`
-                        : addNewLabel}
+                      Gunakan lokasi &quot;{searchTerm.trim()}&quot;
                     </span>
                   </button>
                 </div>
+              ) : (
+                (canAddNew || onAddNew) && (
+                  <div className="p-1.5 border-t border-slate-100 bg-slate-50">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const val = searchTerm.trim();
+                        setIsOpen(false);
+                        onAddNew?.(val);
+                      }}
+                      className="w-full px-3 py-1.5 text-xs text-red-600 font-semibold hover:bg-red-50 hover:text-red-700 rounded-lg flex items-center justify-center gap-1.5 transition-colors cursor-pointer border border-dashed border-red-200">
+                      <Plus className="w-3.5 h-3.5 shrink-0" />
+                      <span className="truncate">
+                        {searchTerm.trim()
+                          ? `Tambahkan "${searchTerm.trim()}" ke Master Data`
+                          : addNewLabel}
+                      </span>
+                    </button>
+                  </div>
+                )
               )}
             </div>,
             document.body,

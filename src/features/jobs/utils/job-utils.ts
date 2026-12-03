@@ -170,11 +170,12 @@ export const buildNewOrder = (
       ? "-"
       : formatArmadaNomination(data.tugBoat, data.bargeNomination);
 
-  // Lookup Kontrak Aktif Ketat Sesuai Customer + Layanan + Lokasi (PBM langsung mengacu ke POL/POD)
+  // Lookup Kontrak Aktif Ketat Sesuai Customer + Layanan + Lokasi + End Customer (PBM langsung mengacu ke POL/POD)
   const contract = getContractRateByCustomerAndService(
     data.customer,
     data.service,
     resolvedKegiatanLokasi,
+    data.endUser,
   );
 
   const autoPrivateMatch = getAutoPrivateJettyMatch(

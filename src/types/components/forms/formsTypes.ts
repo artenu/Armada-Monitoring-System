@@ -89,6 +89,7 @@ export interface SearchableSelectProps {
   canAddNew?: boolean;
   onAddNew?: (newValue: string) => void;
   addNewLabel?: string;
+  allowCustomInput?: boolean;
 }
 
 //////////////////////////////////////////////////////////////////////////

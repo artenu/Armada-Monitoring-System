@@ -35,6 +35,8 @@ export const OrderServiceDetailsSection = ({
     contractInfo,
     autoPrivateJettyMatch,
     pnbpPreview,
+    pnbpLoading,
+    pnbpError,
     setValue,
     handleAddNewMaster,
   } = form;
@@ -50,11 +52,15 @@ export const OrderServiceDetailsSection = ({
         selectedRateType={selectedRateType}
         selectedRkbmType={selectedRkbmType}
         selectedPolJettyType={selectedPolJettyType}
+        selectedActivity={selectedActivity}
         selectedKegiatanLokasi={selectedKegiatanLokasi}
         contractLocations={contractLocations}
         kegiatanLokasiOptions={kegiatanLokasiOptions}
         contractInfo={contractInfo}
         autoPrivateJettyMatch={autoPrivateJettyMatch}
+        pnbpPreview={pnbpPreview}
+        pnbpLoading={pnbpLoading}
+        pnbpError={pnbpError}
         formatMoney={formatMoney}
         setValue={setValue}
         handleAddNewMaster={handleAddNewMaster}
@@ -92,6 +98,8 @@ export const OrderServiceDetailsSection = ({
         contractInfo={contractInfo}
         autoPrivateJettyMatch={autoPrivateJettyMatch}
         pnbpPreview={pnbpPreview}
+        pnbpLoading={pnbpLoading}
+        pnbpError={pnbpError}
         formatMoney={formatMoney}
       />
     );

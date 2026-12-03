@@ -4,6 +4,7 @@ import { OrderSectionCard } from "@/features/jobs/components/atoms/OrderSectionC
 import { ContractSummaryBanner } from "@/features/jobs/components/atoms/ContractSummaryBanner";
 import { JettyTypeField } from "@/features/jobs/components/atoms/JettyTypeField";
 import { RkbmTypeRadioGroup } from "@/features/jobs/components/atoms/RkbmTypeRadioGroup";
+import { PnbpEstimateCard } from "@/features/jobs/components/molecules/service-details/PnbpEstimateCard";
 import type { OrderRkbmDetailCardProps } from "@/types/jobs/jobTypes";
 
 // Lokasi Kegiatan RKBM tidak diinput manual: ditentukan otomatis dari POD/POL yang cocok
@@ -14,8 +15,12 @@ export const RkbmServiceDetailCard = ({
   selectedRateType,
   selectedRkbmType,
   selectedPolJettyType,
+  selectedActivity,
   contractInfo,
   autoPrivateJettyMatch,
+  pnbpPreview,
+  pnbpLoading,
+  pnbpError,
   formatMoney,
 }: OrderRkbmDetailCardProps) => (
   <OrderSectionCard
@@ -32,8 +37,8 @@ export const RkbmServiceDetailCard = ({
         selectedPolJettyType={selectedPolJettyType}
         autoPrivateJettyMatch={autoPrivateJettyMatch}
         colorScheme="amber"
-        privateDesc="Fee PNBP: Rp 0 (FREE)"
-        publicDesc="Fee PNBP: Rp 350.000"
+        privateDesc="PNBP Otomatis Gratis (Rp 0)"
+        publicDesc="PNBP Berbayar (Sesuai Master Tarif PNBP Pelabuhan)"
         publicDescClass="text-amber-800 font-medium"
       />
     )}
@@ -81,5 +86,12 @@ export const RkbmServiceDetailCard = ({
         </div>
       )}
     </div>
+
+    <PnbpEstimateCard
+      quote={pnbpPreview}
+      isLoading={pnbpLoading}
+      isError={pnbpError}
+      activityType={selectedActivity}
+    />
   </OrderSectionCard>
 );
