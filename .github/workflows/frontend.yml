@@ -1,0 +1,130 @@
+# CI/CD Frontend Armada Monitoring System
+#
+# CI  : setiap Pull Request & push ke develop/main -> lint, typecheck, build.
+# CD  : push ke main (merge PR develop -> main) atau tombol "Run workflow" (branch main)
+#       -> hasil build yang sama di-upload via FTPS ke Jakhosting (ams.armada.co.id).
+#
+# Pengaturan di GitHub (Settings -> Secrets and variables -> Actions):
+#   Variables (tab Variables, repository) - tidak rahasia, ikut masuk bundle JS:
+#               VITE_API_URL         contoh https://ams-api.armada.co.id/api/v1
+#               VITE_SUPPORT_CONTACT nomor WhatsApp admin IT (halaman Login)
+#               FTP_PROTOCOL         opsional: ftps (default) | ftp
+#               FTP_PORT             opsional: 21 (default)
+#   Secrets (Settings -> Environments -> production -> Environment secrets):
+#               FTP_SERVER           host FTP cPanel, contoh ftp.armada.co.id
+#               FTP_USERNAME         akun FTP cPanel
+#               FTP_PASSWORD         password akun FTP
+#               FTP_SERVER_DIR       folder document root subdomain, diakhiri "/",
+#                                    contoh ams.armada.co.id/  atau  public_html/ams/
+
+name: Frontend CI/CD
+
+on:
+  pull_request:
+    branches: [develop, main]
+  push:
+    branches: [develop, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: frontend-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  ci:
+    name: Lint, typecheck & build
+    runs-on: ubuntu-latest
+    env:
+      VITE_API_URL: ${{ vars.VITE_API_URL }}
+      VITE_SUPPORT_CONTACT: ${{ vars.VITE_SUPPORT_CONTACT }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Typecheck & build
+        run: npm run build
+
+      - name: Pastikan VITE_API_URL terisi untuk build production
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        run: |
+          if [ -z "$VITE_API_URL" ]; then
+            echo "::error::Repository variable VITE_API_URL belum diisi."
+            exit 1
+          fi
+          grep -rqF "$VITE_API_URL" dist/assets || {
+            echo "::error::VITE_API_URL tidak ditemukan di hasil build."
+            exit 1
+          }
+
+      - name: Simpan hasil build
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
+          include-hidden-files: true # .htaccess (routing SPA di Apache)
+          retention-days: 7
+
+  deploy:
+    name: Deploy ke Jakhosting
+    needs: ci
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: https://ams.armada.co.id
+    concurrency:
+      group: frontend-deploy-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist
+
+      - name: Cek file penting
+        run: |
+          test -f dist/index.html
+          test -f dist/.htaccess
+
+      - name: Upload via FTP
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ secrets.FTP_SERVER }}
+          username: ${{ secrets.FTP_USERNAME }}
+          password: ${{ secrets.FTP_PASSWORD }}
+          server-dir: ${{ secrets.FTP_SERVER_DIR }}
+          protocol: ${{ vars.FTP_PROTOCOL || 'ftps' }}
+          port: ${{ vars.FTP_PORT || 21 }}
+          local-dir: ./dist/
+          # Hanya file yang berubah yang di-upload; file lama hasil deploy sebelumnya
+          # (asset dengan hash lama) dihapus. State disimpan di server:
+          # .ftp-deploy-sync-state.json
+          log-level: standard
+
+      - name: Smoke test situs
+        run: |
+          entry=$(grep -oE 'assets/index-[A-Za-z0-9_-]+\.js' dist/index.html | head -1)
+          echo "Entry build: $entry"
+          for i in 1 2 3 4 5 6; do
+            html=$(curl -fsSL -H 'Cache-Control: no-cache' "https://ams.armada.co.id/?ci=${GITHUB_RUN_ID}" || true)
+            if echo "$html" | grep -qF "$entry"; then
+              echo "OK: ams.armada.co.id sudah menyajikan build terbaru."
+              exit 0
+            fi
+            echo "Belum terlihat build baru (percobaan $i), tunggu 10 detik..."
+            sleep 10
+          done
+          echo "::error::ams.armada.co.id belum menyajikan build ini (cek folder FTP_SERVER_DIR / cache hosting)."
+          exit 1
