@@ -15,6 +15,7 @@ import {
   resolvePbmTieredRate,
 } from "@/data/pricing-data";
 import { uploadOrKeep } from "@/lib/file-storage";
+import { isRkbmService } from "@/data/service-constants";
 import type { OrderFormData } from "../schema/order-schema";
 
 export type { FleetPair, AutoPrivateJettyMatch };
@@ -427,10 +428,10 @@ const buildCustomerTokens = (
 };
 
 /**
- * Deteksi otomatis Jetty Private (PNBP Gratis Rp 0) secara dinamis berdasarkan End Customer & POL/POD:
- * - Jika POL/POD menunjuk ke Jetty Private yang cocok dengan nama/kode/inisial End Customer
- *   (misal CEP ↔ Jetty CEP, ADP ↔ Jetty ADP, atau PT XYZ ↔ Jetty XYZ), otomatis Jetty Private.
- * - Jika tidak cocok (misal Muara Berau / Muara Jawa atau jetty customer lain), kembalikan isAutoPrivate: false.
+ * Deteksi otomatis Jetty Private (PNBP Gratis Rp 0) secara dinamis berdasarkan End Customer & rute:
+ * - Untuk RKBM, pencocokan mengacu ke POD (Pelabuhan Bongkar) agar POL Jetty Private End User
+ *   dengan tujuan pelabuhan umum (mis. PLTU Paiton) tidak mengunci pilihan Jetty Public.
+ * - Untuk layanan lain (PBM), diperiksa berurutan: POL, POD, lalu Lokasi Kegiatan.
  */
 export const getAutoPrivateJettyMatch = (
   endUser?: string,
@@ -438,10 +439,13 @@ export const getAutoPrivateJettyMatch = (
   kegiatanLokasi?: string,
   customerList: MasterItem[] = [],
   pod?: string,
+  service?: string,
 ): AutoPrivateJettyMatch => {
-  // Diperiksa berurutan: POL, POD, lalu Lokasi Kegiatan. Untuk RKBM ADP <-> ADP,
-  // Jetty ADP bisa menjadi POL maupun POD; jetty private pertama yang cocok dipakai.
-  for (const port of [pol, pod, kegiatanLokasi]) {
+  const candidates = isRkbmService(service)
+    ? [pod]
+    : [pol, pod, kegiatanLokasi];
+
+  for (const port of candidates) {
     const candidate = (port || "").trim();
     if (!candidate || candidate === "-") {
       continue;

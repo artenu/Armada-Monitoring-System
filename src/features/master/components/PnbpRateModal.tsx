@@ -71,13 +71,14 @@ export const PnbpRateModal = ({
             Tarif Jasa Barang & Pengawasan STS
           </h4>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Input
               type="number"
               step="any"
               label="Barang Ekspor (Rp / MT)"
               required
               placeholder="1400"
+              helperText="Tarif penuh 100% (mis. 1400). Untuk RKBM otomatis dihitung 50% (700/MT)."
               value={formData.barangEksporPerTon ?? ""}
               onChange={(e) =>
                 onFormChange({
@@ -95,6 +96,7 @@ export const PnbpRateModal = ({
               label="Barang Domestik (Rp / MT)"
               required
               placeholder="700"
+              helperText="Tarif penuh 100% (mis. 700). Untuk RKBM otomatis dihitung 50% (350/MT)."
               value={formData.barangDomestikPerTon ?? ""}
               onChange={(e) =>
                 onFormChange({
@@ -121,6 +123,7 @@ export const PnbpRateModal = ({
               step="any"
               label="Jasa PBM (Rp / MT)"
               placeholder="62.31"
+              helperText="Tarif Jasa PBM 1% (contoh: 62.31 dari 6.231 × 1%)."
               value={formData.pbmPerTon ?? ""}
               onChange={(e) =>
                 onFormChange({

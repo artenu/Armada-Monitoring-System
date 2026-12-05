@@ -6,6 +6,7 @@ export const JettyTypeField = ({
   register,
   selectedPolJettyType,
   autoPrivateJettyMatch,
+  label = "Tipe Jetty Muat (POL)",
   disabled = false,
   colorScheme,
   privateDesc,
@@ -20,7 +21,7 @@ export const JettyTypeField = ({
     <div className={`space-y-2 pt-2 border-t ${borderClass}`}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <label className={`block text-xs font-semibold ${labelClass}`}>
-          Tipe Jetty Muat (POL) <span className="text-red-500">*</span>
+          {label} <span className="text-red-500">*</span>
         </label>
         {autoPrivateJettyMatch.isAutoPrivate && (
           <Badge variant="success" size="sm">

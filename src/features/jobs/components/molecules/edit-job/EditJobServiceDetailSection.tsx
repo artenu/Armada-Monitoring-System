@@ -3,6 +3,7 @@ import { JettyTypeField } from "@/features/jobs/components/atoms/JettyTypeField"
 import { RkbmTypeRadioGroup } from "@/features/jobs/components/atoms/RkbmTypeRadioGroup";
 import { CustomsCooOptionBox } from "@/features/jobs/components/atoms/CustomsCooOptionBox";
 import { CustomsTransportModeField } from "@/features/jobs/components/atoms/CustomsTransportModeField";
+import { PnbpEstimateCard } from "@/features/jobs/components/molecules/service-details/PnbpEstimateCard";
 import { formatIndonesianIntegerInput } from "@/features/jobs/utils/create-order-modal-utils";
 import type { EditJobServiceDetailSectionProps } from "@/types/jobs/jobTypes";
 
@@ -16,7 +17,11 @@ export const EditJobServiceDetailSection = ({
   selectedRateType,
   selectedIncludeCoo,
   selectedPolJettyType,
+  selectedActivity,
   autoPrivateJettyMatch,
+  pnbpPreview = null,
+  pnbpLoading = false,
+  pnbpError = false,
   transportMode,
   register,
   errors,
@@ -60,6 +65,12 @@ export const EditJobServiceDetailSection = ({
           publicDesc="PNBP Berbayar (Sesuai Lokasi Pelabuhan)"
           publicDescClass="text-slate-600 font-medium"
         />
+        <PnbpEstimateCard
+          quote={pnbpPreview}
+          isLoading={pnbpLoading}
+          isError={pnbpError}
+          activityType={selectedActivity}
+        />
       </div>
     )}
 
@@ -97,13 +108,20 @@ export const EditJobServiceDetailSection = ({
         </div>
         <JettyTypeField
           register={register}
+          label="Tipe Jetty Tujuan (POD)"
           selectedPolJettyType={selectedPolJettyType}
           autoPrivateJettyMatch={autoPrivateJettyMatch}
           disabled={!isEditable}
           colorScheme="amber"
-          privateDesc="Fee PNBP: Rp 0 (FREE)"
-          publicDesc="Fee PNBP: Rp 350.000"
+          privateDesc="PNBP Otomatis Gratis (Rp 0)"
+          publicDesc="PNBP Berbayar (Sesuai Master Tarif PNBP Pelabuhan)"
           publicDescClass="text-amber-800 font-medium"
+        />
+        <PnbpEstimateCard
+          quote={pnbpPreview}
+          isLoading={pnbpLoading}
+          isError={pnbpError}
+          activityType={selectedActivity}
         />
       </div>
     )}

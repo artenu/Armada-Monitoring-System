@@ -1,8 +1,8 @@
-import { useState, useEffect, useRef, useMemo, type FormEvent } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { useParams, useNavigate, useLocation } from "react-router-dom";
-import { useAuthStore } from "@/stores/auth-store";
 import { useForm, useWatch, type Resolver } from "react-hook-form";
 import { yupResolver } from "@hookform/resolvers/yup";
+import { useAuthStore } from "@/stores/auth-store";
 import { useOrderStore } from "@/stores/order-store";
 import {
   orderSchema,
@@ -12,7 +12,6 @@ import { loadJobMasterOptions } from "@/data/job-data";
 import { getContractRateByCustomerAndService } from "@/data/pricing-data";
 import {
   isPbmService,
-  isRkbmService,
   isFenderMooringService,
 } from "@/data/service-constants";
 import {
@@ -26,29 +25,24 @@ import {
   resolveOrderRouteAndLocation,
 } from "@/features/jobs/utils/job-utils";
 import { getErrorMessage } from "@/utils/error";
-import type { ReplacementDocEntry } from "@/types/jobs/jobTypes";
-import {
-  usePreloadMasterDataQuery,
-  useQuickAddMasterItemMutation,
-} from "@/features/master/hooks/useMasterQueries";
+import { usePreloadMasterDataQuery } from "@/features/master/hooks/useMasterQueries";
 import { toast } from "@/stores/toast-store";
 import { confirmDialog } from "@/stores/confirm-store";
-import type {
-  MasterResourceKey,
-  MasterFormData,
-  NpwpPreviewData,
-} from "@/types/master/master-data";
-import { uploadFile } from "@/lib/file-storage";
+import { useOrderQuickMasterModal } from "./useOrderQuickMasterModal";
+import { useAutoPrivateJetty } from "./useAutoPrivateJetty";
+import { useEditJobDocs } from "./useEditJobDocs";
+import { useOrderPnbpQuote } from "./useOrderPnbpQuote";
 
+/** Hook utama pengelola halaman Edit & Detail Job Sales. */
 export const useEditJob = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const location = useLocation();
   const { user } = useAuthStore();
-  // Halaman asal untuk tombol "Kembali" (mis. dari Job Operational)
   const fromState = (location.state as { from?: string } | null)?.from;
   const backTo =
     fromState ?? (user?.role === "operasional" ? "/operational" : "/jobs");
+
   const { getOrderById, fetchOrders, updateOrder, sendToOperational } =
     useOrderStore();
 
@@ -61,173 +55,13 @@ export const useEditJob = () => {
     }
   }, [order, fetchOrders]);
 
-  // Data master opsi via TanStack Query
   const { data: preloadedMaster } = usePreloadMasterDataQuery(true);
-  const quickAddMasterMutation = useQuickAddMasterItemMutation();
   const masterOptions = useMemo(
     () => preloadedMaster?.options ?? loadJobMasterOptions(),
     [preloadedMaster],
   );
 
-  // Modal Lengkap Tambah Master Data Langsung dari Dropdown (MOM 24 Nov 2026: Poin 2)
-  const [isQuickMasterOpen, setIsQuickMasterOpen] = useState(false);
-  const [quickMasterResource, setQuickMasterResource] =
-    useState<MasterResourceKey>("customer");
-  const [quickMasterFieldName, setQuickMasterFieldName] =
-    useState<keyof OrderFormData>("customer");
-  const [onMasterCreatedCallback, setOnMasterCreatedCallback] = useState<
-    ((createdName: string) => void) | null
-  >(null);
-  const [previewNpwp, setPreviewNpwp] = useState<NpwpPreviewData | null>(null);
-  const [quickMasterFormData, setQuickMasterFormData] =
-    useState<MasterFormData>({
-      nama: "",
-      subDetail: "",
-      kontak: "",
-      picName: "",
-      npwpDocName: "",
-      npwpDocUrl: "",
-      status: "Aktif",
-    });
-
-  const handleOpenAddNewMaster = (
-    resource: MasterResourceKey,
-    initialName = "",
-    targetField?: keyof OrderFormData,
-    onCreated?: (createdName: string) => void,
-  ) => {
-    setQuickMasterResource(resource);
-    setQuickMasterFieldName(targetField || "customer");
-    setOnMasterCreatedCallback(() => (onCreated ? onCreated : null));
-    setQuickMasterFormData({
-      nama: initialName || "",
-      subDetail: "",
-      kontak: "",
-      picName: "",
-      npwpDocName: "",
-      npwpDocUrl: "",
-      status: "Aktif",
-    });
-    setIsQuickMasterOpen(true);
-  };
-
-  const handleCloseQuickMaster = () => {
-    setIsQuickMasterOpen(false);
-    setOnMasterCreatedCallback(null);
-  };
-
-  const handleSaveQuickMaster = async (e: FormEvent) => {
-    e.preventDefault();
-    if (!quickMasterFormData.nama.trim()) {
-      toast.error("Nama wajib diisi!");
-      return;
-    }
-    try {
-      const createdItem = await quickAddMasterMutation.mutateAsync({
-        resource: quickMasterResource,
-        name: quickMasterFormData.nama.trim(),
-        extra: {
-          subDetail: quickMasterFormData.subDetail.trim() || undefined,
-          kontak: quickMasterFormData.kontak.trim() || undefined,
-          picName: quickMasterFormData.picName.trim() || undefined,
-          npwpDocName: quickMasterFormData.npwpDocName,
-          npwpDocUrl: quickMasterFormData.npwpDocUrl,
-          status: quickMasterFormData.status,
-        },
-      });
-
-      // Update field value atau panggil callback
-      if (onMasterCreatedCallback) {
-        onMasterCreatedCallback(createdItem.nama);
-      } else if (quickMasterFieldName) {
-        setValue(quickMasterFieldName, createdItem.nama, {
-          shouldValidate: true,
-        });
-        if (
-          quickMasterResource === "customer" &&
-          quickMasterFieldName === "customer"
-        ) {
-          setValue("customerPic", createdItem.picName || "", {
-            shouldValidate: Boolean(createdItem.picName),
-          });
-        }
-      }
-
-      setIsQuickMasterOpen(false);
-      setOnMasterCreatedCallback(null);
-    } catch (err) {
-      console.error("Gagal menyimpan data master:", err);
-      toast.error("Gagal menyimpan data master ke server. Silakan coba lagi.");
-    }
-  };
-
-  const handleAddNewMaster = (
-    resource: MasterResourceKey,
-    name: string,
-    targetField?: keyof OrderFormData,
-    onCreated?: (createdName: string) => void,
-  ) => {
-    handleOpenAddNewMaster(resource, name, targetField, onCreated);
-  };
-
-  const initialDocUrl =
-    order?.spDocUrl ||
-    order?.siDocUrl ||
-    order?.rkbmSuratPenunjukanDocUrl ||
-    order?.rkbmSuratPermohonanDocUrl ||
-    order?.rkbmSuratPernyataanDocUrl ||
-    "";
-  const initialDocName =
-    order?.spDocName ||
-    order?.siDocName ||
-    order?.rkbmSuratPenunjukanDocName ||
-    order?.rkbmSuratPermohonanDocName ||
-    order?.rkbmSuratPernyataanDocName ||
-    (initialDocUrl ? "Dokumen_Order.pdf" : "Belum ada berkas terlampir");
-  const [previewUrl, setPreviewUrl] = useState<string>(initialDocUrl);
-  const [previewName, setPreviewName] = useState<string>(initialDocName);
-  // Berkas pengganti yang baru dipilih per slot dokumen (diunggah permanen saat disimpan)
-  const [replacementDocs, setReplacementDocs] = useState<
-    Record<string, ReplacementDocEntry>
-  >({});
-  const objectUrlsRef = useRef<string[]>([]);
-
-  useEffect(() => {
-    const urls = objectUrlsRef.current;
-    return () => {
-      urls.forEach((u) => URL.revokeObjectURL(u));
-    };
-  }, []);
-
-  const handleFileChange = (
-    e: React.ChangeEvent<HTMLInputElement>,
-    docKey = "spDoc",
-  ) => {
-    const file = e.target.files?.[0];
-    if (!file) {
-      return;
-    }
-    const objUrl = URL.createObjectURL(file);
-    objectUrlsRef.current.push(objUrl);
-    setReplacementDocs((prev) => {
-      const prevEntry = prev[docKey];
-      if (prevEntry?.previewUrl.startsWith("blob:")) {
-        URL.revokeObjectURL(prevEntry.previewUrl);
-      }
-      return {
-        ...prev,
-        [docKey]: {
-          file,
-          previewUrl: objUrl,
-          previewName: file.name,
-        },
-      };
-    });
-    if (docKey === "spDoc") {
-      setPreviewName(file.name);
-      setPreviewUrl(objUrl);
-    }
-  };
+  const editDocs = useEditJobDocs(order);
 
   const initialPairs = parseFleetPairs(order?.bargeNomination, order?.tugBoat);
   const initialTug = initialPairs
@@ -239,7 +73,6 @@ export const useEditJob = () => {
     .filter(Boolean)
     .join(", ");
 
-  // Form Management
   const {
     register,
     handleSubmit,
@@ -282,8 +115,13 @@ export const useEditJob = () => {
       : undefined,
   });
 
+  const quickMaster = useOrderQuickMasterModal(setValue);
+
   const selectedCustomer = useWatch({ control, name: "customer" });
   const selectedService = useWatch({ control, name: "service" });
+  const selectedActivity = useWatch({ control, name: "activityType" });
+  const rawTonnage = useWatch({ control, name: "estimatedTonnage" });
+  const selectedShipmentType = useWatch({ control, name: "shipmentType" });
   const selectedRateType = useWatch({ control, name: "rateType" });
   const selectedIncludeCoo = useWatch({ control, name: "includeCoo" });
   const selectedVessel = useWatch({ control, name: "vessel" });
@@ -297,66 +135,20 @@ export const useEditJob = () => {
     name: "customsTransportMode",
   });
   const selectedTugBoat = useWatch({ control, name: "tugBoat" });
-  const selectedBargeNomination = useWatch({
-    control,
-    name: "bargeNomination",
-  });
+  const selectedBargeNomination = useWatch({ control, name: "bargeNomination" });
 
-  const autoPrivateJettyMatch = getAutoPrivateJettyMatch(
-    selectedEndUser ?? order?.endUser,
-    selectedPol ?? order?.pol,
-    selectedKegiatanLokasi ?? order?.kegiatanLokasi,
-    masterOptions.customerList,
-    selectedPod ?? order?.pod,
-  );
-
-  const prevEditJettyKeyRef = useRef<string | null>(null);
-
-  useEffect(() => {
-    if (!isEditable) {
-      return;
-    }
-    const hasJettyField =
-      isPbmService(selectedService) || isRkbmService(selectedService);
-    if (!hasJettyField) {
-      return;
-    }
-
-    const currEndUser = selectedEndUser ?? order?.endUser ?? "";
-    const currPol = selectedPol ?? order?.pol ?? "";
-    const currPod = selectedPod ?? order?.pod ?? "";
-    const currLok = selectedKegiatanLokasi ?? order?.kegiatanLokasi ?? "";
-    const triggerKey = `${currEndUser}|${currPol}|${currPod}|${currLok}`;
-    const triggerChanged =
-      prevEditJettyKeyRef.current !== null &&
-      prevEditJettyKeyRef.current !== triggerKey;
-    prevEditJettyKeyRef.current = triggerKey;
-
-    if (autoPrivateJettyMatch.isAutoPrivate) {
-      if (selectedPolJettyType !== "Private") {
-        setValue("polJettyType", "Private", { shouldValidate: true });
-      }
-      return;
-    }
-
-    if (triggerChanged && selectedPolJettyType !== "Public") {
-      setValue("polJettyType", "Public", { shouldValidate: true });
-    }
-  }, [
-    isEditable,
-    selectedService,
-    selectedEndUser,
-    selectedPol,
-    selectedPod,
-    selectedKegiatanLokasi,
-    order?.endUser,
-    order?.pol,
-    order?.pod,
-    order?.kegiatanLokasi,
-    autoPrivateJettyMatch.isAutoPrivate,
+  const { autoPrivateJettyMatch } = useAutoPrivateJetty({
+    enabled: isEditable,
+    defaultPublicWhenEmpty: false,
+    selectedService: selectedService ?? order?.service,
+    selectedEndUser: selectedEndUser ?? order?.endUser,
+    selectedPol: selectedPol ?? order?.pol,
+    selectedPod: selectedPod ?? order?.pod,
+    selectedKegiatanLokasi: selectedKegiatanLokasi ?? order?.kegiatanLokasi,
     selectedPolJettyType,
+    customerList: masterOptions.customerList,
     setValue,
-  ]);
+  });
 
   const endUserOptions = useMemo(
     () =>
@@ -398,6 +190,25 @@ export const useEditJob = () => {
     selectedKegiatanLokasi,
     order?.kegiatanLokasi,
   ]);
+
+  const { pnbpPreview, pnbpLoading, pnbpError } = useOrderPnbpQuote({
+    selectedService: selectedService ?? order?.service,
+    selectedActivity: selectedActivity ?? order?.activityType,
+    rawTonnage:
+      rawTonnage ??
+      (order?.estimatedTonnage
+        ? new Intl.NumberFormat("id-ID").format(order.estimatedTonnage)
+        : undefined),
+    selectedPod: selectedPod ?? order?.pod,
+    selectedPol: selectedPol ?? order?.pol,
+    contractLocation: resolvedContractLocation,
+    selectedKegiatanLokasi: selectedKegiatanLokasi ?? order?.kegiatanLokasi,
+    selectedCustomer: selectedCustomer ?? order?.customer,
+    selectedEndUser: selectedEndUser ?? order?.endUser,
+    isAutoPrivate: autoPrivateJettyMatch.isAutoPrivate,
+    selectedPolJettyType: selectedPolJettyType ?? order?.polJettyType,
+    selectedShipmentType: selectedShipmentType ?? order?.shipmentType,
+  });
 
   const contractInfo = useMemo(() => {
     void masterOptions;
@@ -459,15 +270,12 @@ export const useEditJob = () => {
   ]);
 
   const handleCustomerChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    const custName = e.target.value;
-    const pic = findCustomerPic(custName, masterOptions.customerList);
+    const pic = findCustomerPic(e.target.value, masterOptions.customerList);
     setValue("customerPic", pic, {
       shouldDirty: true,
       shouldTouch: true,
       shouldValidate: Boolean(pic),
     });
-
-    // End Customer tidak di-auto-fill dari kontrak; reset agar user memilih ulang End Customer yang sesuai
     setValue("endUser", "", { shouldDirty: true, shouldValidate: false });
   };
 
@@ -476,36 +284,8 @@ export const useEditJob = () => {
       return;
     }
 
-    // Unggah berkas pengganti sesuai tab/slot dokumen yang diganti user (Bugfix #3)
-    const uploadedDocFields: Record<string, string> = {};
-    for (const [docKey, entry] of Object.entries(replacementDocs)) {
-      const uploadedUrl = await uploadFile(entry.file);
-      if (docKey === "penunjukan") {
-        uploadedDocFields.rkbmSuratPenunjukanDocName = entry.previewName;
-        uploadedDocFields.rkbmSuratPenunjukanDocUrl = uploadedUrl;
-      } else if (docKey === "permohonan") {
-        uploadedDocFields.rkbmSuratPermohonanDocName = entry.previewName;
-        uploadedDocFields.rkbmSuratPermohonanDocUrl = uploadedUrl;
-      } else if (docKey === "pernyataan") {
-        uploadedDocFields.rkbmSuratPernyataanDocName = entry.previewName;
-        uploadedDocFields.rkbmSuratPernyataanDocUrl = uploadedUrl;
-      } else if (docKey === "rkbmMuat") {
-        uploadedDocFields.rkbmMuatDocName = entry.previewName;
-        uploadedDocFields.rkbmMuatDocUrl = uploadedUrl;
-        uploadedDocFields.rkbmDocName = entry.previewName;
-        uploadedDocFields.rkbmDocUrl = uploadedUrl;
-      } else if (docKey === "rkbmBongkar") {
-        uploadedDocFields.rkbmBongkarDocName = entry.previewName;
-        uploadedDocFields.rkbmBongkarDocUrl = uploadedUrl;
-      } else {
-        uploadedDocFields.spDocName = entry.previewName;
-        uploadedDocFields.spDocUrl = uploadedUrl;
-        uploadedDocFields.siDocName = entry.previewName;
-        uploadedDocFields.siDocUrl = uploadedUrl;
-      }
-    }
-
     try {
+      const uploadedDocFields = await editDocs.uploadReplacementDocs();
       const {
         isFenderMooring,
         isCustoms,
@@ -527,8 +307,8 @@ export const useEditJob = () => {
         resolvedKegiatanLokasi,
         masterOptions.customerList,
         data.pod,
+        data.service,
       );
-
       const matchedSubmitContract = getContractRateByCustomerAndService(
         data.customer,
         data.service,
@@ -565,7 +345,6 @@ export const useEditJob = () => {
         chargeUnit: data.chargeUnit || order.chargeUnit || "/MT",
         customerPic: data.customerPic,
         notes: data.notes,
-        // --- Teruskan data adaptif layanan ---
         polJettyType: (autoMatchSubmit.isAutoPrivate
           ? "Private"
           : data.polJettyType || "Private") as "Private" | "Public",
@@ -605,17 +384,18 @@ export const useEditJob = () => {
       message: `Kirim order ${order.id} ke tim Operasional?`,
       confirmLabel: "Ya, Kirim",
     });
-    if (ok) {
-      try {
-        await sendToOperational(order.id);
-        toast.success(`Order ${order.id} dikirim ke tim Operasional.`);
-        navigate("/jobs");
-      } catch (err) {
-        console.error("Gagal mengirim order:", err);
-        toast.error(
-          getErrorMessage(err, "Gagal mengirim order ke Operasional."),
-        );
-      }
+    if (!ok) {
+      return;
+    }
+    try {
+      await sendToOperational(order.id);
+      toast.success(`Order ${order.id} dikirim ke tim Operasional.`);
+      navigate("/jobs");
+    } catch (err) {
+      console.error("Gagal mengirim order:", err);
+      toast.error(
+        getErrorMessage(err, "Gagal mengirim order ke Operasional."),
+      );
     }
   };
 
@@ -625,10 +405,10 @@ export const useEditJob = () => {
     isEditable,
     navigate,
     backTo,
-    previewUrl,
-    previewName,
-    replacementDocs,
-    handleFileChange,
+    previewUrl: editDocs.previewUrl,
+    previewName: editDocs.previewName,
+    replacementDocs: editDocs.replacementDocs,
+    handleFileChange: editDocs.handleFileChange,
     masterOptions,
     register,
     control,
@@ -638,6 +418,7 @@ export const useEditJob = () => {
     handleFormSubmit,
     handleSendOps,
     selectedService,
+    selectedActivity,
     selectedRateType,
     selectedIncludeCoo,
     selectedVessel,
@@ -646,21 +427,15 @@ export const useEditJob = () => {
     selectedBargeNomination,
     selectedPolJettyType,
     autoPrivateJettyMatch,
+    pnbpPreview,
+    pnbpLoading,
+    pnbpError,
     endUserOptions,
     contractInfo,
     setValue,
     clearErrors,
     handleCustomerChange,
-    handleAddNewMaster,
-    // Quick Master Modal
-    isQuickMasterOpen,
-    quickMasterResource,
-    quickMasterFormData,
-    setQuickMasterFormData,
-    handleSaveQuickMaster,
-    handleCloseQuickMaster,
-    previewNpwp,
-    setPreviewNpwp,
+    ...quickMaster,
   };
 };
 

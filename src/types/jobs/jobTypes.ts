@@ -319,6 +319,7 @@ export interface JettyTypeFieldProps {
   register: UseFormRegister<OrderFormData>;
   selectedPolJettyType?: string;
   autoPrivateJettyMatch: AutoPrivateJettyMatch;
+  label?: string;
   disabled?: boolean;
   colorScheme: "amber" | "emerald";
   privateDesc: string;
@@ -481,7 +482,11 @@ export interface EditJobServiceDetailSectionProps {
   selectedRateType?: string;
   selectedIncludeCoo?: boolean;
   selectedPolJettyType?: string;
+  selectedActivity?: string;
   autoPrivateJettyMatch: AutoPrivateJettyMatch;
+  pnbpPreview?: PnbpQuoteResponse | null;
+  pnbpLoading?: boolean;
+  pnbpError?: boolean;
   transportMode: "Tongkang" | "Vessel";
   register: UseFormRegister<OrderFormData>;
   errors: FieldErrors<OrderFormData>;
