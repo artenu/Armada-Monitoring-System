@@ -508,6 +508,7 @@ export const useEditJob = () => {
     try {
       const {
         isFenderMooring,
+        isCustoms,
         resolvedPol,
         resolvedPod,
         resolvedDropPoint,
@@ -544,7 +545,9 @@ export const useEditJob = () => {
         shipmentType: data.shipmentType,
         customer: data.customer,
         endUser: data.endUser,
-        activityType: data.activityType as "Ekspor" | "Domestik" | "Impor",
+        activityType: isCustoms
+          ? undefined
+          : (data.activityType as "Ekspor" | "Domestik" | "Impor"),
         service: data.service,
         rkbmType: (data.rkbmType || order.rkbmType || "Muat / Bongkar") as
           | "Muat / Bongkar"

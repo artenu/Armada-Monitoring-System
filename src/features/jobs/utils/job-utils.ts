@@ -149,6 +149,7 @@ export const buildNewOrder = (
 ): OrderItem => {
   const {
     isFenderMooring,
+    isCustoms,
     resolvedPol,
     resolvedPod,
     resolvedDropPoint,
@@ -219,10 +220,9 @@ export const buildNewOrder = (
     shipmentType: data.shipmentType || "Batu Bara",
     customer: data.customer,
     endUser: data.endUser || "-",
-    activityType: (data.activityType || "Domestik") as
-      | "Ekspor"
-      | "Domestik"
-      | "Impor",
+    activityType: isCustoms
+      ? undefined
+      : ((data.activityType || "Domestik") as "Ekspor" | "Domestik" | "Impor"),
     service: data.service,
     rkbmType: (data.rkbmType || "Muat / Bongkar") as
       | "Muat / Bongkar"
