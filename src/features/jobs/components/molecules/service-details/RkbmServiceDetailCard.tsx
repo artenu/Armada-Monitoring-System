@@ -34,6 +34,7 @@ export const RkbmServiceDetailCard = ({
     {selectedRkbmType !== "Bongkar" && (
       <JettyTypeField
         register={register}
+        label="Tipe Jetty Tujuan (POD)"
         selectedPolJettyType={selectedPolJettyType}
         autoPrivateJettyMatch={autoPrivateJettyMatch}
         colorScheme="amber"

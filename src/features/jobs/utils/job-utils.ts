@@ -1,8 +1,16 @@
-import type { OrderItem, JobStats, CreateOrderModalFiles } from "@/types";
+import type {
+  OrderItem,
+  OrderStatus,
+  JobStats,
+  CreateOrderModalFiles,
+} from "@/types";
+import type { DashboardMetrics } from "@/types/dashboard/dashboardTypes";
 import { nextSequentialId } from "@/utils/id";
 import { getContractRateByCustomerAndService } from "@/data/pricing-data";
 import { readMasterStore } from "@/data/master-storage";
 import {
+  getServiceCategory,
+  type ServiceCategory,
   isFenderMooringService,
   isPbmService,
   isRkbmService,
@@ -22,6 +30,64 @@ export const computeJobStats = (orders: OrderItem[]): JobStats => {
       (o) => o.status === "Proses Muat" || o.status === "Operational",
     ).length,
     completed: orders.filter((o) => o.status === "Lunas").length,
+  };
+};
+
+const DASHBOARD_COMPLETED_STATUSES = new Set<OrderStatus>([
+  "Selesai Muat",
+  "Siap Ditagihkan",
+  "Menunggu Pembayaran",
+  "Terkirim",
+  "Diterima",
+  "Lunas",
+]);
+
+const INVOICED_STATUSES = new Set<OrderStatus>([
+  "Menunggu Pembayaran",
+  "Terkirim",
+  "Diterima",
+  "Lunas",
+]);
+
+/**
+ * Hitung ringkasan metrik dashboard dari daftar order (sebaran layanan, progres, dan finansial).
+ */
+export const computeDashboardMetrics = (
+  orders: OrderItem[],
+): DashboardMetrics => {
+  const countByCategory = (category: ServiceCategory) =>
+    orders.filter((o) => getServiceCategory(o.service) === category).length;
+
+  const completedCount = orders.filter((o) =>
+    DASHBOARD_COMPLETED_STATUSES.has(o.status),
+  ).length;
+
+  const invoicedOrders = orders.filter(
+    (o) => Boolean(o.invoiceNo) || INVOICED_STATUSES.has(o.status),
+  );
+  const totalInvoicedAmount = invoicedOrders.reduce(
+    (acc, o) => acc + (o.totalInvoice || 0),
+    0,
+  );
+
+  const paidOrders = orders.filter((o) => o.status === "Lunas");
+  const totalPaidAmount = paidOrders.reduce(
+    (acc, o) => acc + (o.totalInvoice || 0),
+    0,
+  );
+
+  return {
+    totalOrders: orders.length,
+    pbmCount: countByCategory("pbm"),
+    rkbmCount: countByCategory("rkbm"),
+    fenderMooringCount: countByCategory("fender"),
+    customsCount: countByCategory("customs"),
+    completedCount,
+    activeCount: orders.length - completedCount,
+    invoicedCount: invoicedOrders.length,
+    totalInvoicedAmount,
+    paidCount: paidOrders.length,
+    totalPaidAmount,
   };
 };
 
@@ -185,9 +251,10 @@ export const buildNewOrder = (
     data.kegiatanLokasi,
     readMasterStore().customer || [],
     data.pod,
+    data.service,
   );
   const resolvedPolJettyType = (
-    autoPrivateMatch.isAutoPrivate ? "Private" : data.polJettyType || "Private"
+    autoPrivateMatch.isAutoPrivate ? "Private" : data.polJettyType || "Public"
   ) as "Private" | "Public";
 
   const isSpot = data.rateType === "Spot";

@@ -2,13 +2,12 @@ import { useState, useEffect, useMemo } from "react";
 import { useOrderStore } from "@/stores/order-store";
 import { toast } from "@/stores/toast-store";
 import { confirmDialog } from "@/stores/confirm-store";
+import { getErrorMessage } from "@/utils/error";
 import type { OrderFormData } from "../schema/order-schema";
 import type { CreateOrderModalFiles } from "@/types";
 import { computeJobStats, filterJobs, buildNewOrder } from "../utils/job-utils";
 
-const getErrorMessage = (err: unknown, fallback: string) =>
-  err instanceof Error && err.message ? err.message : fallback;
-
+/** Mengelola daftar Job Sales, pencarian, KPI ringkas, dan aksi CRUD order. */
 export const useJobs = () => {
   const { orders, fetchOrders, addOrder, deleteOrder, sendToOperational } =
     useOrderStore();
@@ -20,16 +19,13 @@ export const useJobs = () => {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
 
-  // Statistik 4 Kartu KPI
   const stats = useMemo(() => computeJobStats(orders), [orders]);
 
-  // Data Terfilter Pencarian
   const filteredOrders = useMemo(
     () => filterJobs(orders, searchQuery),
     [orders, searchQuery],
   );
 
-  // Handler Hapus Draft Order
   const handleDeleteOrder = async (orderId: string) => {
     const isConfirm = await confirmDialog({
       title: "Hapus Draft Order",
@@ -51,7 +47,6 @@ export const useJobs = () => {
     }
   };
 
-  // Handler Kirim ke Operasional
   const handleSendToOperational = async (orderId: string) => {
     const isConfirm = await confirmDialog({
       title: "Kirim ke Tim Operasional",
@@ -76,7 +71,6 @@ export const useJobs = () => {
     }
   };
 
-  // Handler Simpan Order Baru
   const handleSaveOrder = async (
     data: OrderFormData,
     files: CreateOrderModalFiles,
