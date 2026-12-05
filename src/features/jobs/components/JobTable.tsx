@@ -11,6 +11,7 @@ import {
   TD,
   EmptyState,
 } from "@/components/ui";
+import { isCustomsService } from "@/data/service-constants";
 import type { JobTableProps } from "@/types";
 
 export const JobTable = ({
@@ -43,6 +44,16 @@ export const JobTable = ({
           ) : (
             orders.map((order) => {
               const isDraft = order.status === "Draft Sales";
+              const isCustoms = isCustomsService(order.service);
+              const routeLabel =
+                isCustoms && order.dropPoint === "Via Tongkang"
+                  ? ""
+                  : order.dropPoint;
+              const activityLabel =
+                !isCustoms && order.activityType
+                  ? ` (${order.activityType})`
+                  : "";
+              const routeSubtitle = `${routeLabel || ""}${activityLabel}`.trim();
 
               return (
                 <TR key={order.id}>
@@ -79,9 +90,11 @@ export const JobTable = ({
                     <Badge variant="neutral" size="sm">
                       {order.service}
                     </Badge>
-                    <span className="text-[10.5px] text-slate-500 block mt-1">
-                      {order.dropPoint} ({order.activityType})
-                    </span>
+                    {routeSubtitle && (
+                      <span className="text-[10.5px] text-slate-500 block mt-1">
+                        {routeSubtitle}
+                      </span>
+                    )}
                   </TD>
 
                   {/* Tonase */}
