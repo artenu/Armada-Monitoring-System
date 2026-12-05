@@ -463,3 +463,15 @@ export interface TrackingHeaderAndFiltersProps {
   completedCount: number;
   availableLocations: string[];
 }
+
+export interface LocationTrailBadgesProps {
+  orderId: string;
+  prefixKey: string;
+  entries: LocationHistoryEntry[];
+}
+
+export interface TrackingOrderRowProps {
+  order: OrderItem;
+  canUpdatePosition: boolean;
+  onSelectOrder: (order: OrderItem) => void;
+}
