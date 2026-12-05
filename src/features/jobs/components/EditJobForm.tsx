@@ -31,6 +31,7 @@ export const EditJobForm = ({ state }: { state: UseEditJobReturn }) => {
     errors,
     handleFormSubmit,
     selectedService,
+    selectedActivity,
     selectedRateType,
     selectedIncludeCoo,
     selectedVessel,
@@ -39,6 +40,9 @@ export const EditJobForm = ({ state }: { state: UseEditJobReturn }) => {
     selectedBargeNomination,
     selectedPolJettyType,
     autoPrivateJettyMatch,
+    pnbpPreview,
+    pnbpLoading,
+    pnbpError,
     endUserOptions,
     setValue,
     clearErrors,
@@ -230,7 +234,11 @@ export const EditJobForm = ({ state }: { state: UseEditJobReturn }) => {
           selectedRateType={selectedRateType}
           selectedIncludeCoo={selectedIncludeCoo}
           selectedPolJettyType={selectedPolJettyType}
+          selectedActivity={selectedActivity}
           autoPrivateJettyMatch={autoPrivateJettyMatch}
+          pnbpPreview={pnbpPreview}
+          pnbpLoading={pnbpLoading}
+          pnbpError={pnbpError}
           transportMode={transportMode}
           register={register}
           errors={errors}
