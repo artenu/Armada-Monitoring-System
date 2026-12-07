@@ -363,13 +363,27 @@ const normalizeWords = (text?: string): string[] =>
     .split(/\s+/)
     .filter((w) => w && !LEGAL_COMPANY_PREFIXES.has(w));
 
-const buildCustomerTokens = (
+const PRIVATE_JETTY_OWNERS: ReadonlyArray<{
+  code: string;
+  customerKeywords: string[];
+}> = [
+  {
+    code: "CEP",
+    customerKeywords: ["CEP", "CRISTIAN EKA PRATAMA", "CAHAYA ENERGI"],
+  },
+  {
+    code: "ADP",
+    customerKeywords: ["ADP", "ALFARA DELTA PERSADA", "ALFARA"],
+  },
+];
+
+const resolvePrivateJettyOwner = (
   endUser?: string,
   customerList: MasterItem[] = [],
-): { tokens: string[]; displayLabel: string } => {
+) => {
   const rawEnd = (endUser || "").trim();
   if (!rawEnd) {
-    return { tokens: [], displayLabel: "" };
+    return undefined;
   }
 
   const normalizedEnd = rawEnd.toLowerCase();
@@ -380,58 +394,33 @@ const buildCustomerTokens = (
       c.namaLengkap?.trim().toLowerCase() === normalizedEnd,
   );
 
-  const sources = [
+  const normalizedSources = [
     rawEnd,
     matchedCustomer?.kode || "",
     matchedCustomer?.nama || "",
     matchedCustomer?.namaLengkap || "",
-  ].filter(Boolean);
+  ]
+    .map((s) => normalizeWords(s).join(" "))
+    .filter(Boolean);
 
-  const tokenSet = new Set<string>();
-  for (const src of sources) {
-    const words = normalizeWords(src);
-    if (words.length === 0) {
-      continue;
-    }
-    const joined = words.join(" ");
-    if (joined.length >= 2) {
-      tokenSet.add(joined);
-    }
-    if (words.length >= 2) {
-      const initials = words.map((w) => w[0]).join("");
-      if (initials.length >= 2) {
-        tokenSet.add(initials);
-      }
-    }
-    for (const w of words) {
-      if (w.length >= 3) {
-        tokenSet.add(w);
-      }
-    }
-  }
+  const matchedKode = matchedCustomer?.kode?.trim().toUpperCase();
 
-  const upperSources = sources.join(" ").toUpperCase();
-  if (upperSources.includes("CAHAYA ENERGI")) {
-    tokenSet.add("CEP");
-  }
-  if (
-    upperSources.includes("ALFARA DELTA") ||
-    upperSources.includes("ALFARA")
-  ) {
-    tokenSet.add("ADP");
-  }
-
-  return {
-    tokens: Array.from(tokenSet),
-    displayLabel: matchedCustomer?.kode || rawEnd,
-  };
+  return PRIVATE_JETTY_OWNERS.find(
+    (owner) =>
+      matchedKode === owner.code ||
+      normalizedSources.some((src) =>
+        owner.customerKeywords.some(
+          (kw) => src === kw || new RegExp(`\\b${kw}\\b`).test(src),
+        ),
+      ),
+  );
 };
 
 /**
- * Deteksi otomatis Jetty Private (PNBP Gratis Rp 0) secara dinamis berdasarkan End Customer & rute:
- * - Untuk RKBM, pencocokan mengacu ke POD (Pelabuhan Bongkar) agar POL Jetty Private End User
- *   dengan tujuan pelabuhan umum (mis. PLTU Paiton) tidak mengunci pilihan Jetty Public.
- * - Untuk layanan lain (PBM), diperiksa berurutan: POL, POD, lalu Lokasi Kegiatan.
+ * Deteksi otomatis Jetty Private (PNBP Gratis Rp 0) khusus untuk pemilik jetty terdaftar:
+ * - End Customer CEP <-> Jetty CEP
+ * - End Customer ADP <-> Jetty ADP
+ * Untuk RKBM, pencocokan mengacu ke POD; layanan lain memeriksa POL, POD, lalu Lokasi Kegiatan.
  */
 export const getAutoPrivateJettyMatch = (
   endUser?: string,
@@ -441,6 +430,11 @@ export const getAutoPrivateJettyMatch = (
   pod?: string,
   service?: string,
 ): AutoPrivateJettyMatch => {
+  const owner = resolvePrivateJettyOwner(endUser, customerList);
+  if (!owner) {
+    return { isAutoPrivate: false };
+  }
+
   const candidates = isRkbmService(service)
     ? [pod]
     : [pol, pod, kegiatanLokasi];
@@ -450,7 +444,7 @@ export const getAutoPrivateJettyMatch = (
     if (!candidate || candidate === "-") {
       continue;
     }
-    const match = matchPrivateJettyPort(endUser, candidate, customerList);
+    const match = matchPrivateJettyPort(owner.code, candidate);
     if (match.isAutoPrivate) {
       return match;
     }
@@ -458,34 +452,16 @@ export const getAutoPrivateJettyMatch = (
   return { isAutoPrivate: false };
 };
 
-/** Cocokkan satu nama pelabuhan/jetty dengan End User (nama, kode, atau inisial customer) */
+/** Cocokkan nama pelabuhan/jetty dengan kode pemilik jetty private yang diizinkan (CEP / ADP). */
 const matchPrivateJettyPort = (
-  endUser: string | undefined,
+  ownerCode: string,
   primaryPort: string,
-  customerList: MasterItem[],
 ): AutoPrivateJettyMatch => {
   const upperPort = primaryPort.toUpperCase();
-  const isPublicExplicit =
-    upperPort.includes("PUBLIC") || upperPort.includes("UMUM");
-  if (isPublicExplicit) {
+  if (upperPort.includes("PUBLIC") || upperPort.includes("UMUM")) {
     return { isAutoPrivate: false };
   }
-
-  const isJettyPort = upperPort.includes("JETTY");
-  if (!isJettyPort) {
-    return { isAutoPrivate: false };
-  }
-
-  if (upperPort.includes("PRIVATE")) {
-    return {
-      isAutoPrivate: true,
-      entityLabel: (endUser || "").trim() || "End Customer",
-      jettyLabel: primaryPort,
-    };
-  }
-
-  const { tokens, displayLabel } = buildCustomerTokens(endUser, customerList);
-  if (tokens.length === 0) {
+  if (!upperPort.includes("JETTY")) {
     return { isAutoPrivate: false };
   }
 
@@ -495,20 +471,13 @@ const matchPrivateJettyPort = (
     return { isAutoPrivate: false };
   }
 
-  const matched = tokens.some((token) => {
-    if (portJoined === token) {
-      return true;
-    }
-    const regex = new RegExp(
-      `\\b${token.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`,
-    );
-    return regex.test(portJoined);
-  });
-
-  if (matched) {
+  if (
+    portJoined === ownerCode ||
+    new RegExp(`\\b${ownerCode}\\b`).test(portJoined)
+  ) {
     return {
       isAutoPrivate: true,
-      entityLabel: displayLabel,
+      entityLabel: ownerCode,
       jettyLabel: primaryPort,
     };
   }
