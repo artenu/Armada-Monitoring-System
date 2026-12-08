@@ -24,13 +24,18 @@ export const RkbmFleetSection = ({
   agentOptions,
   mooringPic,
   onMooringPicChange,
+  onAddNewAgent,
 }: RkbmFleetSectionProps) => {
   const isPbm = isPbmService(order.service);
   const isCustoms = isCustomsService(order.service);
   const isFenderMooring = isFenderMooringService(order.service);
   const fleetPairs =
     fromFleetPairData(order.fleetPairs) ??
-    parseFleetPairs(order.bargeNomination, order.tugBoat, order.estimatedTonnage);
+    parseFleetPairs(
+      order.bargeNomination,
+      order.tugBoat,
+      order.estimatedTonnage,
+    );
   const firstFleetPair = fleetPairs[0];
   const hasMultiplePairs = fleetPairs.length > 1;
 
@@ -166,6 +171,9 @@ export const RkbmFleetSection = ({
               value={agent}
               onChange={(e) => onAgentChange(e.target.value)}
               options={agentOptions}
+              canAddNew={Boolean(onAddNewAgent)}
+              addNewLabel="+ Tambah Agen Kapal Baru"
+              onAddNew={onAddNewAgent}
             />
             <Input
               label="Kontak Agen Kapal"
