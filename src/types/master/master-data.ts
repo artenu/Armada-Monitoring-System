@@ -1,4 +1,4 @@
-import type { Dispatch, FormEvent, SetStateAction, SubmitEvent } from "react";
+import type { Dispatch, SetStateAction, SubmitEvent } from "react";
 import type { LucideIcon } from "lucide-react";
 import type {
   CustomerContractRate,
@@ -201,7 +201,7 @@ export interface MasterItemModalProps {
   currentConfig: MasterConfig;
   formData: MasterFormData;
   onFormDataChange: Dispatch<SetStateAction<MasterFormData>>;
-  onSave: (e: FormEvent) => void;
+  onSave: (e: SubmitEvent) => void;
   onClose: () => void;
   onPreviewNpwp: (data: NpwpPreviewData) => void;
   isSaving?: boolean;
