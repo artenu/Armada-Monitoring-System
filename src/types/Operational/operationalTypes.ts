@@ -279,6 +279,7 @@ export interface RkbmFleetSectionProps {
   agentOptions: Array<{ label: string; value: string }>;
   mooringPic?: string;
   onMooringPicChange?: (val: string) => void;
+  onAddNewAgent?: (initialName: string) => void;
 }
 
 export interface FleetPositionDraftRow {

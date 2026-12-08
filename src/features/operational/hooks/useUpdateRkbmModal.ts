@@ -13,6 +13,9 @@ import {
   determineFenderMooringType,
   isInBillingStage,
 } from "../utils/operational-utils";
+import { useQuickAddMasterItemMutation } from "@/features/master/hooks/useMasterQueries";
+import { toast } from "@/stores/toast-store";
+import type { MasterFormData } from "@/types/master/master-data";
 
 export const useUpdateRkbmModal = ({
   order,
@@ -41,6 +44,60 @@ export const useUpdateRkbmModal = ({
   );
   const [agentPhone, setAgentPhone] = useState<string>(order.agentPhone || "");
   const [mooringPic, setMooringPic] = useState<string>(order.mooringPic || "");
+
+  const quickAddMasterMutation = useQuickAddMasterItemMutation();
+  const [isQuickAgentOpen, setIsQuickAgentOpen] = useState(false);
+  const [quickAgentFormData, setQuickAgentFormData] = useState<MasterFormData>({
+    nama: "",
+    subDetail: "",
+    kontak: "",
+    picName: "",
+    npwpDocName: "",
+    npwpDocUrl: "",
+    status: "Aktif",
+  });
+
+  const handleOpenAddAgent = (initialName = "") => {
+    setQuickAgentFormData({
+      nama: initialName.trim(),
+      subDetail: "",
+      kontak: "",
+      picName: "",
+      npwpDocName: "",
+      npwpDocUrl: "",
+      status: "Aktif",
+    });
+    setIsQuickAgentOpen(true);
+  };
+
+  const handleCloseQuickAgent = () => setIsQuickAgentOpen(false);
+
+  const handleSaveQuickAgent = async (e: SubmitEvent) => {
+    e.preventDefault();
+    if (!quickAgentFormData.nama.trim()) {
+      toast.error("Nama agen kapal wajib diisi!");
+      return;
+    }
+    try {
+      const created = await quickAddMasterMutation.mutateAsync({
+        resource: "agen",
+        name: quickAgentFormData.nama.trim(),
+        extra: {
+          subDetail: quickAgentFormData.subDetail.trim() || undefined,
+          status: quickAgentFormData.status,
+        },
+      });
+      setAgentList(getMasterAgentList());
+      setAgent(created.nama);
+      setIsQuickAgentOpen(false);
+      toast.success(
+        `Agen "${created.nama}" berhasil ditambahkan ke Master Data.`,
+      );
+    } catch (err) {
+      console.error("Gagal menyimpan agen kapal:", err);
+      toast.error("Gagal menyimpan agen kapal ke server. Silakan coba lagi.");
+    }
+  };
 
   // Logika adaptif berdasarkan pilihan Sales
   const showMuat =
@@ -448,6 +505,13 @@ export const useUpdateRkbmModal = ({
     setMooringJobOrderFile,
     mooringPic,
     setMooringPic,
+    isQuickAgentOpen,
+    quickAgentFormData,
+    setQuickAgentFormData,
+    handleOpenAddAgent,
+    handleCloseQuickAgent,
+    handleSaveQuickAgent,
+    isSavingQuickAgent: quickAddMasterMutation.isPending,
   };
 };
 
