@@ -77,9 +77,11 @@ export interface OperationalOrderFields {
   cooDocName?: string;
   cooDocUrl?: string;
 
-  // Dokumen PNBP - RKBM (opsional, diunggah saat Selesai Muat/Bongkar)
-  pnbpDocName?: string;
-  pnbpDocUrl?: string;
+  // Dokumen PNBP - RKBM (opsional, diunggah dari Update Ops)
+  pnbpBarangDocName?: string;
+  pnbpBarangDocUrl?: string;
+  pnbpPbmDocName?: string;
+  pnbpPbmDocUrl?: string;
 
   // Berkas lama (opsional transisi)
   skabFileName?: string;
@@ -122,18 +124,11 @@ export interface CompleteOperationFailure {
   fieldErrors?: ApiFieldError[];
 }
 
-/** Data tambahan Selesai Muat/Bongkar (RKBM: dokumen PNBP) */
-export interface CompleteOperationExtras {
-  pnbpDocUrl?: string;
-  pnbpDocName?: string;
-}
-
 export type CompleteOperationHandler = (
   orderId: string,
   completeDate: string,
   finalDsr?: number,
   fleetPairs?: CompleteOperationFleetPairInput[],
-  extras?: CompleteOperationExtras,
 ) =>
   | Promise<boolean | string | CompleteOperationFailure>
   | boolean
@@ -225,6 +220,12 @@ export interface OperationalUpdatePayload {
   npeDocUrl?: string;
   cooDocName?: string;
   cooDocUrl?: string;
+
+  // Dokumen PNBP - RKBM (opsional)
+  pnbpBarangDocName?: string;
+  pnbpBarangDocUrl?: string;
+  pnbpPbmDocName?: string;
+  pnbpPbmDocUrl?: string;
 
   skabFileName?: string;
   skabFileUrl?: string;
@@ -408,6 +409,15 @@ export interface OperationalFinanceTriggerSectionProps {
   setMooringReportFile: (f: File | null) => void;
   mooringJobOrderFile: File | null;
   setMooringJobOrderFile: (f: File | null) => void;
+}
+
+export interface RkbmPnbpDocsSectionProps {
+  order: OrderItem;
+  sectionNumber: number;
+  pnbpBarangFile: File | null;
+  setPnbpBarangFile: (f: File | null) => void;
+  pnbpPbmFile: File | null;
+  setPnbpPbmFile: (f: File | null) => void;
 }
 
 export type RkbmPhaseFilter = "all" | "in_progress" | "completed";

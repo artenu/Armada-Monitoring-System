@@ -21,9 +21,6 @@ export interface CompleteOperationPayload {
   finalDsr?: number;
   isBongkar?: boolean;
   fleetPairs?: CompleteOperationFleetPairPayload[];
-  /** Dokumen PNBP (RKBM), hasil POST /files */
-  pnbpDocUrl?: string;
-  pnbpDocName?: string;
 }
 
 export const operationalService = {
