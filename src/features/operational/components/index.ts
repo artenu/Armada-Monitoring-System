@@ -6,4 +6,5 @@ export * from "./OperationalTable";
 export * from "./RkbmFleetSection";
 export * from "./RkbmSchedule";
 export * from "./RkbmChecklistSection";
+export * from "./RkbmPnbpDocsSection";
 export * from "./OperationalFinanceTriggerSection";

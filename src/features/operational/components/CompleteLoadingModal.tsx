@@ -1,7 +1,7 @@
 import { useState, type SubmitEvent } from "react";
 import { CheckCircle2, Scale, AlertCircle } from "lucide-react";
 import { Modal, Button } from "@/components/ui";
-import { DateInput, FileUpload, Input } from "@/components/forms";
+import { DateInput, Input } from "@/components/forms";
 import {
   isCustomsService,
   isFenderMooringService,
@@ -18,7 +18,6 @@ import {
 import type {
   CompleteLoadingFormProps,
   CompleteLoadingModalProps,
-  CompleteOperationExtras,
   CompleteOperationFleetPairInput,
 } from "@/types/Operational/operationalTypes";
 import { DsrDocUploadControl } from "./molecules/DsrDocUploadControl";
@@ -72,7 +71,6 @@ const CompleteLoadingForm = ({
   const [pairDocDrafts, setPairDocDrafts] = useState<PairDocDraft[]>(() =>
     resolvedPairs.map(() => ({ newFile: null, markDeleted: false })),
   );
-  const [pnbpFile, setPnbpFile] = useState<File | null>(null);
   const [rowErrors, setRowErrors] = useState<Record<number, string>>({});
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -110,17 +108,6 @@ const CompleteLoadingForm = ({
   const isPairSubmitDisabled =
     showPairInputs &&
     (!allPairRowsValid || (!isDsrOptional && totalPairDsr <= 0));
-
-  /** Unggah dokumen PNBP (RKBM) bila ada berkas baru */
-  const uploadPnbpExtras = async (): Promise<CompleteOperationExtras> => {
-    if (!isRkbm || !pnbpFile) {
-      return {};
-    }
-    return {
-      pnbpDocUrl: await uploadFile(pnbpFile),
-      pnbpDocName: pnbpFile.name,
-    };
-  };
 
   const handleSelectPairFile = (idx: number, file: File | null) => {
     setPairDocDrafts((prev) =>
@@ -255,21 +242,17 @@ const CompleteLoadingForm = ({
             }),
           );
 
-        const extras = await uploadPnbpExtras();
         const result = await onComplete(
           order.id,
           completeDate,
           hasAnyPairDsr ? totalPairDsr : undefined,
           fleetPairsPayload,
-          extras,
         );
         handleCompleteResponse(result);
       } catch (err) {
-        console.error("Gagal mengunggah dokumen DSR / PNBP:", err);
+        console.error("Gagal mengunggah dokumen DSR:", err);
         setErrorMessage(
-          isRkbm
-            ? "Gagal mengunggah dokumen DSR / PNBP. Pastikan format PDF/JPG/PNG dan coba lagi."
-            : "Gagal mengunggah dokumen DSR. Pastikan format PDF/JPG/PNG dan coba lagi.",
+          "Gagal mengunggah dokumen DSR. Pastikan format PDF/JPG/PNG dan coba lagi.",
         );
       } finally {
         setIsSubmitting(false);
@@ -296,20 +279,12 @@ const CompleteLoadingForm = ({
     setErrorMessage(null);
     setIsSubmitting(true);
     try {
-      const extras = await uploadPnbpExtras();
       const result = await onComplete(
         order.id,
         completeDate,
         isEmptyOptionalDsr ? undefined : parsedDsr,
-        undefined,
-        extras,
       );
       handleCompleteResponse(result);
-    } catch (err) {
-      console.error("Gagal mengunggah dokumen PNBP:", err);
-      setErrorMessage(
-        "Gagal mengunggah dokumen PNBP. Pastikan format PDF/JPG/PNG dan coba lagi.",
-      );
     } finally {
       setIsSubmitting(false);
     }
@@ -515,26 +490,6 @@ const CompleteLoadingForm = ({
               }
             }}
             helperText={`Total Estimasi Tonase Muatan (Sales): ${totalEstimatedTonnage.toLocaleString("id-ID", { maximumFractionDigits: 4 })} MT`}
-          />
-        )}
-
-        {/* Dokumen PNBP (khusus RKBM) */}
-        {isRkbm && (
-          <FileUpload
-            label="Dokumen PNBP (opsional)"
-            file={pnbpFile}
-            existingFileName={order.pnbpDocName}
-            existingFileUrl={order.pnbpDocUrl}
-            previewTitle="Dokumen PNBP"
-            placeholder="Unggah Dokumen PNBP (PDF/JPG/PNG)..."
-            showClear={Boolean(pnbpFile)}
-            disabled={isSubmitting}
-            onFileChange={(file) => {
-              setPnbpFile(file);
-              if (errorMessage) {
-                setErrorMessage(null);
-              }
-            }}
           />
         )}
 

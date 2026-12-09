@@ -195,6 +195,9 @@ export const useUpdateRkbmModal = ({
   const [pebFile, setPebFile] = useState<File | null>(null);
   const [npeFile, setNpeFile] = useState<File | null>(null);
   const [cooFile, setCooFile] = useState<File | null>(null);
+  // Dokumen PNBP RKBM (opsional)
+  const [pnbpBarangFile, setPnbpBarangFile] = useState<File | null>(null);
+  const [pnbpPbmFile, setPnbpPbmFile] = useState<File | null>(null);
 
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -245,6 +248,8 @@ export const useUpdateRkbmModal = ({
       | "peb"
       | "npe"
       | "coo"
+      | "pnbpBarang"
+      | "pnbpPbm"
       | "skabDoc"
       | "skbDoc"
       | "royaltyDoc"
@@ -266,6 +271,8 @@ export const useUpdateRkbmModal = ({
         peb,
         npe,
         coo,
+        pnbpBarang,
+        pnbpPbm,
         skabDoc,
         skbDoc,
         royaltyDoc,
@@ -305,6 +312,12 @@ export const useUpdateRkbmModal = ({
         uploadOrKeep(npeFile, order.npeDocName, order.npeDocUrl),
         uploadOrKeep(cooFile, order.cooDocName, order.cooDocUrl),
         uploadOrKeep(
+          pnbpBarangFile,
+          order.pnbpBarangDocName,
+          order.pnbpBarangDocUrl,
+        ),
+        uploadOrKeep(pnbpPbmFile, order.pnbpPbmDocName, order.pnbpPbmDocUrl),
+        uploadOrKeep(
           docFiles.hasSkab ?? null,
           order.skabFileName,
           order.skabFileUrl,
@@ -339,6 +352,8 @@ export const useUpdateRkbmModal = ({
         peb,
         npe,
         coo,
+        pnbpBarang,
+        pnbpPbm,
         skabDoc,
         skbDoc,
         royaltyDoc,
@@ -413,6 +428,12 @@ export const useUpdateRkbmModal = ({
         npeDocUrl: docs.npe.url,
         cooDocName: docs.coo.name,
         cooDocUrl: docs.coo.url,
+
+        // Dokumen PNBP RKBM (opsional)
+        pnbpBarangDocName: docs.pnbpBarang.name,
+        pnbpBarangDocUrl: docs.pnbpBarang.url,
+        pnbpPbmDocName: docs.pnbpPbm.name,
+        pnbpPbmDocUrl: docs.pnbpPbm.url,
 
         // Checklist Dokumen Opsional RKBM
         skabFileName: docs.skabDoc.name,
@@ -506,6 +527,10 @@ export const useUpdateRkbmModal = ({
     setNpeFile,
     cooFile,
     setCooFile,
+    pnbpBarangFile,
+    setPnbpBarangFile,
+    pnbpPbmFile,
+    setPnbpPbmFile,
     handleSubmit,
     agentOptions,
     mooringReportFile,

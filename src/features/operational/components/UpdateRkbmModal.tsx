@@ -4,6 +4,7 @@ import { useUpdateRkbmModal } from "../hooks/useUpdateRkbmModal";
 import { RkbmFleetSection } from "./RkbmFleetSection";
 import { RkbmScheduleSection } from "./RkbmSchedule";
 import { RkbmChecklistSection } from "./RkbmChecklistSection";
+import { RkbmPnbpDocsSection } from "./RkbmPnbpDocsSection";
 import { OperationalFinanceTriggerSection } from "./OperationalFinanceTriggerSection";
 import { isRkbmService } from "@/data/service-constants";
 import type { UpdateRkbmFormProps, UpdateRkbmModalProps } from "@/types";
@@ -12,6 +13,7 @@ import { MASTER_CONFIGS } from "@/data/master-configs";
 
 const UpdateRkbmForm = ({ order, onClose, onSave }: UpdateRkbmFormProps) => {
   const form = useUpdateRkbmModal({ order, onClose, onSave });
+  const isRkbm = isRkbmService(order.service);
   return (
     <>
       <Modal
@@ -66,7 +68,7 @@ const UpdateRkbmForm = ({ order, onClose, onSave }: UpdateRkbmFormProps) => {
           />
 
           {/* SEKSI 3: CHECKLIST DOKUMEN OPERASIONAL - HANYA UNTUK LAYANAN RKBM (MOM 23 & 24 Nov) */}
-          {isRkbmService(order.service) && (
+          {isRkbm && (
             <RkbmChecklistSection
               hasSkab={form.hasSkab}
               onHasSkabChange={form.setHasSkab}
@@ -97,10 +99,22 @@ const UpdateRkbmForm = ({ order, onClose, onSave }: UpdateRkbmFormProps) => {
             />
           )}
 
-          {/* SEKSI 3/4: DOKUMEN KESIAPAN PENAGIHAN (FINANCE TRIGGER) */}
+          {/* SEKSI 4: DOKUMEN PNBP - HANYA RKBM (opsional, bukan trigger finance) */}
+          {isRkbm && (
+            <RkbmPnbpDocsSection
+              order={order}
+              sectionNumber={4}
+              pnbpBarangFile={form.pnbpBarangFile}
+              setPnbpBarangFile={form.setPnbpBarangFile}
+              pnbpPbmFile={form.pnbpPbmFile}
+              setPnbpPbmFile={form.setPnbpPbmFile}
+            />
+          )}
+
+          {/* SEKSI 3/5: DOKUMEN KESIAPAN PENAGIHAN (FINANCE TRIGGER) */}
           <OperationalFinanceTriggerSection
             order={order}
-            sectionNumber={isRkbmService(order.service) ? 4 : 3}
+            sectionNumber={isRkbm ? 5 : 3}
             rkbmMuatFile={form.rkbmMuatFile}
             setRkbmMuatFile={form.setRkbmMuatFile}
             rkbmBongkarFile={form.rkbmBongkarFile}
