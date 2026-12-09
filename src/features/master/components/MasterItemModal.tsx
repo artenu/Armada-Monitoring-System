@@ -33,7 +33,8 @@ export const MasterItemModal = ({
           ? `Edit ${currentConfig.label}`
           : `Tambah ${currentConfig.label}`
       }
-      maxWidth="md">
+      maxWidth="md"
+    >
       <form noValidate onSubmit={onSave} className="p-5 space-y-4">
         {saveError && (
           <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-xs font-medium text-red-700">
@@ -123,7 +124,8 @@ export const MasterItemModal = ({
                   docName: formData.npwpDocName,
                   docUrl: formData.npwpDocUrl || "/sample-sp.pdf",
                 })
-              }>
+              }
+            >
               Pratinjau NPWP dalam Modal
             </Button>
           </div>
@@ -167,7 +169,8 @@ export const MasterItemModal = ({
             variant="outline"
             type="button"
             disabled={isSaving}
-            onClick={onClose}>
+            onClick={onClose}
+          >
             Batal
           </Button>
           <Button variant="primary" type="submit" isLoading={isSaving}>

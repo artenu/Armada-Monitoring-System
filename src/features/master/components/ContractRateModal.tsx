@@ -41,18 +41,20 @@ export const ContractRateModal = ({
   const isRkbm = Boolean(contractForm.service?.includes("RKBM"));
   const isFenderMooring = Boolean(
     contractForm.service?.includes("FENDER") ||
-      contractForm.service?.includes("MOORING"),
+    contractForm.service?.includes("MOORING"),
   );
   const isCustoms = Boolean(
     contractForm.service?.includes("KEPABEANAN") ||
-      contractForm.service?.includes("COO"),
+    contractForm.service?.includes("COO"),
   );
   const schemeTone = isPbm ? "pbm" : isRkbm ? "rkbm" : "customs";
   const selectedCurrency = contractForm.currency;
   const exchangeRate = contractForm.usdExchangeRate ?? DEFAULT_USD_IDR_RATE;
 
   const customerOptions = customers.map((c) => ({
-    label: c.namaLengkap ? `${c.nama} - ${c.namaLengkap} (${c.kode})` : `${c.nama} (${c.kode})`,
+    label: c.namaLengkap
+      ? `${c.nama} - ${c.namaLengkap} (${c.kode})`
+      : `${c.nama} (${c.kode})`,
     value: c.nama,
   }));
 
@@ -71,7 +73,8 @@ export const ContractRateModal = ({
           ? "Edit Tarif Kontrak Customer"
           : "Tambah Tarif Kontrak Baru"
       }
-      maxWidth="2xl">
+      maxWidth="2xl"
+    >
       <form noValidate onSubmit={onSave} className="p-5 space-y-4 text-xs">
         {saveError && (
           <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-xs font-medium text-red-700">
@@ -236,12 +239,13 @@ export const ContractRateModal = ({
           </div>
         ) : (
           <div
-            className={`p-3 border rounded-xl space-y-3 ${CONTRACT_SCHEME_TONE_CLASSES[schemeTone]}`}>
+            className={`p-3 border rounded-xl space-y-3 ${CONTRACT_SCHEME_TONE_CLASSES[schemeTone]}`}
+          >
             {isPbm && locationRates.some((lr) => lr.pbmCargoTiered?.enabled) ? (
               <div className="p-2.5 bg-white border border-emerald-200 rounded-xl text-[11px] text-emerald-900">
-                <strong>Skema Tarif Bertingkat Geared aktif:</strong>{" "}
-                Kegiatan <strong>Internasional (Ekspor/Impor)</strong> otomatis
-                memakai mata uang <strong>USD ($/MT)</strong> dan kegiatan{" "}
+                <strong>Skema Tarif Bertingkat Geared aktif:</strong> Kegiatan{" "}
+                <strong>Internasional (Ekspor/Impor)</strong> otomatis memakai
+                mata uang <strong>USD ($/MT)</strong> dan kegiatan{" "}
                 <strong>Domestik</strong> otomatis memakai{" "}
                 <strong>Rupiah (Rp/MT)</strong> berdasarkan volume kargo.
               </div>
@@ -293,7 +297,8 @@ export const ContractRateModal = ({
                       nextLoc,
                     ],
                   });
-                }}>
+                }}
+              >
                 Tambah Lokasi
               </Button>
             </div>
@@ -352,7 +357,8 @@ export const ContractRateModal = ({
             variant="outline"
             type="button"
             disabled={isSaving}
-            onClick={onClose}>
+            onClick={onClose}
+          >
             Batal
           </Button>
           <Button variant="primary" type="submit" isLoading={isSaving}>

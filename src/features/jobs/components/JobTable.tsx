@@ -10,9 +10,23 @@ import {
   TH,
   TD,
   EmptyState,
+  SortableTH,
+  TablePagination,
+  RowNumberTH,
+  RowNumberTD,
 } from "@/components/ui";
 import { isCustomsService } from "@/data/service-constants";
-import type { JobTableProps } from "@/types";
+import type { JobTableProps, OrderItem } from "@/types";
+import { useTableControls, type SortValue } from "@/hooks/useTableControls";
+
+const JOB_SORTERS = {
+  id: (o) => o.id,
+  vessel: (o) => o.vessel,
+  customer: (o) => o.customer,
+  service: (o) => o.service,
+  tonnage: (o) => o.finalDsr ?? o.estimatedTonnage,
+  status: (o) => o.status,
+} satisfies Record<string, (o: OrderItem) => SortValue>;
 
 export const JobTable = ({
   orders,
@@ -20,17 +34,31 @@ export const JobTable = ({
   onEdit,
   onDelete,
 }: JobTableProps) => {
+  const table = useTableControls(orders, { sorters: JOB_SORTERS });
   return (
-    <TableCard>
+    <TableCard footer={<TablePagination controls={table} itemLabel="order" />}>
       <Table>
         <THead>
           <tr>
-            <TH>No. Job & Armada</TH>
-            <TH>Mother Vessel</TH>
-            <TH>Customer / End User</TH>
-            <TH>Layanan & Rute</TH>
-            <TH>Tonase (DSR)</TH>
-            <TH>Status</TH>
+            <RowNumberTH />
+            <SortableTH sortKey="id" controls={table}>
+              No. Job & Armada
+            </SortableTH>
+            <SortableTH sortKey="vessel" controls={table}>
+              Mother Vessel
+            </SortableTH>
+            <SortableTH sortKey="customer" controls={table}>
+              Customer
+            </SortableTH>
+            <SortableTH sortKey="service" controls={table}>
+              Layanan & Rute
+            </SortableTH>
+            <SortableTH sortKey="tonnage" controls={table}>
+              Tonase (DSR)
+            </SortableTH>
+            <SortableTH sortKey="status" controls={table}>
+              Status
+            </SortableTH>
             <TH className="text-center">Aksi</TH>
           </tr>
         </THead>
@@ -39,10 +67,10 @@ export const JobTable = ({
             <EmptyState
               message="Tidak ada order yang cocok dengan pencarian Anda."
               icon={Ship}
-              colSpan={7}
+              colSpan={8}
             />
           ) : (
-            orders.map((order) => {
+            table.pageRows.map((order, index) => {
               const isDraft = order.status === "Draft Sales";
               const isCustoms = isCustomsService(order.service);
               const routeLabel =
@@ -53,10 +81,12 @@ export const JobTable = ({
                 !isCustoms && order.activityType
                   ? ` (${order.activityType})`
                   : "";
-              const routeSubtitle = `${routeLabel || ""}${activityLabel}`.trim();
+              const routeSubtitle =
+                `${routeLabel || ""}${activityLabel}`.trim();
 
               return (
                 <TR key={order.id}>
+                  <RowNumberTD value={table.startIndex + index + 1} />
                   {/* No. Job & Armada */}
                   <TD>
                     <span className="font-mono font-bold text-red-600 block">

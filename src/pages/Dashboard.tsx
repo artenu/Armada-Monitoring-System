@@ -1,7 +1,7 @@
 import { useDashboardMetrics } from "@/features/jobs/hooks/useDashboardMetrics";
 import { DashboardKpiCards } from "@/features/dashboard/components/DashboardKpiCards";
-import { DashboardOrdersTable } from "@/features/dashboard/components/DashboardOrdersTable";
-import { RkbmLocationTrackingCard } from "@/features/operational/components/RkbmLocationTrackingCard";
+import { MonitoringOrdersTable } from "@/features/dashboard/components/MonitoringOrdersTable";
+import { RkbmLocationTrackingCard } from "@/features/location-tracking/components";
 
 export const DashboardPage = () => {
   const { metrics, orders, lastSyncedAt, refreshOrders } = useDashboardMetrics();
@@ -23,7 +23,7 @@ export const DashboardPage = () => {
       <DashboardKpiCards metrics={metrics} />
 
       {/* Tabel Live Monitoring Armada */}
-      <DashboardOrdersTable orders={orders} />
+      <MonitoringOrdersTable orders={orders} />
 
       {/* Log Tracking Lokasi RKBM (MOM 25 Nov Poin 7) */}
       <RkbmLocationTrackingCard

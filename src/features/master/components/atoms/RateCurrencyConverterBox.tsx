@@ -63,7 +63,8 @@ export const RateCurrencyConverterBox = ({
             onClick={onRefreshLiveRate}
             disabled={isLoadingLiveRate}
             title="Sinkronkan kurs USD -> IDR real-time saat ini"
-            className="px-2 py-1 text-[10.5px]">
+            className="px-2 py-1 text-[10.5px]"
+          >
             <RefreshCw
               className={`w-3 h-3 ${
                 isLoadingLiveRate
@@ -89,7 +90,8 @@ export const RateCurrencyConverterBox = ({
             return (
               <div
                 key={entry.label}
-                className="px-2.5 py-1.5 rounded-md bg-white border border-slate-200/80 flex flex-col">
+                className="px-2.5 py-1.5 rounded-md bg-white border border-slate-200/80 flex flex-col"
+              >
                 <span className="text-[10px] text-slate-500 font-medium">
                   {entry.label} ({sourceText})
                 </span>

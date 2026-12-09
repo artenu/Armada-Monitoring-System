@@ -121,6 +121,8 @@ const UpdateRkbmForm = ({ order, onClose, onSave }: UpdateRkbmFormProps) => {
             setNoDamageFile={form.setNoDamageFile}
             pebFile={form.pebFile}
             setPebFile={form.setPebFile}
+            npeFile={form.npeFile}
+            setNpeFile={form.setNpeFile}
             cooFile={form.cooFile}
             setCooFile={form.setCooFile}
           />

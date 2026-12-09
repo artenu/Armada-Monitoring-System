@@ -2,7 +2,7 @@ import { MapPin, Scale, Activity } from "lucide-react";
 import { DateInput, Input } from "@/components/forms";
 import { OperationalSectionCard } from "@/features/operational/components/atoms/OperationalSectionCard";
 import { resolveOperationalActionMeta } from "@/features/operational/utils/operational-utils";
-import { getPairPositionHistories } from "@/features/operational/utils/location-tracking-utils";
+import { getPairPositionHistories } from "@/features/location-tracking/utils/location-tracking-utils";
 import type { RkbmScheduleSectionProps } from "@/types";
 import {
   isPbmService,
@@ -57,7 +57,7 @@ export const RkbmScheduleSection = ({
         <div className="space-y-3">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <DateInput
-              label="ETA POL (Loading)"
+              label="POL (Loading)"
               value={etaPol}
               onChange={(e) => onEtaPolChange(e.target.value)}
             />
@@ -84,7 +84,8 @@ export const RkbmScheduleSection = ({
               </span>
             </div>
             <span className="text-[11px] text-blue-700 font-medium">
-              Update lokasi dilakukan melalui halaman Dashboard atau Tracking Lokasi.
+              Update lokasi dilakukan melalui halaman Dashboard atau Tracking
+              Lokasi.
             </span>
           </div>
         </div>
@@ -97,9 +98,7 @@ export const RkbmScheduleSection = ({
           }`}>
           <DateInput
             label={
-              isPbm
-                ? "Mulai Commenced (Komen Slot)"
-                : "Tanggal Mulai Commenced"
+              isPbm ? "Mulai Commenced (Komen Slot)" : "Tanggal Mulai Commenced"
             }
             value={commencedDate}
             onChange={(e) => onCommencedDateChange?.(e.target.value)}
@@ -131,7 +130,9 @@ export const RkbmScheduleSection = ({
                 </span>
                 <div className="space-y-1.5">
                   {pairHistories.map((group) => (
-                    <div key={`sched-hist-${group.index}`} className="space-y-1">
+                    <div
+                      key={`sched-hist-${group.index}`}
+                      className="space-y-1">
                       <span className="text-[11px] font-bold text-blue-900 block">
                         {group.label}
                       </span>
@@ -202,7 +203,8 @@ export const RkbmScheduleSection = ({
           <div>
             <span className="font-bold">Final DSR (MT):</span>{" "}
             <span className="text-[11px] block text-amber-700">
-              Diinput pada modal {resolveOperationalActionMeta(order).modalTitle}
+              Diinput pada modal{" "}
+              {resolveOperationalActionMeta(order).modalTitle}
             </span>
             {order.finalDsr ? (
               <span className="mt-1 inline-block font-mono font-bold text-amber-800 bg-white px-2 py-0.5 rounded border border-amber-300">

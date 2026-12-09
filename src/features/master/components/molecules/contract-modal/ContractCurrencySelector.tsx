@@ -10,7 +10,8 @@ export const ContractCurrencySelector = ({
     <div className="flex flex-wrap items-center justify-between gap-2">
       <div>
         <span className="font-bold text-slate-900 block text-xs">
-          Mata Uang Tarif Kontrak (Wajib) <span className="text-red-500">*</span>
+          Mata Uang Tarif Kontrak (Wajib){" "}
+          <span className="text-red-500">*</span>
         </span>
         <span className="text-[10.5px] text-slate-500 block">
           Pilih validasi mata uang Rupiah (IDR) atau Dollar (USD) untuk mengisi
@@ -22,14 +23,16 @@ export const ContractCurrencySelector = ({
           type="button"
           size="sm"
           variant={selectedCurrency === "IDR" ? "success" : "outline"}
-          onClick={() => onSelectCurrency("IDR")}>
+          onClick={() => onSelectCurrency("IDR")}
+        >
           Rp Rupiah (IDR)
         </Button>
         <Button
           type="button"
           size="sm"
           variant={selectedCurrency === "USD" ? "primary" : "outline"}
-          onClick={() => onSelectCurrency("USD")}>
+          onClick={() => onSelectCurrency("USD")}
+        >
           $ Dollar (USD)
         </Button>
       </div>

@@ -22,7 +22,7 @@ export const MasterHeader = ({
       </div>
       <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
         {isPnbpTab
-          ? "Kelola tarif resmi PNBP STS ekspor, domestik, dan pengawasan 1% berdasarkan pelabuhan (KSOP)."
+          ? "Kelola tarif resmi PNBP STS ekspor, domestik, pengawasan bongkar muat, dan jasa PBM berdasarkan pelabuhan (KSOP)."
           : isTarifTab
             ? "Kelola tarif jasa PBM per ton, biaya dokumen RKBM (Muat/Bongkar), dan jasa kepabeanan per customer."
             : "Kelola referensi armada kapal, customer, kontak PIC, agen, dan jetty bongkar muat."}
