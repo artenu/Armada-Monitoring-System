@@ -10,9 +10,28 @@ import {
   EmptyState,
   Badge,
   Button,
+  SortableTH,
+  TablePagination,
+  RowNumberTH,
+  RowNumberTD,
 } from "@/components/ui";
 import type { UserTableProps } from "@/types/users/user";
+import {
+  dateSortValue,
+  useTableControls,
+  type SortValue,
+} from "@/hooks/useTableControls";
 import { USER_ROLE_BADGE_MAP, getUserInitials } from "../utils/user-utils";
+
+type UserRow = UserTableProps["users"][number];
+
+const USER_SORTERS = {
+  name: (u) => u.name,
+  role: (u) => u.role,
+  department: (u) => u.department,
+  status: (u) => u.status,
+  lastLogin: (u) => dateSortValue(u.lastLogin),
+} satisfies Record<string, (u: UserRow) => SortValue>;
 
 export const UserTable = ({
   users,
@@ -20,17 +39,20 @@ export const UserTable = ({
   onDelete,
   onToggleStatus,
 }: UserTableProps) => {
+  const table = useTableControls(users, { sorters: USER_SORTERS });
   return (
-    <TableCard>
+    <TableCard
+      footer={<TablePagination controls={table} itemLabel="pengguna" />}>
       <Table>
         <THead>
           <tr>
-            <TH>Nama & Email</TH>
-            <TH>Peran (Role)</TH>
-            <TH>Departemen / Divisi</TH>
+            <RowNumberTH />
+            <SortableTH sortKey="name" controls={table}>Nama & Email</SortableTH>
+            <SortableTH sortKey="role" controls={table}>Peran (Role)</SortableTH>
+            <SortableTH sortKey="department" controls={table}>Departemen / Divisi</SortableTH>
             <TH>Kontak HP</TH>
-            <TH>Status</TH>
-            <TH>Terakhir Login</TH>
+            <SortableTH sortKey="status" controls={table}>Status</SortableTH>
+            <SortableTH sortKey="lastLogin" controls={table}>Terakhir Login</SortableTH>
             <TH className="text-center">Aksi</TH>
           </tr>
         </THead>
@@ -39,16 +61,17 @@ export const UserTable = ({
             <EmptyState
               message="Tidak ada data pengguna yang sesuai dengan filter."
               icon={Users}
-              colSpan={7}
+              colSpan={8}
             />
           ) : (
-            users.map((u) => {
+            table.pageRows.map((u, index) => {
               const isUserActive = u.status === "Aktif";
               const initials = getUserInitials(u.name);
               const roleBadge = USER_ROLE_BADGE_MAP[u.role];
 
               return (
                 <TR key={u.id}>
+                  <RowNumberTD value={table.startIndex + index + 1} />
                   {/* Nama & Email */}
                   <TD>
                     <div className="flex items-center gap-3">

@@ -193,6 +193,7 @@ export const useUpdateRkbmModal = ({
   const [noDamageFile, setNoDamageFile] = useState<File | null>(null);
   // Kepabeanan & COO
   const [pebFile, setPebFile] = useState<File | null>(null);
+  const [npeFile, setNpeFile] = useState<File | null>(null);
   const [cooFile, setCooFile] = useState<File | null>(null);
 
   const [isSaving, setIsSaving] = useState(false);
@@ -242,6 +243,7 @@ export const useUpdateRkbmModal = ({
       | "finalDsrDoc"
       | "noDamage"
       | "peb"
+      | "npe"
       | "coo"
       | "skabDoc"
       | "skbDoc"
@@ -262,6 +264,7 @@ export const useUpdateRkbmModal = ({
         finalDsrDoc,
         noDamage,
         peb,
+        npe,
         coo,
         skabDoc,
         skbDoc,
@@ -299,6 +302,7 @@ export const useUpdateRkbmModal = ({
         uploadOrKeep(finalDsrFile, order.finalDsrDocName, order.finalDsrDocUrl),
         uploadOrKeep(noDamageFile, order.noDamageDocName, order.noDamageDocUrl),
         uploadOrKeep(pebFile, order.pebDocName, order.pebDocUrl),
+        uploadOrKeep(npeFile, order.npeDocName, order.npeDocUrl),
         uploadOrKeep(cooFile, order.cooDocName, order.cooDocUrl),
         uploadOrKeep(
           docFiles.hasSkab ?? null,
@@ -333,6 +337,7 @@ export const useUpdateRkbmModal = ({
         finalDsrDoc,
         noDamage,
         peb,
+        npe,
         coo,
         skabDoc,
         skbDoc,
@@ -404,6 +409,8 @@ export const useUpdateRkbmModal = ({
         // Dokumen Trigger Kepabeanan & COO
         pebDocName: docs.peb.name,
         pebDocUrl: docs.peb.url,
+        npeDocName: docs.npe.name,
+        npeDocUrl: docs.npe.url,
         cooDocName: docs.coo.name,
         cooDocUrl: docs.coo.url,
 
@@ -495,6 +502,8 @@ export const useUpdateRkbmModal = ({
     setNoDamageFile,
     pebFile,
     setPebFile,
+    npeFile,
+    setNpeFile,
     cooFile,
     setCooFile,
     handleSubmit,

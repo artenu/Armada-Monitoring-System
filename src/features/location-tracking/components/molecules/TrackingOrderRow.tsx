@@ -1,5 +1,5 @@
 import { Calendar, Clock, MapPin, Navigation, Ship } from "lucide-react";
-import { Badge, Button, TD, TR } from "@/components/ui";
+import { Badge, Button, RowNumberTD, TD, TR } from "@/components/ui";
 import type { LocationHistoryEntry } from "@/types";
 import type {
   DeadlineInfo,
@@ -10,7 +10,7 @@ import {
   getLocationHistoryEntries,
   getPairPositionHistories,
   isTrackingOrderFinished,
-} from "@/features/operational/utils/location-tracking-utils";
+} from "@/features/location-tracking/utils/location-tracking-utils";
 import { LocationTrailBadges } from "./LocationTrailBadges";
 
 const LatestPositionEntry = ({
@@ -84,6 +84,7 @@ const DestinationDeadlineCell = ({
 /** Satu baris order pada tabel live tracking lokasi RKBM. */
 export const TrackingOrderRow = ({
   order,
+  rowNumber,
   canUpdatePosition,
   onSelectOrder,
 }: TrackingOrderRowProps) => {
@@ -95,6 +96,7 @@ export const TrackingOrderRow = ({
 
   return (
     <TR>
+      <RowNumberTD value={rowNumber} />
       <TD>
         <span className="font-mono font-bold text-slate-900 block">
           {order.id}

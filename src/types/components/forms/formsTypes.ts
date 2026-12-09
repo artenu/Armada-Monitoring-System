@@ -16,6 +16,8 @@ export interface NumberInputProps {
   required?: boolean;
   className?: string;
   id?: string;
+  /** Untuk input tanpa label terlihat (mis. baris tabel) */
+  ariaLabel?: string;
 }
 
 //////////////////////////////////////////////////////////////////////////

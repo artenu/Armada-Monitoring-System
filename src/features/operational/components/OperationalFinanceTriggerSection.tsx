@@ -31,6 +31,8 @@ export const OperationalFinanceTriggerSection = ({
   setNoDamageFile,
   pebFile,
   setPebFile,
+  npeFile,
+  setNpeFile,
   cooFile,
   setCooFile,
   mooringReportFile,
@@ -51,7 +53,7 @@ export const OperationalFinanceTriggerSection = ({
       : isPbm
         ? `Layanan Jasa PBM mensyaratkan ${PBM_REQUIRED_DOC_NAMES.length} dokumen pendukung lengkap (${PBM_REQUIRED_DOC_NAMES.join(", ")}) agar order otomatis berstatus 'Siap Ditagihkan'.`
         : `Pengurusan Kepabeanan memerlukan dokumen PEB${
-            order.includeCoo ? " dan COO" : ""
+            order.includeCoo ? ", NPE, dan COO" : " dan NPE"
           } yang sah untuk menerbitkan status 'Siap Ditagihkan'.`;
 
   return (
@@ -111,6 +113,8 @@ export const OperationalFinanceTriggerSection = ({
           order={order}
           pebFile={pebFile}
           setPebFile={setPebFile}
+          npeFile={npeFile}
+          setNpeFile={setNpeFile}
           cooFile={cooFile}
           setCooFile={setCooFile}
         />

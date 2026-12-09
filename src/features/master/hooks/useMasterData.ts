@@ -91,9 +91,8 @@ export const useMasterData = () => {
   const [editingPnbpRate, setEditingPnbpRate] = useState<PnbpPortRate | null>(
     null,
   );
-  const [pnbpForm, setPnbpForm] = useState<PnbpPortRateFormData>(
-    createEmptyPnbpForm,
-  );
+  const [pnbpForm, setPnbpForm] =
+    useState<PnbpPortRateFormData>(createEmptyPnbpForm);
 
   // Form state khusus Tarif Kontrak
   const [contractForm, setContractForm] = useState<ContractRateFormData>(
@@ -105,7 +104,9 @@ export const useMasterData = () => {
   const [editingItem, setEditingItem] = useState<MasterItem | null>(null);
   const [masterNameError, setMasterNameError] = useState<string | null>(null);
   const [masterSaveError, setMasterSaveError] = useState<string | null>(null);
-  const [contractSaveError, setContractSaveError] = useState<string | null>(null);
+  const [contractSaveError, setContractSaveError] = useState<string | null>(
+    null,
+  );
   const [pnbpSaveError, setPnbpSaveError] = useState<string | null>(null);
 
   const [previewNpwp, setPreviewNpwp] = useState<NpwpPreviewData | null>(null);
@@ -188,11 +189,7 @@ export const useMasterData = () => {
     const resolvedCustomerKode =
       activeTab === "customer" &&
       (!editingItem || /^CUST-\d+$/i.test(editingItem.kode))
-        ? generateCustomerCode(
-            formData.nama,
-            formData.namaLengkap,
-            otherCodes,
-          )
+        ? generateCustomerCode(formData.nama, formData.namaLengkap, otherCodes)
         : undefined;
 
     const savedItem: MasterItem = editingItem
@@ -237,9 +234,7 @@ export const useMasterData = () => {
 
   const handleDeleteItem = async (id: string) => {
     const targetItem = items.find((it) => it.id === id);
-    const displayLabel = targetItem
-      ? `"${targetItem.nama}"`
-      : "data ini";
+    const displayLabel = targetItem ? `"${targetItem.nama}"` : "data ini";
     const ok = await confirmDialog({
       title: `Hapus ${currentConfig.label}`,
       message: `Apakah Anda yakin ingin menghapus ${displayLabel}? Jika tidak bisa dihapus karena masih dipakai transaksi, ubah statusnya menjadi Nonaktif.`,
@@ -253,7 +248,9 @@ export const useMasterData = () => {
           onSuccess: () => {
             toast.success(`${displayLabel} berhasil dihapus.`);
           },
-          onError: reportError("Gagal menghapus data master. Silakan coba lagi."),
+          onError: reportError(
+            "Gagal menghapus data master. Silakan coba lagi.",
+          ),
         },
       );
     }
@@ -331,8 +328,8 @@ export const useMasterData = () => {
       isPermanent: contractForm.isPermanent,
       pbmRatePerTon: primaryLoc?.pbmCargoTiered?.enabled
         ? (primaryLoc.pbmCargoTiered.domestikAboveOrEqualIdrPerTon ??
-            primaryLoc.pbmCargoTiered.domestikBelowIdrPerTon ??
-            0)
+          primaryLoc.pbmCargoTiered.domestikBelowIdrPerTon ??
+          0)
         : (primaryLoc?.pbmRatePerTon ?? contractForm.pbmRatePerTon ?? 0),
       pbmEksporUsdPerTon: primaryLoc?.pbmCargoTiered?.enabled
         ? primaryLoc.pbmCargoTiered.intlAboveOrEqualUsdPerTon
@@ -341,8 +338,7 @@ export const useMasterData = () => {
           : contractForm.pbmEksporUsdPerTon,
       pbmRatePerDoc: primaryLoc?.pbmRatePerDoc ?? contractForm.pbmRatePerDoc,
       pbmRateLumpsum: primaryLoc?.pbmRateLumpsum ?? contractForm.pbmRateLumpsum,
-      pbmCargoTiered:
-        primaryLoc?.pbmCargoTiered ?? contractForm.pbmCargoTiered,
+      pbmCargoTiered: primaryLoc?.pbmCargoTiered ?? contractForm.pbmCargoTiered,
       chargeUnit: inferredContractUnit,
       contractBasis: inferredContractUnit,
       rkbmBongkarFee:
@@ -463,7 +459,9 @@ export const useMasterData = () => {
         onSuccess: () => {
           toast.success(`Tarif kontrak ${displayLabel} berhasil dihapus.`);
         },
-        onError: reportError("Gagal menghapus tarif kontrak. Silakan coba lagi."),
+        onError: reportError(
+          "Gagal menghapus tarif kontrak. Silakan coba lagi.",
+        ),
       });
     }
   };
@@ -493,15 +491,36 @@ export const useMasterData = () => {
     }
     if (
       pnbpForm.barangEksporPerTon === undefined ||
-      pnbpForm.barangDomestikPerTon === undefined ||
-      pnbpForm.pengawasanPerTon === undefined
+      pnbpForm.barangDomestikPerTon === undefined
     ) {
-      const msg =
-        "Tarif Barang Ekspor, Barang Domestik, dan Pengawasan STS wajib diisi.";
+      const msg = "Tarif Barang Ekspor dan Barang Domestik wajib diisi.";
       setPnbpSaveError(msg);
       toast.error(msg);
       return;
     }
+    const tierError = pnbpForm.alatBeratTiers.some(
+      (t) =>
+        t.minTon === undefined ||
+        !(Number(t.hargaSewa) > 0) ||
+        (t.maxTon !== undefined && t.maxTon < t.minTon),
+    )
+      ? "Tabel alat berat belum lengkap: isi 'Muatan dari' dan 'Harga sewa', dan 'Sampai' tidak boleh lebih kecil dari 'Muatan dari'."
+      : pnbpForm.alatBeratPercent !== undefined &&
+          (pnbpForm.alatBeratPercent < 0 || pnbpForm.alatBeratPercent > 100)
+        ? "Persentase PNBP Jasa Alat Berat harus antara 0 dan 100."
+        : null;
+    if (tierError) {
+      setPnbpSaveError(tierError);
+      toast.error(tierError);
+      return;
+    }
+    const alatBeratTiers = pnbpForm.alatBeratTiers
+      .map((t) => ({
+        minTon: Number(t.minTon),
+        ...(t.maxTon !== undefined ? { maxTon: t.maxTon } : {}),
+        hargaSewa: Number(t.hargaSewa),
+      }))
+      .sort((a, b) => a.minTon - b.minTon);
     setPnbpSaveError(null);
 
     let uploadedDoc: { name?: string; url?: string } = {
@@ -527,9 +546,11 @@ export const useMasterData = () => {
           portName: pnbpForm.portName.trim(),
           barangEksporPerTon: pnbpForm.barangEksporPerTon ?? 1400,
           barangDomestikPerTon: pnbpForm.barangDomestikPerTon ?? 700,
-          pengawasanPerTon: pnbpForm.pengawasanPerTon ?? 58.94,
+          // Tarif pengawasan per MT lama tidak dipakai lagi; null membersihkannya
+          pengawasanPerTon: null,
           pbmPerTon: pnbpForm.pbmPerTon,
-          alatBeratLumpsum: pnbpForm.alatBeratLumpsum,
+          alatBeratTiers,
+          alatBeratPercent: pnbpForm.alatBeratPercent ?? 20,
           skRef: pnbpForm.skRef?.trim() || undefined,
           notes: pnbpForm.notes?.trim() || undefined,
           docName: uploadedDoc.name,
@@ -544,9 +565,11 @@ export const useMasterData = () => {
           portName: pnbpForm.portName.trim(),
           barangEksporPerTon: pnbpForm.barangEksporPerTon ?? 1400,
           barangDomestikPerTon: pnbpForm.barangDomestikPerTon ?? 700,
-          pengawasanPerTon: pnbpForm.pengawasanPerTon ?? 58.94,
+          // Tarif pengawasan per MT lama tidak dipakai lagi; null membersihkannya
+          pengawasanPerTon: null,
           pbmPerTon: pnbpForm.pbmPerTon,
-          alatBeratLumpsum: pnbpForm.alatBeratLumpsum,
+          alatBeratTiers,
+          alatBeratPercent: pnbpForm.alatBeratPercent ?? 20,
           skRef: pnbpForm.skRef?.trim() || undefined,
           notes: pnbpForm.notes?.trim() || undefined,
           docName: uploadedDoc.name,
@@ -640,9 +663,7 @@ export const useMasterData = () => {
     editingItem,
     formData,
     setFormData: (
-      next:
-        | MasterFormData
-        | ((prev: MasterFormData) => MasterFormData),
+      next: MasterFormData | ((prev: MasterFormData) => MasterFormData),
     ) => {
       setMasterNameError(null);
       setMasterSaveError(null);

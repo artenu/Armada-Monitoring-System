@@ -3,11 +3,13 @@ import type { OrderItem } from "@/types";
 import type { MasterItem } from "@/types/master/master-data";
 
 export interface PnbpQuoteLine {
-  key: "barang" | "pengawasan" | "jasaPbm" | string;
+  key: "barang" | "jasaPbm" | "alatBerat" | string;
   label: string;
   ratePerTon: number;
   tonnage: number;
   amount: number;
+  /** Keterangan tarif untuk baris non per-MT (mis. alat berat: "20% × Rp 154.500.000, ...") */
+  rateLabel?: string;
 }
 
 export interface PnbpQuoteResponse {
@@ -35,10 +37,7 @@ export interface PnbpQuoteRequest {
 
 // 3 Status Proses Siklus Finance sesuai MOM
 export type BillingStatus =
-  | "Siap Ditagihkan"
-  | "Terkirim"
-  | "Diterima"
-  | "Lunas";
+  "Siap Ditagihkan" | "Terkirim" | "Diterima" | "Lunas";
 
 export type InvoiceStatus = "Terkirim" | "Diterima" | "Lunas" | "Batal";
 
@@ -130,12 +129,7 @@ export interface InvoiceNumberCheckResult {
 }
 
 export type BillingTab =
-  | "all"
-  | "ready_to_bill"
-  | "pending_payment"
-  | "sent"
-  | "received"
-  | "paid";
+  "all" | "ready_to_bill" | "pending_payment" | "sent" | "received" | "paid";
 
 export interface FinanceOrderFields {
   invoices?: OrderInvoiceSummary[];

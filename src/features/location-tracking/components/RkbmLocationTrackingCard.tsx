@@ -5,13 +5,30 @@ import {
   THead,
   TBody,
   TH,
+  RowNumberTH,
   EmptyState,
+  SortableTH,
+  TablePagination,
 } from "@/components/ui";
-import { TrackingHeaderAndFilters } from "@/features/operational/components/molecules/location-tracking/TrackingHeaderAndFilters";
-import { TrackingOrderRow } from "@/features/operational/components/molecules/location-tracking/TrackingOrderRow";
-import { useRkbmLocationTracking } from "@/features/operational/hooks/useRkbmLocationTracking";
+import { TrackingHeaderAndFilters } from "@/features/location-tracking/components/molecules/TrackingHeaderAndFilters";
+import { TrackingOrderRow } from "@/features/location-tracking/components/molecules/TrackingOrderRow";
+import { useRkbmLocationTracking } from "@/features/location-tracking/hooks/useRkbmLocationTracking";
 import type { RkbmLocationTrackingCardProps } from "@/types/Operational/operationalTypes";
+import type { OrderItem } from "@/types";
+import {
+  dateSortValue,
+  useTableControls,
+  type SortValue,
+} from "@/hooks/useTableControls";
+import { isTrackingOrderFinished } from "@/features/location-tracking/utils/location-tracking-utils";
 import { UpdateLocationModal } from "./UpdateLocationModal";
+
+const TRACKING_SORTERS = {
+  order: (o) => o.id,
+  customer: (o) => o.customer,
+  position: (o) => dateSortValue(o.positionUpdatedAt),
+  status: (o) => (isTrackingOrderFinished(o) ? 1 : 0),
+} satisfies Record<string, (o: OrderItem) => SortValue>;
 
 export const RkbmLocationTrackingCard = ({
   orders,
@@ -38,6 +55,11 @@ export const RkbmLocationTrackingCard = ({
     availableLocations,
     rkbmOrders,
   } = useRkbmLocationTracking(orders, maxRows);
+  const table = useTableControls(rkbmOrders, {
+    sorters: TRACKING_SORTERS,
+    // Widget dashboard (maxRows) sudah dibatasi; tampilkan semua barisnya
+    pageSize: maxRows ?? 10,
+  });
 
   return (
     <div className="space-y-3">
@@ -59,16 +81,22 @@ export const RkbmLocationTrackingCard = ({
         availableLocations={availableLocations}
       />
 
-      <TableCard>
+      <TableCard
+        footer={
+          maxRows ? undefined : (
+            <TablePagination controls={table} itemLabel="order" />
+          )
+        }>
         <Table>
           <THead>
             <tr>
-              <TH>Order &amp; Vessel</TH>
-              <TH>Customer &amp; Tipe</TH>
+              <RowNumberTH />
+              <SortableTH sortKey="order" controls={table}>Order &amp; Vessel</SortableTH>
+              <SortableTH sortKey="customer" controls={table}>Customer &amp; Tipe</SortableTH>
               <TH>Tujuan &amp; Deadline</TH>
-              <TH>Posisi Terakhir</TH>
+              <SortableTH sortKey="position" controls={table}>Posisi Terakhir</SortableTH>
               <TH>Log Perpindahan Lokasi</TH>
-              <TH>Status</TH>
+              <SortableTH sortKey="status" controls={table}>Status</SortableTH>
               {canUpdatePosition && <TH className="text-center">Aksi</TH>}
             </tr>
           </THead>
@@ -77,12 +105,13 @@ export const RkbmLocationTrackingCard = ({
               <EmptyState
                 message="Belum ada log tracking lokasi untuk filter yang dipilih."
                 icon={MapPin}
-                colSpan={canUpdatePosition ? 7 : 6}
+                colSpan={canUpdatePosition ? 8 : 7}
               />
             ) : (
-              rkbmOrders.map((order) => (
+              table.pageRows.map((order, index) => (
                 <TrackingOrderRow
                   key={order.id}
+                  rowNumber={table.startIndex + index + 1}
                   order={order}
                   canUpdatePosition={canUpdatePosition}
                   onSelectOrder={setSelectedOrderForLocation}

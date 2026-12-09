@@ -112,6 +112,10 @@ export interface OrderItem
   extends SalesOrderFields, OperationalOrderFields, FinanceOrderFields {
   status: OrderStatus;
   fleetPairs?: FleetPairData[];
+  /** ISO datetime dari server: kapan order dibuat Sales (Tgl. Order) */
+  createdAt?: string;
+  /** ISO datetime dari server: perubahan terakhir order */
+  updatedAt?: string;
 }
 
 export interface JobStats {

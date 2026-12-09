@@ -406,6 +406,12 @@ export const getOpsDocBadges = (order: OrderItem): OpsDocBadgeItem[] => {
         title: "Dokumen PEB",
         ready: Boolean(order.pebDocUrl),
       },
+      {
+        key: "npe",
+        shortLabel: "NPE",
+        title: "Dokumen NPE",
+        ready: Boolean(order.npeDocUrl),
+      },
     ];
     if (order.includeCoo) {
       badges.push({
@@ -506,7 +512,10 @@ export const getRequiredOpsDocs = (
     return docs;
   }
   if (isCustomsService(order.service)) {
-    const docs = [{ label: "PEB", ready: Boolean(order.pebDocUrl) }];
+    const docs = [
+      { label: "PEB", ready: Boolean(order.pebDocUrl) },
+      { label: "NPE", ready: Boolean(order.npeDocUrl) },
+    ];
     if (order.includeCoo) {
       docs.push({ label: "COO", ready: Boolean(order.cooDocUrl) });
     }

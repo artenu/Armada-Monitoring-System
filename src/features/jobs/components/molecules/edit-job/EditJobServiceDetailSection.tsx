@@ -208,8 +208,8 @@ export const EditJobServiceDetailSection = ({
           cardCheckbox
           cooDescription={
             selectedIncludeCoo
-              ? "✓ Order ini mencakup penerbitan COO (+Rp 2.000.000 untuk Alfara). Di tahap operasional wajib upload dokumen PEB dan COO."
-              : "Order ini hanya mencakup jasa Kepabeanan (Bea Cukai). Di tahap operasional cukup upload dokumen PEB."
+              ? "✓ Order ini mencakup penerbitan COO (+Rp 2.000.000 untuk Alfara). Di tahap operasional wajib upload dokumen PEB, NPE, dan COO."
+              : "Order ini hanya mencakup jasa Kepabeanan (Bea Cukai). Di tahap operasional cukup upload dokumen PEB dan NPE."
           }
         />
 

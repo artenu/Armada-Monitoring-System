@@ -4,11 +4,13 @@ import type { ContractRateSubBlockProps } from "@/types/master/master-data";
 
 const SUB_BLOCK_TONES = {
   amber: {
-    container: "p-2 bg-amber-50/40 border border-amber-200/80 rounded-lg space-y-1.5",
+    container:
+      "p-2 bg-amber-50/40 border border-amber-200/80 rounded-lg space-y-1.5",
     title: "text-[11px] font-semibold text-amber-950 block",
   },
   indigo: {
-    container: "p-2 bg-indigo-50/40 border border-indigo-200/80 rounded-lg space-y-1.5",
+    container:
+      "p-2 bg-indigo-50/40 border border-indigo-200/80 rounded-lg space-y-1.5",
     title: "text-[11px] font-semibold text-indigo-950 block",
   },
 };
@@ -33,7 +35,8 @@ export const ContractRateSubBlock = ({
       <div
         className={`grid grid-cols-1 sm:grid-cols-3 ${
           tone ? "gap-2" : "gap-2.5"
-        }`}>
+        }`}
+      >
         {fields.map((def) => (
           <CurrencyRateInput
             key={def.field}

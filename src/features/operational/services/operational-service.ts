@@ -10,7 +10,8 @@ import type {
 export interface CompleteOperationFleetPairPayload {
   barge: string;
   tugBoat: string;
-  finalDsr: number;
+  /** null = dikosongkan (hanya RKBM) */
+  finalDsr: number | null;
   finalDsrDocUrl?: string;
   finalDsrDocName?: string;
 }
@@ -20,6 +21,9 @@ export interface CompleteOperationPayload {
   finalDsr?: number;
   isBongkar?: boolean;
   fleetPairs?: CompleteOperationFleetPairPayload[];
+  /** Dokumen PNBP (RKBM), hasil POST /files */
+  pnbpDocUrl?: string;
+  pnbpDocName?: string;
 }
 
 export const operationalService = {

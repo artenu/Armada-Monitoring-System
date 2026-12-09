@@ -17,7 +17,8 @@ export const NpwpPreviewModal = ({
       icon={FileText}
       title={`Dokumen NPWP - ${previewData.customerName}`}
       description={previewData.docName}
-      maxWidth="4xl">
+      maxWidth="4xl"
+    >
       <div className="p-2 bg-slate-100">
         <DocumentViewer
           url={previewData.docUrl}

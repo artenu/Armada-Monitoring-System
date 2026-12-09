@@ -133,9 +133,7 @@ export const masterService = {
 
   // 6. Hapus Tarif Kontrak Customer
   async deleteContractRate(id: string): Promise<void> {
-    await apiClient.delete<ApiResponse<void>>(
-      `/master/contract-rates/${id}`,
-    );
+    await apiClient.delete<ApiResponse<void>>(`/master/contract-rates/${id}`);
     saveContractRatesToStorage(
       getContractRatesFromStorage().filter((r) => r.id !== id),
     );
@@ -143,9 +141,8 @@ export const masterService = {
 
   // 7. Ambil Data Tarif PNBP Pelabuhan (MOM 24 Nov 2026)
   async getPnbpPortRates(): Promise<PnbpPortRate[]> {
-    const response = await apiClient.get<ApiResponse<PnbpPortRate[]>>(
-      "/master/pnbp-rates",
-    );
+    const response =
+      await apiClient.get<ApiResponse<PnbpPortRate[]>>("/master/pnbp-rates");
     savePnbpPortRatesToStorage(response.data.data);
     return response.data.data;
   },

@@ -13,7 +13,7 @@ import type {
   UpdateOrderPositionPayload,
 } from "@/types/Operational/operationalTypes";
 import { getErrorMessage } from "@/utils/error";
-import { resolveOrderFleetPairs } from "../utils/operational-utils";
+import { resolveOrderFleetPairs } from "@/features/operational/utils/operational-utils";
 
 interface UpdateLocationModalProps {
   isOpen: boolean;

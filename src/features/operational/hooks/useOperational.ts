@@ -4,6 +4,7 @@ import { toast } from "@/stores/toast-store";
 import { ApiError } from "@/lib/api-client";
 import type {
   CompleteOperationFailure,
+  CompleteOperationExtras,
   CompleteOperationFleetPairInput,
   OrderItem,
   OperationalTab,
@@ -74,16 +75,17 @@ export const useOperational = () => {
     completeDate: string,
     finalDsr?: number,
     fleetPairs?: CompleteOperationFleetPairInput[],
+    extras?: CompleteOperationExtras,
   ): Promise<boolean | CompleteOperationFailure> => {
     const targetOrder = orders.find((o) => o.id === orderId);
 
     try {
       await completeOperation(orderId, {
         completeDate,
-        ...(fleetPairs && fleetPairs.length > 0
-          ? { fleetPairs }
-          : { finalDsr: finalDsr ?? 0 }),
+        // RKBM boleh tanpa Final DSR: finalDsr undefined tidak dikirim
+        ...(fleetPairs && fleetPairs.length > 0 ? { fleetPairs } : { finalDsr }),
         isBongkar: targetOrder?.rkbmType === "Bongkar",
+        ...extras,
       });
       toast.success(`Order ${orderId} selesai dan diteruskan ke Finance.`);
       return true;
