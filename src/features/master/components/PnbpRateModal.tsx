@@ -1,8 +1,15 @@
-import { Landmark, ShieldCheck, FileText, CheckCircle2 } from "lucide-react";
+import {
+  Landmark,
+  ShieldCheck,
+  FileText,
+  CheckCircle2,
+  Truck,
+} from "lucide-react";
 import { Modal, Button } from "@/components/ui";
 import { Input, Select, FileUpload } from "@/components/forms";
 import type { PnbpRateModalProps } from "@/types/master/master-data";
 import { MASTER_STATUS_OPTIONS } from "@/features/master/constants/master-constants";
+import { AlatBeratTierEditor } from "@/features/master/components/AlatBeratTierEditor";
 
 export const PnbpRateModal = ({
   isOpen,
@@ -25,8 +32,9 @@ export const PnbpRateModal = ({
           ? `Edit Tarif PNBP: ${editingRate.portName}`
           : "Tambah Tarif PNBP Pelabuhan Baru"
       }
-      description="Konfigurasi tarif PNBP barang ekspor/domestik dan Jasa PBM sesuai ketentuan KSOP di pelabuhan terkait."
-      maxWidth="3xl">
+      description="Konfigurasi tarif PNBP barang ekspor/domestik, pengawasan, Jasa PBM, dan alat berat sesuai ketentuan KSOP di pelabuhan terkait."
+      maxWidth="3xl"
+    >
       <form noValidate onSubmit={onSave} className="p-5 space-y-4">
         {saveError && (
           <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-xs font-medium text-red-700">
@@ -64,11 +72,11 @@ export const PnbpRateModal = ({
           />
         </div>
 
-        {/* Section 2: Tarif Jasa Barang & Pengawasan STS */}
+        {/* Section 2: Tarif Jasa Barang */}
         <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-xl space-y-3">
           <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
             <Landmark className="w-3.5 h-3.5 text-blue-600" />
-            Tarif Jasa Barang & Pengawasan STS
+            Tarif Jasa Barang
           </h4>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -78,7 +86,7 @@ export const PnbpRateModal = ({
               label="Barang Ekspor (Rp / MT)"
               required
               placeholder="1400"
-              helperText="Tarif penuh 100% (mis. 1400). Untuk RKBM otomatis dihitung 50% (700/MT)."
+              helperText="Dipakai di layanan Jasa PBM (mis. 1400). RKBM memakai tarif tetap Rp 700/MT."
               value={formData.barangEksporPerTon ?? ""}
               onChange={(e) =>
                 onFormChange({
@@ -96,7 +104,7 @@ export const PnbpRateModal = ({
               label="Barang Domestik (Rp / MT)"
               required
               placeholder="700"
-              helperText="Tarif penuh 100% (mis. 700). Untuk RKBM otomatis dihitung 50% (350/MT)."
+              helperText="Dipakai di layanan Jasa PBM (mis. 700). RKBM memakai tarif tetap Rp 350/MT."
               value={formData.barangDomestikPerTon ?? ""}
               onChange={(e) =>
                 onFormChange({
@@ -110,11 +118,11 @@ export const PnbpRateModal = ({
           </div>
         </div>
 
-        {/* Section 3: PNBP Jasa PBM & Alat Berat (Opsional) */}
+        {/* Section 3: PNBP Jasa PBM */}
         <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-xl space-y-3">
           <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
             <FileText className="w-3.5 h-3.5 text-blue-600" />
-            PNBP Jasa PBM & Alat Berat (Opsional)
+            PNBP Jasa PBM (Opsional)
           </h4>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -123,7 +131,7 @@ export const PnbpRateModal = ({
               step="any"
               label="Jasa PBM (Rp / MT)"
               placeholder="62.31"
-              helperText="Tarif Jasa PBM 1% (contoh: 62.31 dari 6.231 × 1%)."
+              helperText="Tarif PNBP Jasa PBM per MT (contoh: 62.31 dari 6.231 × 1%). Terpisah dari PNBP Jasa Alat Berat."
               value={formData.pbmPerTon ?? ""}
               onChange={(e) =>
                 onFormChange({
@@ -134,23 +142,26 @@ export const PnbpRateModal = ({
                 })
               }
             />
-
-            <Input
-              type="number"
-              step="any"
-              label="PNBP Alat Berat (Rp / Flat)"
-              placeholder="35000000"
-              value={formData.alatBeratLumpsum ?? ""}
-              onChange={(e) =>
-                onFormChange({
-                  ...formData,
-                  alatBeratLumpsum: e.target.value
-                    ? Number(e.target.value)
-                    : undefined,
-                })
-              }
-            />
           </div>
+        </div>
+
+        {/* Section 3b: PNBP Jasa Alat Berat = tabel harga sewa × 20% (PBM, 8 Des 2026) */}
+        <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-xl space-y-3">
+          <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
+            <Truck className="w-3.5 h-3.5 text-blue-600" />
+            PNBP Jasa Alat Berat — Khusus PBM (Opsional)
+          </h4>
+          <AlatBeratTierEditor
+            tiers={formData.alatBeratTiers}
+            percent={formData.alatBeratPercent}
+            onChange={({ tiers, percent }) =>
+              onFormChange({
+                ...formData,
+                alatBeratTiers: tiers,
+                alatBeratPercent: percent,
+              })
+            }
+          />
         </div>
 
         {/* Section 4: Status & Catatan */}
@@ -223,14 +234,16 @@ export const PnbpRateModal = ({
             type="button"
             variant="ghost"
             disabled={isSaving}
-            onClick={onClose}>
+            onClick={onClose}
+          >
             Batal
           </Button>
           <Button
             type="submit"
             variant="primary"
             leftIcon={CheckCircle2}
-            isLoading={isSaving}>
+            isLoading={isSaving}
+          >
             {editingRate ? "Simpan Perubahan" : "Tambahkan Tarif PNBP"}
           </Button>
         </div>

@@ -72,8 +72,14 @@ export interface OperationalOrderFields {
   // Dokumen Trigger Finance - Kepabeanan & COO
   pebDocName?: string;
   pebDocUrl?: string;
+  npeDocName?: string;
+  npeDocUrl?: string;
   cooDocName?: string;
   cooDocUrl?: string;
+
+  // Dokumen PNBP - RKBM (opsional, diunggah saat Selesai Muat/Bongkar)
+  pnbpDocName?: string;
+  pnbpDocUrl?: string;
 
   // Berkas lama (opsional transisi)
   skabFileName?: string;
@@ -104,7 +110,8 @@ export interface FleetPositionUpdatePayload {
 export interface CompleteOperationFleetPairInput {
   barge: string;
   tugBoat: string;
-  finalDsr: number;
+  /** null = dikosongkan (hanya RKBM) */
+  finalDsr: number | null;
   finalDsrDocUrl?: string;
   finalDsrDocName?: string;
 }
@@ -115,11 +122,18 @@ export interface CompleteOperationFailure {
   fieldErrors?: ApiFieldError[];
 }
 
+/** Data tambahan Selesai Muat/Bongkar (RKBM: dokumen PNBP) */
+export interface CompleteOperationExtras {
+  pnbpDocUrl?: string;
+  pnbpDocName?: string;
+}
+
 export type CompleteOperationHandler = (
   orderId: string,
   completeDate: string,
   finalDsr?: number,
   fleetPairs?: CompleteOperationFleetPairInput[],
+  extras?: CompleteOperationExtras,
 ) =>
   | Promise<boolean | string | CompleteOperationFailure>
   | boolean
@@ -207,6 +221,8 @@ export interface OperationalUpdatePayload {
 
   pebDocName?: string;
   pebDocUrl?: string;
+  npeDocName?: string;
+  npeDocUrl?: string;
   cooDocName?: string;
   cooDocUrl?: string;
 
@@ -382,6 +398,8 @@ export interface OperationalFinanceTriggerSectionProps {
   setNoDamageFile: (f: File | null) => void;
   pebFile: File | null;
   setPebFile: (f: File | null) => void;
+  npeFile: File | null;
+  setNpeFile: (f: File | null) => void;
   cooFile: File | null;
   setCooFile: (f: File | null) => void;
   fenderFile: File | null;
@@ -473,6 +491,8 @@ export interface LocationTrailBadgesProps {
 
 export interface TrackingOrderRowProps {
   order: OrderItem;
+  /** Nomor urut baris (lanjut antarhalaman) */
+  rowNumber: number;
   canUpdatePosition: boolean;
   onSelectOrder: (order: OrderItem) => void;
 }

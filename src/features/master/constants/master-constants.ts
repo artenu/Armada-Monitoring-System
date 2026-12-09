@@ -66,11 +66,12 @@ export const MASTER_CONTRACT_LOCATIONS = [
   "Semua Lokasi",
 ];
 
-export const CONTRACT_SCHEME_TONE_CLASSES: Record<ContractSchemeTone, string> = {
-  pbm: "bg-emerald-50/40 border-emerald-200",
-  rkbm: "bg-amber-50/40 border-amber-200",
-  customs: "bg-indigo-50/40 border-indigo-200",
-};
+export const CONTRACT_SCHEME_TONE_CLASSES: Record<ContractSchemeTone, string> =
+  {
+    pbm: "bg-emerald-50/40 border-emerald-200",
+    rkbm: "bg-amber-50/40 border-amber-200",
+    customs: "bg-indigo-50/40 border-indigo-200",
+  };
 
 export const PBM_RATE_FIELDS: ContractRateFieldDef[] = [
   {

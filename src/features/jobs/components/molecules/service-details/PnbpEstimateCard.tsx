@@ -85,7 +85,8 @@ export const PnbpEstimateCard = ({
           {canManageMasterPnbp && (
             <Link
               to="/master-data/pnbp"
-              className="inline-flex items-center gap-1 font-bold text-amber-900 underline hover:text-amber-950 shrink-0">
+              className="inline-flex items-center gap-1 font-bold text-amber-900 underline hover:text-amber-950 shrink-0"
+            >
               <span>Kelola Master PNBP</span>
               <ExternalLink className="w-3 h-3" />
             </Link>
@@ -94,12 +95,12 @@ export const PnbpEstimateCard = ({
       ) : (
         <div className="space-y-1">
           {quote.lines.map((line) => (
-            <div
-              key={line.key}
-              className="flex justify-between text-slate-600">
+            <div key={line.key} className="flex justify-between text-slate-600">
               <span>
-                {line.label} (@ Rp{" "}
-                {(line.ratePerTon || 0).toLocaleString("id-ID")}/MT):
+                {line.label} (
+                {line.rateLabel ??
+                  `@ Rp ${(line.ratePerTon || 0).toLocaleString("id-ID")}/MT`}
+                ):
               </span>
               <span className="font-mono font-medium">
                 Rp {(line.amount || 0).toLocaleString("id-ID")}

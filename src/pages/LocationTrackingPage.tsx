@@ -1,7 +1,7 @@
 import { useEffect, useState, useCallback } from "react";
 import { MapPin } from "lucide-react";
 import { useOrderStore } from "@/stores/order-store";
-import { RkbmLocationTrackingCard } from "@/features/operational/components/RkbmLocationTrackingCard";
+import { RkbmLocationTrackingCard } from "@/features/location-tracking/components";
 
 export const LocationTrackingPage = () => {
   const { orders, fetchOrders } = useOrderStore();

@@ -145,15 +145,26 @@ export interface ContractRateModalProps {
   saveError?: string | null;
 }
 
+/** Harga sewa alat berat per rentang tonase, dasar PNBP Jasa Alat Berat (khusus PBM; 8 Des 2026) */
+export interface AlatBeratTier {
+  minTon: number;
+  maxTon?: number;
+  hargaSewa: number;
+}
+
+/** Baris tier di form (boleh belum lengkap saat diketik) */
+export type AlatBeratTierForm = Partial<AlatBeratTier>;
+
 // Master Data Tarif PNBP berdasarkan Pelabuhan (MOM 24 Nov 2026)
 export interface PnbpPortRate {
   id: string;
   portName: string; // contoh: "Muara Berau", "Muara Jawa", "Balikpapan", "Samarinda"
   barangEksporPerTon: number; // Rp/MT
   barangDomestikPerTon: number; // Rp/MT
-  pengawasanPerTon: number; // Rp/MT
+  pengawasanPerTon?: number | null; // Lama (Pengawasan Rp/MT), tidak dipakai lagi; dikirim null saat simpan untuk membersihkan
   pbmPerTon?: number; // Rp/MT
-  alatBeratLumpsum?: number; // Lumpsum Rp
+  alatBeratTiers?: AlatBeratTier[]; // PNBP Jasa Alat Berat (PBM) = harga sewa tier × alatBeratPercent; kosong = tanpa alat berat
+  alatBeratPercent?: number; // default 20
   skRef?: string; // SK / Dasar Hukum Acuan
   notes?: string;
   docName?: string; // Nama file dokumen SK KSOP / Surat Edaran
@@ -165,9 +176,9 @@ export interface PnbpPortRateFormData {
   portName: string;
   barangEksporPerTon?: number;
   barangDomestikPerTon?: number;
-  pengawasanPerTon?: number;
   pbmPerTon?: number;
-  alatBeratLumpsum?: number;
+  alatBeratTiers: AlatBeratTierForm[];
+  alatBeratPercent?: number;
   skRef?: string;
   notes?: string;
   docName?: string;

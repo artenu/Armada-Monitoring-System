@@ -30,7 +30,8 @@ export const MasterTabBar = ({
             isActive
               ? "shadow-xs shadow-red-600/30"
               : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
-          }`}>
+          }`}
+        >
           <span className="inline-flex items-center gap-2">
             <span>{tab.label}</span>
             <Badge
@@ -40,7 +41,8 @@ export const MasterTabBar = ({
                 isActive
                   ? "bg-white/20 text-white border-transparent"
                   : "bg-slate-200 text-slate-700 border-transparent"
-              }>
+              }
+            >
               {getTabCount(tab.key)}
             </Badge>
           </span>

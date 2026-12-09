@@ -10,6 +10,10 @@ import {
   TD,
   EmptyState,
   Badge,
+  SortableTH,
+  TablePagination,
+  RowNumberTH,
+  RowNumberTD,
 } from "@/components/ui";
 import {
   formatContractAmount,
@@ -19,7 +23,42 @@ import {
 import { MasterRowActions } from "@/features/master/components/atoms/MasterRowActions";
 import { ContractRateFilterBar } from "@/features/master/components/molecules/contract-table/ContractRateFilterBar";
 import { ContractServiceRateCell } from "@/features/master/components/molecules/contract-table/ContractServiceRateCell";
-import type { ContractRateTableProps } from "@/types/master/master-data";
+import type {
+  ContractRateGroup,
+  ContractRateTableProps,
+} from "@/types/master/master-data";
+import type { CustomerContractRate } from "@/types/finance/financeTypes";
+import {
+  useTableControls,
+  type SortValue,
+} from "@/hooks/useTableControls";
+
+const CONTRACT_SORTERS = {
+  customer: (cr) => cr.customerName,
+  service: (cr) => cr.service,
+  location: (cr) => cr.location,
+  status: (cr) => cr.status || "Aktif",
+} satisfies Record<string, (cr: CustomerContractRate) => SortValue>;
+
+const groupKeyOf = (service: string, location: string) =>
+  `${service}__${location}`;
+
+/** Kelompokkan baris di halaman aktif per layanan + lokasi (urutan baris tetap) */
+const groupPageRows = (rows: CustomerContractRate[]): ContractRateGroup[] => {
+  const groups = new Map<string, ContractRateGroup>();
+  rows.forEach((cr) => {
+    const service = cr.service || "LAYANAN PBM";
+    const location = cr.location || "Muara Berau";
+    const key = groupKeyOf(service, location);
+    const group = groups.get(key);
+    if (group) {
+      group.items.push(cr);
+    } else {
+      groups.set(key, { service, location, items: [cr] });
+    }
+  });
+  return Array.from(groups.values());
+};
 
 export const ContractRateTable = ({
   contracts,
@@ -33,6 +72,26 @@ export const ContractRateTable = ({
     () => groupContractRates(contracts, selectedService, selectedLocation),
     [contracts, selectedService, selectedLocation],
   );
+  // Pagination per baris tarif; header grup tetap menampilkan total customer grup itu
+  const flatContracts = useMemo(
+    () => groupedContracts.flatMap((group) => group.items),
+    [groupedContracts],
+  );
+  const groupTotals = useMemo(
+    () =>
+      new Map(
+        groupedContracts.map((group) => [
+          groupKeyOf(group.service, group.location),
+          group.items.length,
+        ]),
+      ),
+    [groupedContracts],
+  );
+  const table = useTableControls(flatContracts, { sorters: CONTRACT_SORTERS });
+  const pageGroups = groupPageRows(table.pageRows);
+  const rowNumberOf = new Map(
+    table.pageRows.map((cr, index) => [cr, table.startIndex + index + 1]),
+  );
 
   return (
     <div className="space-y-4">
@@ -43,15 +102,17 @@ export const ContractRateTable = ({
         onLocationChange={setSelectedLocation}
       />
 
-      <TableCard>
+      <TableCard
+        footer={<TablePagination controls={table} itemLabel="tarif" />}>
         <Table>
           <THead>
             <tr>
-              <TH>Customer &amp; ID</TH>
-              <TH>Layanan</TH>
-              <TH>Lokasi</TH>
+              <RowNumberTH />
+              <SortableTH sortKey="customer" controls={table}>Customer &amp; ID</SortableTH>
+              <SortableTH sortKey="service" controls={table}>Layanan</SortableTH>
+              <SortableTH sortKey="location" controls={table}>Lokasi</SortableTH>
               <TH>Tarif Jasa</TH>
-              <TH>Status</TH>
+              <SortableTH sortKey="status" controls={table}>Status</SortableTH>
               <TH className="text-right">Aksi</TH>
             </tr>
           </THead>
@@ -60,13 +121,13 @@ export const ContractRateTable = ({
               <EmptyState
                 message="Tidak ada tarif kontrak yang cocok dengan filter kategori."
                 icon={DollarSign}
-                colSpan={6}
+                colSpan={7}
               />
             ) : (
-              groupedContracts.map((group) => (
+              pageGroups.map((group) => (
                 <Fragment key={`${group.service}-${group.location}`}>
                   <tr className="bg-slate-100/90 border-y border-slate-200">
-                    <td colSpan={6} className="px-4 py-2">
+                    <td colSpan={7} className="px-4 py-2">
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-2">
                           <Layers className="w-3.5 h-3.5 text-slate-600" />
@@ -80,7 +141,10 @@ export const ContractRateTable = ({
                           </div>
                         </div>
                         <span className="text-[11px] text-slate-500 font-medium font-mono">
-                          {group.items.length} Customer
+                          {groupTotals.get(
+                            groupKeyOf(group.service, group.location),
+                          ) ?? group.items.length}{" "}
+                          Customer
                         </span>
                       </div>
                     </td>
@@ -91,17 +155,18 @@ export const ContractRateTable = ({
                     const isRkbm = Boolean(cr.service?.includes("RKBM"));
                     const isCustoms = Boolean(
                       cr.service?.includes("KEPABEANAN") ||
-                        cr.service?.includes("COO"),
+                      cr.service?.includes("COO"),
                     );
                     const isFenderMooring = Boolean(
                       cr.service?.includes("FENDER") ||
-                        cr.service?.includes("MOORING"),
+                      cr.service?.includes("MOORING"),
                     );
                     const fmtMoney = (val?: number | null) =>
                       formatContractAmount(val, cr.currency);
 
                     return (
                       <TR key={cr.id || cr.customerId}>
+                        <RowNumberTD value={rowNumberOf.get(cr) ?? 0} />
                         <TD>
                           <div className="space-y-1">
                             <span className="font-bold text-slate-900 block">
@@ -112,7 +177,8 @@ export const ContractRateTable = ({
                                 <Badge
                                   variant="neutral"
                                   size="sm"
-                                  className="font-mono">
+                                  className="font-mono"
+                                >
                                   No: {cr.contractNo}
                                 </Badge>
                               )}
@@ -124,7 +190,8 @@ export const ContractRateTable = ({
                               <Badge
                                 variant="warning"
                                 size="sm"
-                                className="font-mono">
+                                className="font-mono"
+                              >
                                 Basis:{" "}
                                 {cr.chargeUnit || cr.contractBasis || "/MT"}
                               </Badge>
@@ -134,7 +201,8 @@ export const ContractRateTable = ({
                                     cr.currency === "USD" ? "info" : "success"
                                   }
                                   size="sm"
-                                  className="font-mono">
+                                  className="font-mono"
+                                >
                                   {cr.currency}
                                 </Badge>
                               )}
@@ -166,7 +234,8 @@ export const ContractRateTable = ({
                                     ? "purple"
                                     : "info"
                             }
-                            size="sm">
+                            size="sm"
+                          >
                             {cr.service || "LAYANAN PBM"}
                           </Badge>
                         </TD>
@@ -190,7 +259,8 @@ export const ContractRateTable = ({
                                       key={lr.id}
                                       variant="warning"
                                       size="sm"
-                                      className="font-mono">
+                                      className="font-mono"
+                                    >
                                       {lr.location}
                                       {parts.length > 0
                                         ? `: ${parts.join(" • ")}`

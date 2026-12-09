@@ -5,12 +5,16 @@ export const CustomsFinanceTriggerBlock = ({
   order,
   pebFile,
   setPebFile,
+  npeFile,
+  setNpeFile,
   cooFile,
   setCooFile,
 }: {
   order: OrderItem;
   pebFile: File | null;
   setPebFile: (f: File | null) => void;
+  npeFile: File | null;
+  setNpeFile: (f: File | null) => void;
   cooFile: File | null;
   setCooFile: (f: File | null) => void;
 }) => (
@@ -24,6 +28,16 @@ export const CustomsFinanceTriggerBlock = ({
       placeholder="Unggah dokumen PDF..."
       showClear={Boolean(pebFile || order.pebDocName)}
       onFileChange={setPebFile}
+    />
+    <FileUpload
+      required
+      label="Dokumen NPE (Nota Pelayanan Ekspor)"
+      file={npeFile}
+      existingFileName={order.npeDocName}
+      existingFileUrl={order.npeDocUrl}
+      placeholder="Unggah dokumen PDF..."
+      showClear={Boolean(npeFile || order.npeDocName)}
+      onFileChange={setNpeFile}
     />
     {order.includeCoo && (
       <FileUpload

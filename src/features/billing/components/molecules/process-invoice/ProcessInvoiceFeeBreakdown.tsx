@@ -174,7 +174,8 @@ export const ProcessInvoiceFeeBreakdown = ({
           </div>
         ) : pnbpQuote.free ? (
           <div className="text-slate-500 italic pl-2 text-[11px]">
-            PNBP dibebaskan ({pnbpQuote.freeReason || "Jetty Private / BUP"} — Rp 0).
+            PNBP dibebaskan ({pnbpQuote.freeReason || "Jetty Private / BUP"} —
+            Rp 0).
           </div>
         ) : !pnbpQuote.hasMasterRate ? (
           <div className="text-amber-800 bg-amber-50/90 border border-amber-200 rounded-lg px-2.5 py-1.5 text-[11px] font-medium">
@@ -186,7 +187,7 @@ export const ProcessInvoiceFeeBreakdown = ({
             {pnbpQuote.lines.map((line) => (
               <BillingAmountRow
                 key={line.key}
-                label={`• ${line.label} (@ Rp ${(line.ratePerTon || 0).toLocaleString("id-ID")}/MT):`}
+                label={`• ${line.label} (${line.rateLabel ?? `@ Rp ${(line.ratePerTon || 0).toLocaleString("id-ID")}/MT`}):`}
                 value={formatRupiah(line.amount || 0)}
                 valueClassName="font-mono font-medium text-blue-700"
               />

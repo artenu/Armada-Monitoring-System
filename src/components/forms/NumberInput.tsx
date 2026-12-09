@@ -18,6 +18,7 @@ export const NumberInput = ({
   required = false,
   className,
   id,
+  ariaLabel,
 }: NumberInputProps) => {
   const displayValue =
     value !== undefined && value !== null && !isNaN(value)
@@ -65,6 +66,7 @@ export const NumberInput = ({
         )}
         <input
           id={id}
+          aria-label={ariaLabel}
           type="text"
           inputMode="numeric"
           disabled={disabled}

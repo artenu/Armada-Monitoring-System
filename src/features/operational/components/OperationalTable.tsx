@@ -22,15 +22,35 @@ import {
   TH,
   TD,
   EmptyState,
+  SortableTH,
+  TablePagination,
+  RowNumberTH,
+  RowNumberTD,
 } from "@/components/ui";
 import { isCustomsService, isRkbmService } from "@/data/service-constants";
 import type { OperationalTableProps, OrderItem } from "@/types";
+import {
+  dateSortValue,
+  useTableControls,
+  type SortValue,
+} from "@/hooks/useTableControls";
 import {
   getMissingRequiredDocs,
   getOpsDocBadges,
   getOrderPairDsrDocSummary,
   resolveOperationalTableStatus,
 } from "../utils/operational-utils";
+
+const OPERATIONAL_SORTERS = {
+  schedule: (o) =>
+    dateSortValue(o.loadingStartDate || o.dischargeStartDate || o.startDate),
+  vessel: (o) => o.vessel,
+  armada: (o) => o.tugBoat || o.bargeNomination,
+  customer: (o) => o.customer,
+  service: (o) => o.service,
+  tonnage: (o) => o.finalDsr ?? o.estimatedTonnage,
+  status: (o) => o.status,
+} satisfies Record<string, (o: OrderItem) => SortValue>;
 
 export const OperationalTable = ({
   orders,
@@ -40,19 +60,35 @@ export const OperationalTable = ({
   onViewDetail,
 }: OperationalTableProps) => {
   const userRole = useAuthStore((state) => state.user?.role);
+  const table = useTableControls(orders, { sorters: OPERATIONAL_SORTERS });
   return (
-    <TableCard>
+    <TableCard footer={<TablePagination controls={table} itemLabel="order" />}>
       <Table>
         <THead>
           <tr>
-            <TH>Order ID & Jadwal</TH>
-            <TH>Mother Vessel</TH>
-            <TH>Tug Boat / Barge</TH>
-            <TH>Customer & Rute</TH>
-            <TH>Layanan</TH>
-            <TH>Tonase (MT)</TH>
+            <RowNumberTH />
+            <SortableTH sortKey="schedule" controls={table}>
+              Order ID & Jadwal
+            </SortableTH>
+            <SortableTH sortKey="vessel" controls={table}>
+              Mother Vessel
+            </SortableTH>
+            <SortableTH sortKey="armada" controls={table}>
+              Tug Boat / Barge
+            </SortableTH>
+            <SortableTH sortKey="customer" controls={table}>
+              Customer & Rute
+            </SortableTH>
+            <SortableTH sortKey="service" controls={table}>
+              Layanan
+            </SortableTH>
+            <SortableTH sortKey="tonnage" controls={table}>
+              Tonase (MT)
+            </SortableTH>
             <TH>Dokumen Ops</TH>
-            <TH>Status</TH>
+            <SortableTH sortKey="status" controls={table}>
+              Status
+            </SortableTH>
             <TH className="text-center">Aksi Operasional</TH>
           </tr>
         </THead>
@@ -61,10 +97,10 @@ export const OperationalTable = ({
             <EmptyState
               message="Tidak ada data order operasional pada tab ini."
               icon={Ship}
-              colSpan={9}
+              colSpan={10}
             />
           ) : (
-            orders.map((order: OrderItem) => {
+            table.pageRows.map((order: OrderItem, index) => {
               const statusMeta = resolveOperationalTableStatus(order);
               const isBongkarOnly = statusMeta.actionTerm === "Bongkar";
               const isRkbm = isRkbmService(order.service);
@@ -103,6 +139,7 @@ export const OperationalTable = ({
 
               return (
                 <TR key={order.id}>
+                  <RowNumberTD value={table.startIndex + index + 1} />
                   {/* Order ID & Jadwal */}
                   <TD>
                     <span className="font-mono font-bold text-slate-900 block">
@@ -244,7 +281,7 @@ export const OperationalTable = ({
                           leftIcon={FileCheck2}
                           onClick={() => onUpdateDsrDocs(order)}
                           title="Lengkapi, ganti, atau hapus dokumen DSR per pasangan armada">
-                          <span>Lengkapi Dokumen DSR</span>
+                          <span>Docs DSR</span>
                           {dsrDocSummary.badgeText && (
                             <Badge
                               variant="warning"

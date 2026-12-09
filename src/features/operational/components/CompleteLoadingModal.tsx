@@ -1,7 +1,7 @@
 import { useState, type SubmitEvent } from "react";
 import { CheckCircle2, Scale, AlertCircle } from "lucide-react";
 import { Modal, Button } from "@/components/ui";
-import { DateInput, Input } from "@/components/forms";
+import { DateInput, FileUpload, Input } from "@/components/forms";
 import {
   isCustomsService,
   isFenderMooringService,
@@ -18,6 +18,7 @@ import {
 import type {
   CompleteLoadingFormProps,
   CompleteLoadingModalProps,
+  CompleteOperationExtras,
   CompleteOperationFleetPairInput,
 } from "@/types/Operational/operationalTypes";
 import { DsrDocUploadControl } from "./molecules/DsrDocUploadControl";
@@ -40,6 +41,8 @@ const CompleteLoadingForm = ({
   const resolvedPairs = isPairMode ? resolveOrderFleetPairs(order) : [];
   const showPairInputs = isPairMode && resolvedPairs.length > 0;
   const isBongkarOnly = isRkbm && order.rkbmType === "Bongkar";
+  // RKBM: Final DSR tidak wajib (PNBP & tagihan memakai estimasi tonase bila kosong)
+  const isDsrOptional = isRkbm;
   const actionMeta = resolveOperationalActionMeta(order);
   const serviceLabel = isRkbm
     ? `RKBM ${order.rkbmType || "Muat / Bongkar"}`
@@ -69,6 +72,7 @@ const CompleteLoadingForm = ({
   const [pairDocDrafts, setPairDocDrafts] = useState<PairDocDraft[]>(() =>
     resolvedPairs.map(() => ({ newFile: null, markDeleted: false })),
   );
+  const [pnbpFile, setPnbpFile] = useState<File | null>(null);
   const [rowErrors, setRowErrors] = useState<Record<number, string>>({});
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -91,15 +95,32 @@ const CompleteLoadingForm = ({
   const parsedPairValues = pairDsrInputs.map((val) =>
     parseIndonesianDecimalInput(val),
   );
+  const isPairRowValid = (num: number, idx: number) =>
+    (Number.isFinite(num) && num >= 0) ||
+    (isDsrOptional && !pairDsrInputs[idx]?.trim());
   const allPairRowsValid =
-    resolvedPairs.length > 0 &&
-    parsedPairValues.every((num) => Number.isFinite(num) && num >= 0);
+    resolvedPairs.length > 0 && parsedPairValues.every(isPairRowValid);
+  const hasAnyPairDsr = parsedPairValues.some(
+    (num) => Number.isFinite(num) && num >= 0,
+  );
   const totalPairDsr = parsedPairValues.reduce(
     (sum, num) => sum + (Number.isFinite(num) && num >= 0 ? num : 0),
     0,
   );
   const isPairSubmitDisabled =
-    showPairInputs && (!allPairRowsValid || totalPairDsr <= 0);
+    showPairInputs &&
+    (!allPairRowsValid || (!isDsrOptional && totalPairDsr <= 0));
+
+  /** Unggah dokumen PNBP (RKBM) bila ada berkas baru */
+  const uploadPnbpExtras = async (): Promise<CompleteOperationExtras> => {
+    if (!isRkbm || !pnbpFile) {
+      return {};
+    }
+    return {
+      pnbpDocUrl: await uploadFile(pnbpFile),
+      pnbpDocName: pnbpFile.name,
+    };
+  };
 
   const handleSelectPairFile = (idx: number, file: File | null) => {
     setPairDocDrafts((prev) =>
@@ -179,16 +200,20 @@ const CompleteLoadingForm = ({
     if (showPairInputs) {
       const nextRowErrors: Record<number, string> = {};
       parsedPairValues.forEach((val, idx) => {
-        if (!Number.isFinite(val) || val < 0) {
+        if (!isPairRowValid(val, idx)) {
           nextRowErrors[idx] = "Masukkan angka tonase valid (minimal 0).";
         }
       });
       if (Object.keys(nextRowErrors).length > 0) {
         setRowErrors(nextRowErrors);
-        setErrorMessage("Lengkapi Final DSR pada semua pasangan armada.");
+        setErrorMessage(
+          isDsrOptional
+            ? "Periksa kembali Final DSR yang diisi (angka minimal 0, atau kosongkan)."
+            : "Lengkapi Final DSR pada semua pasangan armada.",
+        );
         return;
       }
-      if (totalPairDsr <= 0) {
+      if (!isDsrOptional && totalPairDsr <= 0) {
         setErrorMessage("Total Final DSR seluruh pasangan harus lebih dari 0 MT.");
         return;
       }
@@ -196,6 +221,8 @@ const CompleteLoadingForm = ({
       setRowErrors({});
       setErrorMessage(null);
       setIsSubmitting(true);
+      const pairFinalDsrOf = (idx: number) =>
+        Number.isFinite(parsedPairValues[idx]) ? parsedPairValues[idx] : null;
       try {
         const fleetPairsPayload: CompleteOperationFleetPairInput[] =
           await Promise.all(
@@ -206,7 +233,7 @@ const CompleteLoadingForm = ({
                 return {
                   barge: pair.barge,
                   tugBoat: pair.tugBoat,
-                  finalDsr: parsedPairValues[idx],
+                  finalDsr: pairFinalDsrOf(idx),
                   finalDsrDocUrl: uploadedUrl,
                   finalDsrDocName: docDraft.newFile.name,
                 };
@@ -215,7 +242,7 @@ const CompleteLoadingForm = ({
                 return {
                   barge: pair.barge,
                   tugBoat: pair.tugBoat,
-                  finalDsr: parsedPairValues[idx],
+                  finalDsr: pairFinalDsrOf(idx),
                   finalDsrDocUrl: "",
                   finalDsrDocName: "",
                 };
@@ -223,22 +250,26 @@ const CompleteLoadingForm = ({
               return {
                 barge: pair.barge,
                 tugBoat: pair.tugBoat,
-                finalDsr: parsedPairValues[idx],
+                finalDsr: pairFinalDsrOf(idx),
               };
             }),
           );
 
+        const extras = await uploadPnbpExtras();
         const result = await onComplete(
           order.id,
           completeDate,
-          totalPairDsr,
+          hasAnyPairDsr ? totalPairDsr : undefined,
           fleetPairsPayload,
+          extras,
         );
         handleCompleteResponse(result);
       } catch (err) {
-        console.error("Gagal mengunggah dokumen DSR:", err);
+        console.error("Gagal mengunggah dokumen DSR / PNBP:", err);
         setErrorMessage(
-          "Gagal mengunggah dokumen DSR. Pastikan format PDF/JPG/PNG dan coba lagi.",
+          isRkbm
+            ? "Gagal mengunggah dokumen DSR / PNBP. Pastikan format PDF/JPG/PNG dan coba lagi."
+            : "Gagal mengunggah dokumen DSR. Pastikan format PDF/JPG/PNG dan coba lagi.",
         );
       } finally {
         setIsSubmitting(false);
@@ -247,12 +278,14 @@ const CompleteLoadingForm = ({
     }
 
     const parsedDsr = parseIndonesianDecimalInput(finalDsr);
+    const isEmptyOptionalDsr = isDsrOptional && !finalDsr.trim();
     if (
-      !Number.isFinite(parsedDsr) ||
-      (isFenderMooring ? parsedDsr < 0 : parsedDsr <= 0)
+      !isEmptyOptionalDsr &&
+      (!Number.isFinite(parsedDsr) ||
+        (isFenderMooring || isDsrOptional ? parsedDsr < 0 : parsedDsr <= 0))
     ) {
       setErrorMessage(
-        isFenderMooring
+        isFenderMooring || isDsrOptional
           ? "Masukkan angka Final DSR yang valid (minimal 0)."
           : "Masukkan tonase realisasi Final DSR yang valid (angka lebih dari 0).",
       );
@@ -263,8 +296,20 @@ const CompleteLoadingForm = ({
     setErrorMessage(null);
     setIsSubmitting(true);
     try {
-      const result = await onComplete(order.id, completeDate, parsedDsr);
+      const extras = await uploadPnbpExtras();
+      const result = await onComplete(
+        order.id,
+        completeDate,
+        isEmptyOptionalDsr ? undefined : parsedDsr,
+        undefined,
+        extras,
+      );
       handleCompleteResponse(result);
+    } catch (err) {
+      console.error("Gagal mengunggah dokumen PNBP:", err);
+      setErrorMessage(
+        "Gagal mengunggah dokumen PNBP. Pastikan format PDF/JPG/PNG dan coba lagi.",
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -330,7 +375,11 @@ const CompleteLoadingForm = ({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <label className="text-xs font-bold text-slate-800">
                 Final DSR &amp; Dokumen DSR per Pasangan Armada ({resolvedPairs.length} Set){" "}
-                <span className="text-red-500">*</span>
+                {isDsrOptional ? (
+                  <span className="font-normal text-slate-400">(opsional)</span>
+                ) : (
+                  <span className="text-red-500">*</span>
+                )}
               </label>
               <span className="text-[11px] text-slate-500 font-mono">
                 Estimasi Total:{" "}
@@ -362,8 +411,12 @@ const CompleteLoadingForm = ({
                     <div className="sm:col-span-5">
                       <Input
                         type="text"
-                        required
-                        label="Final DSR (MT)"
+                        required={!isDsrOptional}
+                        label={
+                          isDsrOptional
+                            ? "Final DSR (MT, opsional)"
+                            : "Final DSR (MT)"
+                        }
                         badgeText="MT"
                         placeholder="Contoh: 7.300,83"
                         className="font-mono font-bold"
@@ -428,19 +481,30 @@ const CompleteLoadingForm = ({
                   Total Final DSR (Otomatis):
                 </span>
                 <span className="font-mono font-bold text-sm text-emerald-800">
-                  {totalPairDsr.toLocaleString("id-ID", {
-                    maximumFractionDigits: 4,
-                  })}{" "}
-                  MT
+                  {isDsrOptional && !hasAnyPairDsr
+                    ? "Belum diisi"
+                    : `${totalPairDsr.toLocaleString("id-ID", {
+                        maximumFractionDigits: 4,
+                      })} MT`}
                 </span>
               </div>
+              {isDsrOptional && !hasAnyPairDsr && (
+                <p className="text-[11px] text-slate-500 leading-relaxed">
+                  Final DSR boleh dikosongkan. PNBP &amp; tagihan memakai
+                  estimasi tonase sampai Final DSR diisi.
+                </p>
+              )}
             </div>
           </div>
         ) : (
           <Input
             type="text"
-            required
-            label="Final DSR / Realisasi Tonase (MT)"
+            required={!isDsrOptional}
+            label={
+              isDsrOptional
+                ? "Final DSR / Realisasi Tonase (MT, opsional)"
+                : "Final DSR / Realisasi Tonase (MT)"
+            }
             startIcon={Scale}
             placeholder="Contoh: 7.300,83"
             value={finalDsr}
@@ -451,6 +515,26 @@ const CompleteLoadingForm = ({
               }
             }}
             helperText={`Total Estimasi Tonase Muatan (Sales): ${totalEstimatedTonnage.toLocaleString("id-ID", { maximumFractionDigits: 4 })} MT`}
+          />
+        )}
+
+        {/* Dokumen PNBP (khusus RKBM) */}
+        {isRkbm && (
+          <FileUpload
+            label="Dokumen PNBP (opsional)"
+            file={pnbpFile}
+            existingFileName={order.pnbpDocName}
+            existingFileUrl={order.pnbpDocUrl}
+            previewTitle="Dokumen PNBP"
+            placeholder="Unggah Dokumen PNBP (PDF/JPG/PNG)..."
+            showClear={Boolean(pnbpFile)}
+            disabled={isSubmitting}
+            onFileChange={(file) => {
+              setPnbpFile(file);
+              if (errorMessage) {
+                setErrorMessage(null);
+              }
+            }}
           />
         )}
 
