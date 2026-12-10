@@ -1,7 +1,6 @@
 import {
-  getServiceCategory,
+  getServiceDisplayLabel,
   isRkbmService,
-  SERVICE_SHORT_LABELS,
 } from "@/data/service-constants";
 import {
   formatLongDate,
@@ -80,9 +79,7 @@ export const buildCompleteConfirm = ({
   details.push({ label: "Customer", value: order.customer || "-" });
   details.push({
     label: "Layanan",
-    value: isRkbm
-      ? `RKBM ${order.rkbmType || "Muat / Bongkar"}`
-      : SERVICE_SHORT_LABELS[getServiceCategory(order.service)],
+    value: getServiceDisplayLabel(order.service, order.rkbmType),
   });
 
   // Tanggal: rencana Sales hanya diperingatkan (Ops tidak bisa mengubahnya)

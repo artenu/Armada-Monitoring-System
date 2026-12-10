@@ -37,6 +37,8 @@ export interface ServiceBadgeProps {
   dot?: boolean;
   /** Tampilkan label ringkas (mis. "Jasa PBM") alih-alih nama layanan lengkap */
   short?: boolean;
+  /** Jenis RKBM (Muat / Bongkar / Muat & Bongkar); dipakai label ringkas, mis. "RKBM Muat" */
+  rkbmType?: string;
   className?: string;
 }
 
@@ -108,3 +110,42 @@ export interface StatCardProps {
 
 //////////////////////////////////////////////////////////////////////////
 
+
+export interface FleetPairSummaryItem {
+  tugBoat?: string;
+  barge?: string;
+  tonnage?: number;
+}
+
+export interface FleetPairsSummaryProps {
+  pairs: FleetPairSummaryItem[];
+  /** Teks bila belum ada armada */
+  emptyLabel?: string;
+  /** Tampilkan tonase per pasangan saat daftar dibuka */
+  showTonnage?: boolean;
+  className?: string;
+}
+
+export interface ActionMenuItem {
+  key: string;
+  label: string;
+  icon?: LucideIcon;
+  onSelect: () => void;
+  disabled?: boolean;
+  /** Alasan nonaktif, tampil kecil di bawah label */
+  hint?: string;
+  /** Aksi berbahaya (merah), mis. Batalkan Order */
+  danger?: boolean;
+  /** Garis pemisah di atas item ini */
+  separated?: boolean;
+  /** Teks kecil di kanan label, mis. "1/2" */
+  badge?: string;
+  hidden?: boolean;
+}
+
+export interface ActionMenuProps {
+  items: ActionMenuItem[];
+  /** Label aksesibilitas tombol pemicu, mis. "Aksi lain untuk JOB-2026-001" */
+  label: string;
+  align?: "start" | "end";
+}

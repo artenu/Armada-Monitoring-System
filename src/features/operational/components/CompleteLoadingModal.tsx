@@ -4,6 +4,7 @@ import { Modal, Button } from "@/components/ui";
 import { confirmDialog } from "@/stores/confirm-store";
 import { DateInput, Input } from "@/components/forms";
 import {
+  getServiceDisplayLabel,
   isCustomsService,
   isFenderMooringService,
   isRkbmService,
@@ -50,7 +51,7 @@ const CompleteLoadingForm = ({
   const isDsrOptional = isRkbm;
   const actionMeta = resolveOperationalActionMeta(order);
   const serviceLabel = isRkbm
-    ? `RKBM ${order.rkbmType || "Muat / Bongkar"}`
+    ? getServiceDisplayLabel(order.service, order.rkbmType)
     : order.service;
 
   const [completeDate, setCompleteDate] = useState<string>(
