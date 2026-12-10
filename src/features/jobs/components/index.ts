@@ -1,3 +1,3 @@
 export * from "./CreateOrderModal";
-export * from "./JobSearchBar";
+export * from "./JobFilterBar";
 export * from "./JobTable";

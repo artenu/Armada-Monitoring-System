@@ -5,6 +5,8 @@ import type {
   CreateOrderModalFiles,
 } from "@/types";
 import type { DashboardMetrics } from "@/types/dashboard/dashboardTypes";
+import type { JobTab } from "@/types";
+import { getMonitoringStage } from "@/features/dashboard/utils/order-stage";
 import { nextSequentialId } from "@/utils/id";
 import { getContractRateByCustomerAndService } from "@/data/pricing-data";
 import { readMasterStore } from "@/data/master-storage";
@@ -96,22 +98,54 @@ export const computeDashboardMetrics = (
 /**
  * 2. Filter pesanan berdasarkan kata kunci pencarian
  */
+/** Tab kategori sebuah order; tahapnya sama dengan Dashboard */
+export const getJobTab = (order: OrderItem): Exclude<JobTab, "all"> => {
+  const stage = getMonitoringStage(order.status);
+  return stage === "sales" ? "draft" : stage;
+};
+
+/** Jumlah order per tab. "Semua" = order aktif (tanpa yang dibatalkan), sama dengan Job Operational */
+export const countJobTabs = (orders: OrderItem[]): Record<JobTab, number> => {
+  const counts: Record<JobTab, number> = {
+    all: 0,
+    draft: 0,
+    ops: 0,
+    billing: 0,
+    paid: 0,
+    cancelled: 0,
+  };
+  for (const order of orders) {
+    const tab = getJobTab(order);
+    counts[tab] += 1;
+    if (tab !== "cancelled") {
+      counts.all += 1;
+    }
+  }
+  return counts;
+};
+
 export const filterJobs = (
   orders: OrderItem[],
   searchQuery: string,
+  activeTab: JobTab = "all",
 ): OrderItem[] => {
-  if (!searchQuery.trim()) {
-    return orders;
-  }
-  const q = searchQuery.toLowerCase();
+  const q = searchQuery.trim().toLowerCase();
 
-  return orders.filter(
-    (item) =>
+  return orders.filter((item) => {
+    const tab = getJobTab(item);
+    if (activeTab === "all" ? tab === "cancelled" : tab !== activeTab) {
+      return false;
+    }
+    if (!q) {
+      return true;
+    }
+    return (
       item.id.toLowerCase().includes(q) ||
       (item.vessel || "").toLowerCase().includes(q) ||
       item.customer.toLowerCase().includes(q) ||
-      (item.bargeNomination || "").toLowerCase().includes(q),
-  );
+      (item.bargeNomination || "").toLowerCase().includes(q)
+    );
+  });
 };
 
 /**

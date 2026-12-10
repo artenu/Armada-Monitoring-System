@@ -1,7 +1,9 @@
-import { Ship, CheckCircle2, Pencil, Send, Eye, Trash2 } from "lucide-react";
+import { Ship, Pencil, Send, Eye, Trash2 } from "lucide-react";
 import {
   Button,
-  Badge,
+  ServiceBadge,
+  StatusBadge,
+  FleetPairsSummary,
   TableCard,
   Table,
   THead,
@@ -16,11 +18,29 @@ import {
   RowNumberTD,
 } from "@/components/ui";
 import { isCustomsService } from "@/data/service-constants";
+import { resolveOrderFleetPairs } from "@/features/operational/utils/operational-utils";
 import type { JobTableProps, OrderItem } from "@/types";
-import { useTableControls, type SortValue } from "@/hooks/useTableControls";
+import {
+  dateSortValue,
+  useTableControls,
+  type SortValue,
+} from "@/hooks/useTableControls";
+import {
+  formatClock,
+  formatShortDate,
+  parseDateValue,
+} from "@/features/dashboard/utils/date-format";
+
+/** "10 Des 2026" atau "-" */
+const shortDate = (value?: string | null) => {
+  const date = parseDateValue(value);
+  return date ? formatShortDate(date) : "-";
+};
 
 const JOB_SORTERS = {
   id: (o) => o.id,
+  createdAt: (o) => dateSortValue(o.createdAt),
+  startDate: (o) => dateSortValue(o.startDate),
   vessel: (o) => o.vessel,
   customer: (o) => o.customer,
   service: (o) => o.service,
@@ -41,6 +61,12 @@ export const JobTable = ({
         <THead>
           <tr>
             <RowNumberTH />
+            <SortableTH sortKey="createdAt" controls={table}>
+              Tgl. Order
+            </SortableTH>
+            <SortableTH sortKey="startDate" controls={table}>
+              Tgl. Pekerjaan
+            </SortableTH>
             <SortableTH sortKey="id" controls={table}>
               No. Job & Armada
             </SortableTH>
@@ -67,7 +93,7 @@ export const JobTable = ({
             <EmptyState
               message="Tidak ada order yang cocok dengan pencarian Anda."
               icon={Ship}
-              colSpan={8}
+              colSpan={10}
             />
           ) : (
             table.pageRows.map((order, index) => {
@@ -83,18 +109,39 @@ export const JobTable = ({
                   : "";
               const routeSubtitle =
                 `${routeLabel || ""}${activityLabel}`.trim();
+              const createdAt = parseDateValue(order.createdAt);
 
               return (
                 <TR key={order.id}>
                   <RowNumberTD value={table.startIndex + index + 1} />
+
+                  {/* Tgl. Order (created_at dari server) */}
+                  <TD className="whitespace-nowrap">
+                    <span className="font-semibold text-slate-800 block">
+                      {createdAt ? formatShortDate(createdAt) : "-"}
+                    </span>
+                    {createdAt && (
+                      <span className="text-[10.5px] text-slate-400 block mt-0.5">
+                        {formatClock(createdAt)} WIB
+                      </span>
+                    )}
+                  </TD>
+
+                  {/* Tgl. Pekerjaan (rencana Sales) */}
+                  <TD className="whitespace-nowrap font-semibold text-slate-800">
+                    {shortDate(order.startDate)}
+                  </TD>
                   {/* No. Job & Armada */}
                   <TD>
                     <span className="font-mono font-bold text-red-600 block">
                       {order.id}
                     </span>
-                    <span className="font-bold text-slate-900 block text-xs mt-0.5">
-                      {order.bargeNomination}
-                    </span>
+                    <FleetPairsSummary
+                      pairs={resolveOrderFleetPairs(order)}
+                      showTonnage
+                      emptyLabel=""
+                      className="mt-0.5 text-xs"
+                    />
                   </TD>
 
                   {/* Mother Vessel */}
@@ -117,9 +164,13 @@ export const JobTable = ({
 
                   {/* Layanan & Rute */}
                   <TD>
-                    <Badge variant="neutral" size="sm">
-                      {order.service}
-                    </Badge>
+                    <ServiceBadge
+                      service={order.service}
+                      rkbmType={order.rkbmType ?? ""}
+                      short
+                      dot
+                      className="whitespace-nowrap"
+                    />
                     {routeSubtitle && (
                       <span className="text-[10.5px] text-slate-500 block mt-1">
                         {routeSubtitle}
@@ -152,9 +203,7 @@ export const JobTable = ({
                         Kirim ke Ops
                       </Button>
                     ) : (
-                      <Badge variant="info" icon={CheckCircle2}>
-                        {order.status}
-                      </Badge>
+                      <StatusBadge status={order.status} />
                     )}
                   </TD>
 
