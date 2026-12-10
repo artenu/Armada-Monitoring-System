@@ -2,9 +2,21 @@ import { create } from "zustand";
 
 export type ConfirmVariant = "danger" | "primary" | "warning";
 
+/** Satu baris ringkasan data yang dicek ulang user sebelum konfirmasi */
+export interface ConfirmDetail {
+  label: string;
+  value: string;
+  /** Tandai baris yang perlu perhatian (mis. selisih DSR besar) */
+  highlight?: boolean;
+}
+
 export interface ConfirmOptions {
   title: string;
   message: string;
+  /** Ringkasan data (label: nilai) di bawah pesan */
+  details?: ConfirmDetail[];
+  /** Peringatan yang tidak memblokir, ditampilkan di kotak kuning */
+  warnings?: string[];
   confirmLabel?: string;
   cancelLabel?: string;
   variant?: ConfirmVariant;

@@ -6,6 +6,7 @@ export const OPERATIONAL_TAB_CONFIGS: OperationalTabConfig[] = [
   { id: "pending", label: "Belum Diproses" },
   { id: "loading", label: "Proses Ops" },
   { id: "completed", label: "Selesai Ops" },
+  { id: "cancelled", label: "Dibatalkan" },
 ];
 
 export const getMasterAgentList = (): string[] => getActiveMasterNames("agen");

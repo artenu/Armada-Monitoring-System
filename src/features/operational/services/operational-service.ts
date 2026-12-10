@@ -1,6 +1,6 @@
 import { apiClient } from "@/lib/api-client";
 import type { ApiResponse } from "@/types/api";
-import type { OrderItem } from "@/types";
+import type { CancelOrderPayload, OrderItem } from "@/types";
 import type {
   OperationalUpdatePayload,
   UpdateDsrDocsPayload,
@@ -63,6 +63,18 @@ export const operationalService = {
   ): Promise<OrderItem> {
     const response = await apiClient.put<ApiResponse<OrderItem>>(
       `/operational/orders/${orderId}/dsr-docs`,
+      payload,
+    );
+    return response.data.data;
+  },
+
+  // 4. Batalkan order (sebelum tahap Finance) dengan kategori + keterangan
+  async cancelOrder(
+    orderId: string,
+    payload: CancelOrderPayload,
+  ): Promise<OrderItem> {
+    const response = await apiClient.post<ApiResponse<OrderItem>>(
+      `/operational/orders/${orderId}/cancel`,
       payload,
     );
     return response.data.data;

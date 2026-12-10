@@ -106,7 +106,8 @@ export type OrderStatus =
   | "Menunggu Pembayaran"
   | "Terkirim"
   | "Diterima"
-  | "Lunas";
+  | "Lunas"
+  | "Dibatalkan";
 
 export interface OrderItem
   extends SalesOrderFields, OperationalOrderFields, FinanceOrderFields {
@@ -116,6 +117,13 @@ export interface OrderItem
   createdAt?: string;
   /** ISO datetime dari server: perubahan terakhir order */
   updatedAt?: string;
+  /** Diisi server saat order dibatalkan Operasional */
+  cancelledAt?: string;
+  cancelledBy?: string;
+  cancelReasonCategory?: string;
+  cancelReason?: string;
+  /** Status order sesaat sebelum dibatalkan */
+  cancelledFromStatus?: OrderStatus;
 }
 
 export interface JobStats {
@@ -360,9 +368,17 @@ export interface CustomsTransportModeFieldProps {
 export interface ChargeUnitRadioGridProps {
   register: UseFormRegister<OrderFormData>;
   fieldName: "chargeUnit" | "rkbmMuatChargeUnit" | "rkbmBongkarChargeUnit";
-  colorScheme: "emerald" | "amber" | "blue";
+  colorScheme: ChargeUnitColorScheme;
+  /** Warna berbeda per opsi (menimpa colorScheme), mis. Spot umum: emerald/amber/blue */
+  optionSchemes?: {
+    mt: ChargeUnitColorScheme;
+    doc: ChargeUnitColorScheme;
+    lumpsum: ChargeUnitColorScheme;
+  };
   docDescription: string;
 }
+
+export type ChargeUnitColorScheme = "emerald" | "amber" | "blue";
 
 export interface OrderServiceDetailCardProps {
   register: UseFormRegister<OrderFormData>;
@@ -429,6 +445,8 @@ export interface OrderDocumentsSectionProps {
   setSuratPermohonanFile: (f: File | null) => void;
   suratPernyataanFile: File | null;
   setSuratPernyataanFile: (f: File | null) => void;
+  /** Pesan berkas wajib yang belum diunggah (dari validasi submit) */
+  fileError?: string | null;
 }
 
 export interface UseCustomsFleetSyncParams {

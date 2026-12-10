@@ -1,6 +1,8 @@
 import { useDashboardMetrics } from "@/features/jobs/hooks/useDashboardMetrics";
-import { DashboardKpiCards } from "@/features/dashboard/components/DashboardKpiCards";
-import { MonitoringOrdersTable } from "@/features/dashboard/components/MonitoringOrdersTable";
+import {
+  DashboardKpiCards,
+  MonitoringOrdersTable,
+} from "@/features/dashboard/components";
 import { RkbmLocationTrackingCard } from "@/features/location-tracking/components";
 
 export const DashboardPage = () => {

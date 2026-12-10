@@ -53,8 +53,10 @@ const INVOICED_STATUSES = new Set<OrderStatus>([
  * Hitung ringkasan metrik dashboard dari daftar order (sebaran layanan, progres, dan finansial).
  */
 export const computeDashboardMetrics = (
-  orders: OrderItem[],
+  allOrders: OrderItem[],
 ): DashboardMetrics => {
+  // Order dibatalkan tidak dihitung di metrik (bukan order aktif maupun selesai)
+  const orders = allOrders.filter((o) => o.status !== "Dibatalkan");
   const countByCategory = (category: ServiceCategory) =>
     orders.filter((o) => getServiceCategory(o.service) === category).length;
 

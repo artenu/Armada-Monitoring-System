@@ -8,6 +8,8 @@ export * from "./users/user";
 export * from "./jobs/jobTypes";
 export * from "./Operational/operationalTypes";
 export * from "./finance/financeTypes";
+export * from "./finance/financeTypes";
+export * from "./utils/utilsTypes";
 
 // 4. Master Data Types
 export * from "./master/master-data";

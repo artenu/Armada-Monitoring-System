@@ -2,17 +2,15 @@ import { useEffect, useId, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Clock, ExternalLink, History, ShieldCheck, X } from "lucide-react";
 import { Button, ServiceBadge, StatusBadge } from "@/components/ui";
-import { cn } from "@/utils/cn";
 import { useAuthStore } from "@/stores/auth-store";
 import { useOrderTimeline } from "@/features/dashboard/hooks/useOrderTimeline";
+import { formatDateTime } from "@/features/dashboard/utils/date-format";
 import {
-  formatDateTime,
-  formatPairLabel,
-  getFleetPairs,
-  getRouteStops,
-  getWorkLocation,
-} from "@/features/dashboard/utils/monitoring-utils";
+  getOrderHeadline,
+  getOrderSubline,
+} from "@/features/dashboard/utils/order-display";
 import type { OrderItem } from "@/types";
+import { UnderlineTab } from "../atoms/UnderlineTab";
 import { OrderStepper } from "./OrderStepper";
 import { OrderTimelineTab } from "./OrderTimelineTab";
 import { OrderStatusTab } from "./OrderStatusTab";
@@ -34,27 +32,6 @@ interface OrderDetailModalProps {
   now: number;
   onClose: () => void;
 }
-
-const headline = (order: OrderItem) => {
-  const pairs = getFleetPairs(order);
-  if (pairs.length > 0) {
-    const first = formatPairLabel(pairs[0]);
-    return pairs.length > 1 ? `${first} (+${pairs.length - 1} pasang)` : first;
-  }
-  return order.vessel || "Armada belum ditentukan";
-};
-
-const subline = (order: OrderItem) => {
-  const { main } = getRouteStops(order);
-  const route =
-    main.length > 0
-      ? main.map((s) => s.label).join(" → ")
-      : getWorkLocation(order);
-  const hasPairs = getFleetPairs(order).length > 0;
-  return [hasPairs ? order.vessel : undefined, order.customer, route]
-    .filter(Boolean)
-    .join(" · ");
-};
 
 const OrderDetailDialog = ({
   order,
@@ -84,6 +61,8 @@ const OrderDetailDialog = ({
     return () => document.removeEventListener("keydown", handleKey);
   }, [onClose]);
 
+  const headline = getOrderHeadline(order);
+  const subline = getOrderSubline(order);
   const canOpenJob = Boolean(role && JOB_DETAIL_ROLES.has(role));
   const openOrderPage = () => {
     if (canOpenJob) {
@@ -128,11 +107,11 @@ const OrderDetailDialog = ({
               <h3
                 id={titleId}
                 className="mt-1 truncate text-base font-bold text-slate-900 sm:text-lg"
-                title={headline(order)}>
-                {headline(order)}
+                title={headline}>
+                {headline}
               </h3>
-              <p className="truncate text-xs text-slate-500" title={subline(order)}>
-                {subline(order)}
+              <p className="truncate text-xs text-slate-500" title={subline}>
+                {subline}
               </p>
             </div>
             <button
@@ -147,37 +126,21 @@ const OrderDetailDialog = ({
           <OrderStepper order={order} />
 
           <div role="tablist" className="flex gap-1">
-            {tabs.map(({ key, label, icon: Icon }) => {
-              const active = tab === key;
-              return (
-                <button
-                  key={key}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => setTab(key)}
-                  className={cn(
-                    "-mb-px flex items-center gap-1.5 border-b-2 px-3 py-2 text-xs font-semibold cursor-pointer",
-                    active
-                      ? "border-red-600 text-red-700"
-                      : "border-transparent text-slate-500 hover:text-slate-800",
-                  )}>
-                  <Icon className="h-3.5 w-3.5" />
-                  {label}
-                  {key === "timeline" && entries.length > 0 && (
-                    <span
-                      className={cn(
-                        "rounded-md px-1.5 text-[10.5px]",
-                        active
-                          ? "bg-red-100 text-red-700"
-                          : "bg-slate-100 text-slate-500",
-                      )}>
-                      {entries.length}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
+            {tabs.map(({ key, label, icon }) => (
+              <UnderlineTab
+                key={key}
+                size="sm"
+                icon={icon}
+                active={tab === key}
+                count={
+                  key === "timeline" && entries.length > 0
+                    ? entries.length
+                    : undefined
+                }
+                onClick={() => setTab(key)}>
+                {label}
+              </UnderlineTab>
+            ))}
           </div>
         </div>
 

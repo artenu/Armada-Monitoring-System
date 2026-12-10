@@ -23,7 +23,13 @@ export interface DashboardMetrics {
 export type MonitoringServiceTab = "all" | "pbm" | "rkbm" | "customs" | "fender";
 
 /** Tahap departemen: Sales -> Operasional -> Billing -> Lunas */
-export type MonitoringStage = "all" | "sales" | "ops" | "billing" | "paid";
+export type MonitoringStage =
+  | "all"
+  | "sales"
+  | "ops"
+  | "billing"
+  | "paid"
+  | "cancelled";
 
 /** Jenis tanggal yang difilter */
 export type MonitoringDateField = "order" | "work";

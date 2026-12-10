@@ -106,6 +106,7 @@ export const RkbmScheduleSection = ({
           <DateInput
             label="Tanggal Completed"
             value={completedDate}
+            min={commencedDate || undefined}
             onChange={(e) => onCompletedDateChange?.(e.target.value)}
           />
           {!isFenderMooring && (

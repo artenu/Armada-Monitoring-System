@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import type {
+  CancelOrderPayload,
   OrderItem,
   OperationalUpdatePayload,
   UpdateDsrDocsPayload,
@@ -43,6 +44,7 @@ interface OrderState {
     id: string,
     payload: CompleteOperationPayload,
   ) => Promise<void>;
+  cancelOrder: (id: string, payload: CancelOrderPayload) => Promise<void>;
 
   // Finance
   processInvoice: (id: string, payload: InvoicePayload) => Promise<void>;
@@ -112,6 +114,10 @@ export const useOrderStore = create<OrderState>((set, get) => {
 
     completeOperation: async (id, payload) => {
       replaceOrder(await operationalService.completeOperation(id, payload));
+    },
+
+    cancelOrder: async (id, payload) => {
+      replaceOrder(await operationalService.cancelOrder(id, payload));
     },
 
     processInvoice: async (id, payload) => {

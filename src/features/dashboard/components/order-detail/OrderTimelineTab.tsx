@@ -1,10 +1,8 @@
 import { AlertCircle } from "lucide-react";
 import { Spinner } from "@/components/ui";
 import { cn } from "@/utils/cn";
-import {
-  formatDateTime,
-  getOrderStepIndex,
-} from "@/features/dashboard/utils/monitoring-utils";
+import { formatDateTime } from "@/features/dashboard/utils/date-format";
+import { getOrderStepIndex } from "@/features/dashboard/utils/order-stage";
 import type { OrderItem } from "@/types";
 import type { OrderTimelineEntry } from "@/types/dashboard/dashboardTypes";
 
@@ -20,6 +18,9 @@ interface TimelineItem {
 
 /** Tahap yang belum terjadi (abu-abu), sesuai stepper */
 const upcomingItems = (order: OrderItem): TimelineItem[] => {
+  if (order.status === "Dibatalkan") {
+    return [];
+  }
   const current = getOrderStepIndex(order.status);
   const upcoming: Array<[number, string, string]> = [
     [1, "Dikirim ke Operasional", "Menunggu Sales mengirim order"],

@@ -207,6 +207,18 @@ export const useUpdateRkbmModal = ({
     if (isSaving) {
       return;
     }
+    // Tanggal Completed tidak boleh lebih awal dari Commenced (keduanya diisi Operasional)
+    if (
+      !isRkbm &&
+      commencedDate &&
+      completedDate &&
+      completedDate.slice(0, 10) < commencedDate.slice(0, 10)
+    ) {
+      setSaveError(
+        "Tanggal Completed tidak boleh lebih awal dari Tanggal Mulai Commenced.",
+      );
+      return;
+    }
 
     const determinedRkbmType:
       | "Muat / Bongkar"

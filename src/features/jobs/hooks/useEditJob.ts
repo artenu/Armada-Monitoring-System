@@ -28,6 +28,7 @@ import { getErrorMessage } from "@/utils/error";
 import { usePreloadMasterDataQuery } from "@/features/master/hooks/useMasterQueries";
 import { toast } from "@/stores/toast-store";
 import { confirmDialog } from "@/stores/confirm-store";
+import { buildSendToOpsConfirm } from "../utils/order-confirm-summary";
 import { useOrderQuickMasterModal } from "./useOrderQuickMasterModal";
 import { useAutoPrivateJetty } from "./useAutoPrivateJetty";
 import { useEditJobDocs } from "./useEditJobDocs";
@@ -379,11 +380,7 @@ export const useEditJob = () => {
     if (!order) {
       return;
     }
-    const ok = await confirmDialog({
-      title: "Kirim ke Tim Operasional",
-      message: `Kirim order ${order.id} ke tim Operasional?`,
-      confirmLabel: "Ya, Kirim",
-    });
+    const ok = await confirmDialog(buildSendToOpsConfirm(order));
     if (!ok) {
       return;
     }

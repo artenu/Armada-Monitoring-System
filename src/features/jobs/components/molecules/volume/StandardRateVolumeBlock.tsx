@@ -29,6 +29,7 @@ export const StandardRateVolumeBlock = ({
           register={register}
           fieldName="chargeUnit"
           colorScheme="emerald"
+          optionSchemes={{ mt: "emerald", doc: "amber", lumpsum: "blue" }}
           docDescription="Tarif tetap/flat per pengurusan berkas"
         />
       </div>

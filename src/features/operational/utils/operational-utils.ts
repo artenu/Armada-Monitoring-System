@@ -14,6 +14,7 @@ import {
   isPbmService,
   isRkbmService,
 } from "@/data/service-constants";
+import { isOrderCancelled } from "@/data/order-status";
 import { RKBM_TRIGGER_TYPE_DESCRIPTIONS } from "@/features/operational/constants/operational-constants";
 import type {
   ChecklistItemViewModel,
@@ -67,7 +68,11 @@ export const isOperationalPending = (order: OrderItem): boolean => {
  * Helper: Cek apakah order sedang aktif muat/bongkar (BELUM selesai & SUDAH di-update Ops)
  */
 export const isOperationalLoading = (order: OrderItem): boolean => {
-  return !isOperationalCompleted(order) && !isOperationalPending(order);
+  return (
+    !isOrderCancelled(order) &&
+    !isOperationalCompleted(order) &&
+    !isOperationalPending(order)
+  );
 };
 
 /**
@@ -76,12 +81,14 @@ export const isOperationalLoading = (order: OrderItem): boolean => {
 export const computeOperationalStats = (
   operationalOrders: OrderItem[],
 ): OperationalStats => {
-  const total = operationalOrders.length;
+  const cancelled = operationalOrders.filter(isOrderCancelled).length;
+  // Order dibatalkan tidak dihitung sebagai order operasional aktif
+  const total = operationalOrders.length - cancelled;
   const completed = operationalOrders.filter(isOperationalCompleted).length;
   const pending = operationalOrders.filter(isOperationalPending).length;
   const loading = operationalOrders.filter(isOperationalLoading).length;
 
-  return { total, pending, loading, completed };
+  return { total, pending, loading, completed, cancelled };
 };
 
 /**
@@ -96,6 +103,12 @@ export const filterOperationalOrders = (
     const isPending = isOperationalPending(order);
     const isLoading = isOperationalLoading(order);
     const isCompleted = isOperationalCompleted(order);
+    const isCancelled = isOrderCancelled(order);
+
+    // Tab "Semua" hanya order aktif; order dibatalkan punya tab sendiri
+    if (activeTab === "cancelled" ? !isCancelled : isCancelled) {
+      return false;
+    }
 
     if (activeTab === "pending" && !isPending) {
       return false;
@@ -322,6 +335,16 @@ export const resolveOperationalTableStatus = (
   const isFinished = isOperationalCompleted(order);
   const isInProgress = order.status !== "Operational";
   const { actionTerm } = resolveOperationalActionMeta(order);
+
+  if (isOrderCancelled(order)) {
+    return {
+      variant: "danger",
+      label: "Dibatalkan",
+      actionTerm,
+      isFinished: true,
+      isCancelled: true,
+    };
+  }
 
   if (isFinished) {
     return {
