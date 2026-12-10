@@ -27,6 +27,8 @@ import {
   TablePagination,
   RowNumberTH,
   RowNumberTD,
+  FleetPairsSummary,
+  ActionMenu,
 } from "@/components/ui";
 import { isCustomsService, isRkbmService } from "@/data/service-constants";
 import { canCancelOrder } from "@/data/order-status";
@@ -41,6 +43,7 @@ import {
   getOpsDocBadges,
   getOrderPairDsrDocSummary,
   resolveOperationalTableStatus,
+  resolveOrderFleetPairs,
 } from "../utils/operational-utils";
 
 const OPERATIONAL_SORTERS = {
@@ -111,12 +114,12 @@ export const OperationalTable = ({
                 isRkbm ||
                 (isCustomsService(order.service) &&
                   order.customsTransportMode !== "Vessel");
-              const armadaText =
+              const fleetPairs =
                 !usesBarge &&
                 (!order.bargeNomination ||
                   order.bargeNomination === "Menunggu Plotting Tongkang")
-                  ? "-"
-                  : order.bargeNomination || "-";
+                  ? []
+                  : resolveOrderFleetPairs(order);
               const pairPositions = isRkbm
                 ? Array.from(
                     new Set(
@@ -139,6 +142,17 @@ export const OperationalTable = ({
               const missingDocs = getMissingRequiredDocs(order);
               const canComplete = missingDocs.length === 0;
               const dsrDocSummary = getOrderPairDsrDocSummary(order, userRole);
+              // Tombol utama: langkah berikutnya untuk tahap order ini
+              const primaryAction: "complete" | "update" | "dsr" | "detail" =
+                statusMeta.isCancelled
+                  ? "detail"
+                  : !statusMeta.isFinished
+                    ? canComplete
+                      ? "complete"
+                      : "update"
+                    : dsrDocSummary.eligible && dsrDocSummary.missingCount > 0
+                      ? "dsr"
+                      : "detail";
 
               return (
                 <TR key={order.id}>
@@ -183,9 +197,9 @@ export const OperationalTable = ({
 
                   {/* Tug Boat / Barge */}
                   <TD>
-                    <div className="flex items-center gap-1.5 font-medium text-slate-700">
-                      <Boxes className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                      <span>{armadaText}</span>
+                    <div className="flex items-start gap-1.5 text-slate-700">
+                      <Boxes className="w-3.5 h-3.5 mt-0.5 text-slate-400 shrink-0" />
+                      <FleetPairsSummary pairs={fleetPairs} showTonnage />
                     </div>
                   </TD>
 
@@ -262,7 +276,7 @@ export const OperationalTable = ({
                     )}
                   </TD>
 
-                  {/* Aksi Operasional */}
+                  {/* Aksi Operasional: 1 tombol utama sesuai tahap + menu ⋯ */}
                   <TD className="text-center">
                     <div className="flex flex-wrap items-center justify-center gap-1.5">
                       {!statusMeta.isCancelled && (
@@ -281,25 +295,19 @@ export const OperationalTable = ({
                           size="sm"
                           variant="success"
                           leftIcon={CheckCircle2}
-                          disabled={!canComplete}
                           onClick={() => onCompleteLoading(order)}
-                          title={
-                            canComplete
-                              ? `Konfirmasi Selesai ${statusMeta.actionTerm} & Realisasi Tonase DSR`
-                              : `Dokumen wajib belum lengkap: ${missingDocs.join(", ")}. Unggah lewat "Update Ops" terlebih dahulu.`
-                          }>
+                          title={`Konfirmasi Selesai ${statusMeta.actionTerm} & Realisasi Tonase DSR`}>
                           Selesai
                         </Button>
                       )}
 
                       {!statusMeta.isCancelled && dsrDocSummary.eligible && (
                         <Button
-                          type="button"
                           size="sm"
                           variant="outline"
                           leftIcon={FileCheck2}
                           onClick={() => onUpdateDsrDocs(order)}
-                          title="Lengkapi, ganti, atau hapus dokumen DSR per pasangan armada">
+                          title="Lengkapi dokumen DSR per pasangan armada">
                           <span>Docs DSR</span>
                           {dsrDocSummary.badgeText && (
                             <Badge
@@ -311,15 +319,70 @@ export const OperationalTable = ({
                           )}
                         </Button>
                       )}
+                      {primaryAction === "detail" && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          leftIcon={Eye}
+                          onClick={() => onViewDetail(order.id)}
+                          title="Lihat Berkas & Detail Order">
+                          Detail
+                        </Button>
+                      )}
 
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        leftIcon={Eye}
-                        onClick={() => onViewDetail(order.id)}
-                        className="p-1.5 text-slate-500 hover:text-slate-900 rounded-lg"
-                        title="Lihat Berkas & Detail Order"
+                      <ActionMenu
+                        label={`Aksi lain untuk ${order.id}`}
+                        items={[
+                          {
+                            key: "update",
+                            label: "Update Ops",
+                            icon: Compass,
+                            hidden:
+                              statusMeta.isCancelled ||
+                              primaryAction === "update",
+                            onSelect: () => onUpdateOps(order),
+                          },
+                          {
+                            key: "complete",
+                            label: `Selesai ${statusMeta.actionTerm}`,
+                            icon: CheckCircle2,
+                            hidden:
+                              statusMeta.isFinished ||
+                              primaryAction === "complete",
+                            disabled: !canComplete,
+                            hint: canComplete
+                              ? undefined
+                              : `Dokumen wajib belum lengkap: ${missingDocs.join(", ")}`,
+                            onSelect: () => onCompleteLoading(order),
+                          },
+                          {
+                            key: "dsr",
+                            label: "Dokumen DSR",
+                            icon: FileCheck2,
+                            badge: dsrDocSummary.badgeText ?? undefined,
+                            hidden:
+                              statusMeta.isCancelled ||
+                              !dsrDocSummary.eligible ||
+                              primaryAction === "dsr",
+                            onSelect: () => onUpdateDsrDocs(order),
+                          },
+                          {
+                            key: "detail",
+                            label: "Lihat Detail & Berkas",
+                            icon: Eye,
+                            hidden: primaryAction === "detail",
+                            onSelect: () => onViewDetail(order.id),
+                          },
+                          {
+                            key: "cancel",
+                            label: "Batalkan Order",
+                            icon: XCircle,
+                            danger: true,
+                            separated: true,
+                            hidden: !canCancelOrder(order),
+                            onSelect: () => onCancelOrder(order),
+                          },
+                        ]}
                       />
 
                       {canCancelOrder(order) && (

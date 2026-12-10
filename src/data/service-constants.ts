@@ -54,6 +54,23 @@ export const SERVICE_SHORT_LABELS: Record<ServiceCategory, string> = {
   other: "Layanan Lain",
 };
 
+/**
+ * Label layanan ringkas untuk tabel & ringkasan. RKBM menyebut jenisnya, mis. "RKBM Muat",
+ * "RKBM Muat & Bongkar"; layanan lain memakai SERVICE_SHORT_LABELS.
+ */
+export const getServiceDisplayLabel = (
+  service?: string,
+  rkbmType?: string,
+): string => {
+  const category = getServiceCategory(service);
+  if (category === "rkbm") {
+    return `RKBM ${rkbmType || "Muat / Bongkar"}`;
+  }
+  return category === "other"
+    ? service || "Layanan Belum Ditentukan"
+    : SERVICE_SHORT_LABELS[category];
+};
+
 export const SHIPMENT_CATEGORY_OPTIONS = [
   "Batu Bara",
   "Batu Split",

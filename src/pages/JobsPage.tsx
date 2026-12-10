@@ -3,7 +3,7 @@ import { Plus, Ship, Clock, Anchor, CheckCircle2 } from "lucide-react";
 import { Button, KpiCard } from "@/components/ui";
 import { useJobs } from "@/features/jobs/hooks/useJobs";
 import {
-  JobSearchBar,
+  JobFilterBar,
   JobTable,
   CreateOrderModal,
 } from "@/features/jobs/components";
@@ -13,6 +13,9 @@ export const JobsPage = () => {
   const {
     searchQuery,
     setSearchQuery,
+    activeTab,
+    setActiveTab,
+    tabCounts,
     isModalOpen,
     setIsModalOpen,
     stats,
@@ -76,8 +79,14 @@ export const JobsPage = () => {
         />
       </div>
 
-      {/* 3. Bar Pencarian */}
-      <JobSearchBar searchQuery={searchQuery} onSearchChange={setSearchQuery} />
+      {/* 3. Tab Kategori & Pencarian */}
+      <JobFilterBar
+        activeTab={activeTab}
+        onTabChange={setActiveTab}
+        counts={tabCounts}
+        searchQuery={searchQuery}
+        onSearchChange={setSearchQuery}
+      />
 
       {/* 4. Tabel Responsif */}
       <JobTable
