@@ -1,4 +1,4 @@
-import type { JobMasterOptions } from "@/types";
+import type { JobMasterOptions, JobTabConfig } from "@/types";
 import {
   getActiveMasterItems,
   getActiveMasterNames,
@@ -16,3 +16,13 @@ export const loadJobMasterOptions = (): JobMasterOptions => ({
   podList: getActiveMasterNames("pod"),
   lokasiList: getActiveMasterNames("lokasi"),
 });
+
+/** Tab kategori di halaman Job Sales */
+export const JOB_TAB_CONFIGS: JobTabConfig[] = [
+  { id: "all", label: "Semua" },
+  { id: "draft", label: "Draft" },
+  { id: "ops", label: "Di Operasional" },
+  { id: "billing", label: "Ditagihkan" },
+  { id: "paid", label: "Lunas" },
+  { id: "cancelled", label: "Dibatalkan" },
+];

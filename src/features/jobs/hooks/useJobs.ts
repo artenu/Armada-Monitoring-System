@@ -4,8 +4,13 @@ import { toast } from "@/stores/toast-store";
 import { confirmDialog } from "@/stores/confirm-store";
 import { getErrorMessage } from "@/utils/error";
 import type { OrderFormData } from "../schema/order-schema";
-import type { CreateOrderModalFiles } from "@/types";
-import { computeJobStats, filterJobs, buildNewOrder } from "../utils/job-utils";
+import type { CreateOrderModalFiles, JobTab } from "@/types";
+import {
+  buildNewOrder,
+  computeJobStats,
+  countJobTabs,
+  filterJobs,
+} from "../utils/job-utils";
 import { buildSendToOpsConfirm } from "../utils/order-confirm-summary";
 
 /** Mengelola daftar Job Sales, pencarian, KPI ringkas, dan aksi CRUD order. */
@@ -19,12 +24,15 @@ export const useJobs = () => {
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const [activeTab, setActiveTab] = useState<JobTab>("all");
 
   const stats = useMemo(() => computeJobStats(orders), [orders]);
 
+  const tabCounts = useMemo(() => countJobTabs(orders), [orders]);
+
   const filteredOrders = useMemo(
-    () => filterJobs(orders, searchQuery),
-    [orders, searchQuery],
+    () => filterJobs(orders, searchQuery, activeTab),
+    [orders, searchQuery, activeTab],
   );
 
   const handleDeleteOrder = async (orderId: string) => {
@@ -102,6 +110,9 @@ export const useJobs = () => {
     orders,
     searchQuery,
     setSearchQuery,
+    activeTab,
+    setActiveTab,
+    tabCounts,
     isModalOpen,
     setIsModalOpen,
     stats,

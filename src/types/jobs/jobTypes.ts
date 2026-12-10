@@ -133,10 +133,20 @@ export interface JobStats {
   completed: number;
 }
 
-export interface JobSearchBarProps {
+/** Tab kategori Job Sales (tahap sama dengan Dashboard) */
+export type JobTab = "all" | "draft" | "ops" | "billing" | "paid" | "cancelled";
+
+export interface JobTabConfig {
+  id: JobTab;
+  label: string;
+}
+
+export interface JobFilterBarProps {
+  activeTab: JobTab;
+  onTabChange: (tab: JobTab) => void;
+  counts: Record<JobTab, number>;
   searchQuery: string;
   onSearchChange: (query: string) => void;
-  placeholder?: string;
 }
 
 export interface JobTableProps {

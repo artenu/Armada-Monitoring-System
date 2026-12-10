@@ -8,6 +8,7 @@ import type {
 import type { OrderStatus } from "@/types/jobs/jobTypes";
 import {
   getServiceCategory,
+  getServiceDisplayLabel,
   SERVICE_SHORT_LABELS,
 } from "@/data/service-constants";
 import {
@@ -87,13 +88,16 @@ export const ServiceBadge = ({
   size = "sm",
   dot = false,
   short = false,
+  rkbmType,
   className,
 }: ServiceBadgeProps) => {
   const category = getServiceCategory(service);
   const label =
-    short && category !== "other"
-      ? SERVICE_SHORT_LABELS[category]
-      : service || "Layanan Belum Ditentukan";
+    short && rkbmType !== undefined
+      ? getServiceDisplayLabel(service, rkbmType)
+      : short && category !== "other"
+        ? SERVICE_SHORT_LABELS[category]
+        : service || "Layanan Belum Ditentukan";
 
   return (
     <Badge
