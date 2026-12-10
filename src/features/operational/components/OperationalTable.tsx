@@ -382,6 +382,19 @@ export const OperationalTable = ({
                           },
                         ]}
                       />
+
+                      {canCancelOrder(order) && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          leftIcon={XCircle}
+                          onClick={() => onCancelOrder(order)}
+                          className="p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600 rounded-lg"
+                          title="Batalkan order"
+                          aria-label={`Batalkan order ${order.id}`}
+                        />
+                      )}
                     </div>
                   </TD>
                 </TR>
