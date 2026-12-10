@@ -278,19 +278,8 @@ export const OperationalTable = ({
 
                   {/* Aksi Operasional: 1 tombol utama sesuai tahap + menu ⋯ */}
                   <TD className="text-center">
-                    <div className="flex flex-wrap items-center justify-center gap-1.5">
-                      {!statusMeta.isCancelled && (
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          leftIcon={Compass}
-                          onClick={() => onUpdateOps(order)}
-                          title="Update Operasional & Plotting Armada">
-                          Update
-                        </Button>
-                      )}
-
-                      {!statusMeta.isFinished && (
+                    <div className="flex items-center justify-center gap-1">
+                      {primaryAction === "complete" && (
                         <Button
                           size="sm"
                           variant="success"
@@ -300,8 +289,17 @@ export const OperationalTable = ({
                           Selesai
                         </Button>
                       )}
-
-                      {!statusMeta.isCancelled && dsrDocSummary.eligible && (
+                      {primaryAction === "update" && (
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          leftIcon={Compass}
+                          onClick={() => onUpdateOps(order)}
+                          title="Update Operasional & Plotting Armada">
+                          Update
+                        </Button>
+                      )}
+                      {primaryAction === "dsr" && (
                         <Button
                           size="sm"
                           variant="outline"
@@ -384,19 +382,6 @@ export const OperationalTable = ({
                           },
                         ]}
                       />
-
-                      {canCancelOrder(order) && (
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          leftIcon={XCircle}
-                          onClick={() => onCancelOrder(order)}
-                          className="p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600 rounded-lg"
-                          title="Batalkan order"
-                          aria-label={`Batalkan order ${order.id}`}
-                        />
-                      )}
                     </div>
                   </TD>
                 </TR>
