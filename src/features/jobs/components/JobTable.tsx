@@ -1,8 +1,8 @@
-import { Ship, CheckCircle2, Pencil, Send, Eye, Trash2 } from "lucide-react";
+import { Ship, Pencil, Send, Eye, Trash2 } from "lucide-react";
 import {
   Button,
-  Badge,
   ServiceBadge,
+  StatusBadge,
   FleetPairsSummary,
   TableCard,
   Table,
@@ -203,9 +203,7 @@ export const JobTable = ({
                         Kirim ke Ops
                       </Button>
                     ) : (
-                      <Badge variant="info" icon={CheckCircle2}>
-                        {order.status}
-                      </Badge>
+                      <StatusBadge status={order.status} />
                     )}
                   </TD>
 
