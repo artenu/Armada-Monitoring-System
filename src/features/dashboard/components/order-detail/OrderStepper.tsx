@@ -1,9 +1,9 @@
-import { Check } from "lucide-react";
+import { Check, XCircle } from "lucide-react";
 import { cn } from "@/utils/cn";
 import {
   getOrderStepIndex,
   getOrderSteps,
-} from "@/features/dashboard/utils/monitoring-utils";
+} from "@/features/dashboard/utils/order-stage";
 import type { OrderItem } from "@/types";
 
 /** Stepper 5 tahap: Sales -> Operasional -> Selesai Muat -> Billing -> Lunas */
@@ -11,6 +11,19 @@ export const OrderStepper = ({ order }: { order: OrderItem }) => {
   const steps = getOrderSteps(order);
   const current = getOrderStepIndex(order.status);
   const allDone = order.status === "Lunas";
+
+  if (order.status === "Dibatalkan") {
+    return (
+      <div className="flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800">
+        <XCircle className="h-4 w-4 shrink-0 text-red-600" />
+        <span>
+          <strong>Order dibatalkan</strong>
+          {order.cancelReasonCategory && ` — ${order.cancelReasonCategory}`}.
+          Order tidak diproses lebih lanjut.
+        </span>
+      </div>
+    );
+  }
 
   return (
     <ol className="flex items-start" aria-label="Tahap order">

@@ -138,7 +138,12 @@ export const getLocationDeadlineInfo = (
 };
 
 export const getBaseRkbmTrackingOrders = (orders: OrderItem[]): OrderItem[] =>
-  orders.filter((o) => isRkbmService(o.service) && o.status !== "Draft Sales");
+  orders.filter(
+    (o) =>
+      isRkbmService(o.service) &&
+      o.status !== "Draft Sales" &&
+      o.status !== "Dibatalkan",
+  );
 
 export const extractUniqueTrackingLocations = (
   orders: OrderItem[],

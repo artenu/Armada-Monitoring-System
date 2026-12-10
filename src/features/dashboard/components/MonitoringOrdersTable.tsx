@@ -15,14 +15,12 @@ import {
 } from "@/components/ui";
 import { cn } from "@/utils/cn";
 import { useMonitoringTable } from "@/features/dashboard/hooks/useMonitoringTable";
-import { serviceTabLabel } from "@/features/dashboard/utils/monitoring-utils";
+import { serviceTabLabel } from "@/features/dashboard/utils/order-stage";
 import type { OrderItem } from "@/types";
 import type { MonitoringCellContext } from "@/types/dashboard/dashboardTypes";
 import { MONITORING_COLUMNS } from "./monitoring/monitoring-columns";
-import {
-  MonitoringToolbar,
-  ServiceTabs,
-} from "./monitoring/MonitoringToolbar";
+import { MonitoringToolbar } from "./monitoring/MonitoringToolbar";
+import { ServiceTabs } from "./monitoring/ServiceTabs";
 import { OrderDetailModal } from "./order-detail/OrderDetailModal";
 
 interface MonitoringOrdersTableProps {

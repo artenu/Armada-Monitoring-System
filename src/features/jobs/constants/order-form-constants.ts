@@ -130,3 +130,6 @@ export const RKBM_VOLUME_DIRECTION_CONFIG = {
     mtPlaceholder: "50",
   },
 };
+
+/** id bagian upload berkas Sales; useCreateOrderFiles scroll ke sini saat berkas wajib kosong */
+export const ORDER_FILE_UPLOAD_SECTION_ID = "order-file-upload-section";

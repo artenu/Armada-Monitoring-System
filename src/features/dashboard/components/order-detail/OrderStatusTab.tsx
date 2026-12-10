@@ -7,6 +7,7 @@ import {
   ClipboardList,
   MapPin,
   Timer,
+  XCircle,
 } from "lucide-react";
 import { cn } from "@/utils/cn";
 import { formatTonnage } from "@/utils/formatters";
@@ -19,15 +20,18 @@ import {
   formatDateTime,
   formatDuration,
   formatShortDate,
+  parseDateValue,
+} from "@/features/dashboard/utils/date-format";
+import {
+  formatRouteText,
   getLatestPosition,
+} from "@/features/dashboard/utils/order-display";
+import {
   getMonitoringStage,
   getNextStep,
   getOrderStepIndex,
   getOrderSteps,
-  getRouteStops,
-  getWorkLocation,
-  parseDateValue,
-} from "@/features/dashboard/utils/monitoring-utils";
+} from "@/features/dashboard/utils/order-stage";
 import type { OrderItem } from "@/types";
 import type { OrderTimelineEntry } from "@/types/dashboard/dashboardTypes";
 
@@ -36,6 +40,7 @@ const STAGE_TONES = {
   ops: "border-amber-200 bg-amber-50 text-amber-800",
   billing: "border-blue-200 bg-blue-50 text-blue-800",
   paid: "border-emerald-200 bg-emerald-50 text-emerald-800",
+  cancelled: "border-red-200 bg-red-50 text-red-800",
 } as const;
 
 /** Sejak kapan status sekarang berlaku: kejadian terakhir yang menghasilkan status ini */
@@ -84,14 +89,6 @@ const SummaryItem = ({ label, value }: { label: string; value: string }) => (
   </div>
 );
 
-const routeText = (order: OrderItem) => {
-  const { main } = getRouteStops(order);
-  if (main.length > 0) {
-    return main.map((s) => s.label).join(" → ");
-  }
-  return getWorkLocation(order) ?? "-";
-};
-
 export const OrderStatusTab = ({
   order,
   entries,
@@ -132,7 +129,9 @@ export const OrderStatusTab = ({
             {since && (
               <p className="mt-0.5 text-xs opacity-80">
                 Sejak {formatDateTime(since)}
-                {stage !== "paid" && ` · sudah berjalan ${formatDuration(since, now)}`}
+                {stage !== "paid" &&
+                  stage !== "cancelled" &&
+                  ` · sudah berjalan ${formatDuration(since, now)}`}
               </p>
             )}
           </div>
@@ -140,7 +139,9 @@ export const OrderStatusTab = ({
         <span className="rounded-full border border-current/20 bg-white/70 px-2.5 py-1 text-[11px] font-semibold">
           {order.status === "Lunas"
             ? "Semua tahap selesai"
-            : `Tahap ${stepIndex + 1} dari ${steps.length} · ${steps[stepIndex]}`}
+            : stage === "cancelled"
+              ? `Dibatalkan dari ${order.cancelledFromStatus ?? "Operasional"}`
+              : `Tahap ${stepIndex + 1} dari ${steps.length} · ${steps[stepIndex]}`}
         </span>
       </section>
 
@@ -179,7 +180,30 @@ export const OrderStatusTab = ({
           )}
         </Card>
 
-        {/* Langkah berikutnya */}
+        {/* Order dibatalkan: alasan menggantikan "Langkah berikutnya" */}
+        {stage === "cancelled" ? (
+          <Card
+            icon={<XCircle className="h-3.5 w-3.5" />}
+            label="Alasan pembatalan">
+            <p className="text-sm font-bold text-red-700">
+              {order.cancelReasonCategory || "Dibatalkan"}
+            </p>
+            {order.cancelReason && (
+              <p className="mt-1 text-xs text-slate-700">
+                “{order.cancelReason}”
+              </p>
+            )}
+            <p className="mt-1.5 text-[11px] text-slate-500">
+              {[
+                order.cancelledAt && formatDateTime(order.cancelledAt),
+                order.cancelledBy && `oleh ${order.cancelledBy}`,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </p>
+          </Card>
+        ) : (
+        /* Langkah berikutnya */
         <Card
           icon={<ClipboardList className="h-3.5 w-3.5" />}
           label="Langkah berikutnya">
@@ -218,6 +242,7 @@ export const OrderStatusTab = ({
             </p>
           )}
         </Card>
+        )}
       </div>
 
       {/* Ringkasan order */}
@@ -258,7 +283,7 @@ export const OrderStatusTab = ({
                 : "Belum ada"
             }
           />
-          <SummaryItem label="Rute" value={routeText(order)} />
+          <SummaryItem label="Rute" value={formatRouteText(order) ?? "-"} />
         </dl>
       </section>
     </div>

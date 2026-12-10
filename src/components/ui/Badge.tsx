@@ -72,6 +72,8 @@ const getStatusBadgeVariant = (status: OrderStatus | string): BadgeVariant => {
     case "Selesai Muat":
     case "Operational":
       return "warning";
+    case "Dibatalkan":
+      return "danger";
     default:
       return "neutral";
   }

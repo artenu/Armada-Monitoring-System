@@ -3,24 +3,26 @@ import type {
   MonitoringServiceTab,
 } from "@/types/dashboard/dashboardTypes";
 import {
-  CooCell,
   CustomerCell,
-  CustomsVesselCell,
-  FenderServicesCell,
   FleetCell,
-  LocationCell,
-  MotherVesselCell,
   OrderDateCell,
-  PodCell,
-  PositionCell,
-  RkbmTypeCell,
   RouteCell,
   ServiceCell,
-  SiDocCell,
   StatusCell,
   TonnageCell,
   WorkDateCell,
-} from "./MonitoringCells";
+} from "./CommonCells";
+import {
+  CooCell,
+  CustomsVesselCell,
+  FenderServicesCell,
+  LocationCell,
+  MotherVesselCell,
+  PodCell,
+  PositionCell,
+  RkbmTypeCell,
+  SiDocCell,
+} from "./ServiceCells";
 
 // Kolom yang sama di semua tab (frame D / E1-E4)
 const orderDate: MonitoringColumn = {

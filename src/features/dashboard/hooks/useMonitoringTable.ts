@@ -1,31 +1,24 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useTableControls } from "@/hooks/useTableControls";
 import {
   DEFAULT_DATE_FILTER,
   DEFAULT_MONITORING_SORT,
-  getMonitoringStage,
   matchesDateFilter,
   matchesSearch,
+  MONITORING_SORTERS,
+} from "@/features/dashboard/utils/monitoring-filters";
+import {
+  getMonitoringStage,
   matchesServiceTab,
   MONITORING_SERVICE_TABS,
-  MONITORING_SORTERS,
-} from "@/features/dashboard/utils/monitoring-utils";
+} from "@/features/dashboard/utils/order-stage";
+import { useNow } from "./useNow";
 import type { OrderItem } from "@/types";
 import type {
   MonitoringDateFilter,
   MonitoringServiceTab,
   MonitoringStage,
 } from "@/types/dashboard/dashboardTypes";
-
-/** Waktu sekarang yang diperbarui berkala, untuk teks "x menit lalu" */
-export const useNow = (intervalMs = 60_000) => {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const id = window.setInterval(() => setNow(Date.now()), intervalMs);
-    return () => window.clearInterval(id);
-  }, [intervalMs]);
-  return now;
-};
 
 /**
  * State tabel Monitoring Pekerjaan Armada: tab layanan, tahap (status), pencarian,
@@ -67,6 +60,7 @@ export const useMonitoringTable = (orders: OrderItem[]) => {
       ops: 0,
       billing: 0,
       paid: 0,
+      cancelled: 0,
     };
     for (const o of baseRows) {
       counts[getMonitoringStage(o.status)] += 1;
