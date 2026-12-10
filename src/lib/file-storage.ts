@@ -1,12 +1,13 @@
 import { apiClient } from "@/lib/api-client";
 import type { ApiResponse } from "@/types/api";
+import { compressImage } from "@/lib/image-compress";
 
 /**
  * Unggah berkas ke endpoint `POST /files` dan kembalikan URL permanen dari backend.
  */
 export const uploadFile = async (file: File): Promise<string> => {
   const form = new FormData();
-  form.append("file", file);
+  form.append("file", await compressImage(file));
   const response = await apiClient.post<ApiResponse<{ url: string }>>(
     "/files",
     form,

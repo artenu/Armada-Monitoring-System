@@ -6,6 +6,7 @@ import { getErrorMessage } from "@/utils/error";
 import type { OrderFormData } from "../schema/order-schema";
 import type { CreateOrderModalFiles } from "@/types";
 import { computeJobStats, filterJobs, buildNewOrder } from "../utils/job-utils";
+import { buildSendToOpsConfirm } from "../utils/order-confirm-summary";
 
 /** Mengelola daftar Job Sales, pencarian, KPI ringkas, dan aksi CRUD order. */
 export const useJobs = () => {
@@ -48,12 +49,16 @@ export const useJobs = () => {
   };
 
   const handleSendToOperational = async (orderId: string) => {
-    const isConfirm = await confirmDialog({
-      title: "Kirim ke Tim Operasional",
-      message: `Apakah Anda yakin ingin mengirim order ${orderId} ke tim Operasional?`,
-      confirmLabel: "Ya, Kirim",
-      variant: "primary",
-    });
+    const order = orders.find((o) => o.id === orderId);
+    const isConfirm = await confirmDialog(
+      order
+        ? buildSendToOpsConfirm(order)
+        : {
+            title: "Kirim ke Tim Operasional",
+            message: `Apakah Anda yakin ingin mengirim order ${orderId} ke tim Operasional?`,
+            confirmLabel: "Ya, Kirim",
+          },
+    );
     if (!isConfirm) {
       return;
     }

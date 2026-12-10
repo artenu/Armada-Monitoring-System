@@ -1,6 +1,19 @@
 import { FileUpload } from "@/components/forms";
+import { ORDER_FILE_UPLOAD_SECTION_ID } from "@/features/jobs/constants/order-form-constants";
 import type { OrderDocumentsSectionProps } from "@/types/jobs/jobTypes";
 
+const FileErrorNote = ({ message }: { message?: string | null }) =>
+  message ? (
+    <p className="text-xs font-semibold text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
+      {message}
+    </p>
+  ) : null;
+
+const FootNote = ({ children }: { children: string }) => (
+  <p className="text-[11px] text-slate-400 italic">{children}</p>
+);
+
+/** Berkas persyaratan Sales per layanan: SI (PBM & Kepabeanan) atau 3 berkas KSOP (RKBM) */
 export const OrderDocumentsSection = ({
   isPbm,
   isRkbm,
@@ -13,7 +26,12 @@ export const OrderDocumentsSection = ({
   setSuratPermohonanFile,
   suratPernyataanFile,
   setSuratPernyataanFile,
+  fileError,
 }: OrderDocumentsSectionProps) => {
+  if (!isPbm && !isRkbm && !isCustoms) {
+    return null;
+  }
+
   const rkbmFields = [
     {
       label: "1. Surat Penunjukan",
@@ -36,21 +54,23 @@ export const OrderDocumentsSection = ({
   ];
 
   return (
-    <>
+    <div
+      id={ORDER_FILE_UPLOAD_SECTION_ID}
+      className={`pt-2 border-t border-slate-100 ${isCustoms ? "space-y-1.5" : "space-y-2"}`}>
+      <FileErrorNote message={fileError} />
+
       {isPbm && (
-        <div className="pt-2 border-t border-slate-100">
-          <FileUpload
-            label="Surat Penunjukan / SI (PDF)"
-            required
-            file={spFile}
-            placeholder="Unggah Surat Penunjukan (PDF)..."
-            onFileChange={setSpFile}
-          />
-        </div>
+        <FileUpload
+          label="Surat Penunjukan / SI (PDF)"
+          required
+          file={spFile}
+          placeholder="Unggah Surat Penunjukan (PDF)..."
+          onFileChange={setSpFile}
+        />
       )}
 
       {isRkbm && (
-        <div className="pt-2 border-t border-slate-100 space-y-2">
+        <>
           <span className="text-xs font-bold text-slate-800 block">
             Unggah 3 Berkas Permohonan KSOP (PDF):
           </span>
@@ -66,15 +86,15 @@ export const OrderDocumentsSection = ({
               />
             ))}
           </div>
-          <p className="text-[11px] text-slate-400 italic">
+          <FootNote>
             * SK RKBM Resmi nantinya akan diunggah oleh tim Operasional setelah
             perizinan disetujui KSOP.
-          </p>
-        </div>
+          </FootNote>
+        </>
       )}
 
       {isCustoms && (
-        <div className="pt-2 border-t border-slate-100 space-y-1">
+        <>
           <FileUpload
             label="Dokumen SI (Shipment Instructions) (PDF)"
             required
@@ -82,12 +102,12 @@ export const OrderDocumentsSection = ({
             placeholder="Unggah Dokumen SI / Shipment Instructions (PDF)..."
             onFileChange={setSpFile}
           />
-          <p className="text-[11px] text-slate-400 italic">
+          <FootNote>
             * Dokumen SI (Shipment Instructions) wajib diunggah sebagai acuan
             data muatan dan perizinan kepabeanan.
-          </p>
-        </div>
+          </FootNote>
+        </>
       )}
-    </>
+    </div>
   );
 };

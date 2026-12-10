@@ -4,7 +4,18 @@ import type { ApiFieldError } from "@/types/api";
 import type { BadgeVariant } from "@/types/components/ui/uiTypes";
 import type { OrderItem, OrderStatus } from "@/types";
 
-export type OperationalTab = "all" | "pending" | "loading" | "completed";
+export type OperationalTab =
+  | "all"
+  | "pending"
+  | "loading"
+  | "completed"
+  | "cancelled";
+
+/** Body POST /operational/orders/:id/cancel */
+export interface CancelOrderPayload {
+  category: string;
+  reason: string;
+}
 
 export interface LocationHistoryEntry {
   position: string;
@@ -246,7 +257,19 @@ export interface OperationalTableProps {
   onUpdateOps: (order: OrderItem) => void;
   onCompleteLoading: (order: OrderItem) => void;
   onUpdateDsrDocs: (order: OrderItem) => void;
+  onCancelOrder: (order: OrderItem) => void;
   onViewDetail: (orderId: string) => void;
+}
+
+export interface CancelOrderModalProps {
+  isOpen: boolean;
+  order: OrderItem | null;
+  onClose: () => void;
+  /** true bila berhasil; string = pesan error */
+  onConfirm: (
+    orderId: string,
+    payload: CancelOrderPayload,
+  ) => Promise<true | string>;
 }
 
 export interface OperationalStats {
@@ -254,6 +277,7 @@ export interface OperationalStats {
   pending: number;
   loading: number;
   completed: number;
+  cancelled: number;
 }
 export interface OperationalTabConfig {
   id: OperationalTab;
@@ -460,6 +484,8 @@ export interface OperationalTableStatusMeta {
   label: string;
   actionTerm: string;
   isFinished: boolean;
+  /** Order dibatalkan: hanya tombol Lihat Detail yang tampil */
+  isCancelled?: boolean;
 }
 
 export interface RkbmTriggerMeta {

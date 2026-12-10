@@ -1,6 +1,7 @@
 import { useState, type SubmitEvent } from "react";
 import { CheckCircle2, Scale, AlertCircle } from "lucide-react";
 import { Modal, Button } from "@/components/ui";
+import { confirmDialog } from "@/stores/confirm-store";
 import { DateInput, Input } from "@/components/forms";
 import {
   isCustomsService,
@@ -21,6 +22,11 @@ import type {
   CompleteOperationFleetPairInput,
 } from "@/types/Operational/operationalTypes";
 import { DsrDocUploadControl } from "./molecules/DsrDocUploadControl";
+import {
+  buildCompleteConfirm,
+  completionDateError,
+  opsStartDate,
+} from "@/features/operational/utils/complete-confirm";
 
 interface PairDocDraft {
   newFile: File | null;
@@ -168,6 +174,31 @@ const CompleteLoadingForm = ({
     }
   };
 
+  /** Konfirmasi terakhir sebelum order diteruskan ke Finance: ringkasan + peringatan */
+  const confirmCompletion = (finalDsrValue: number | undefined) =>
+    confirmDialog(
+      buildCompleteConfirm({
+        order,
+        actionTerm: actionMeta.actionTerm,
+        dateLabel: actionMeta.dateLabel,
+        completeDate,
+        totalFinalDsr: finalDsrValue,
+        totalEstimate: totalEstimatedTonnage,
+        pairs: showPairInputs
+          ? resolvedPairs.map((pair, idx) => ({
+              label:
+                [pair.tugBoat, pair.barge].filter(Boolean).join(" / ") ||
+                `Armada ${idx + 1}`,
+              finalDsr: Number.isFinite(parsedPairValues[idx])
+                ? parsedPairValues[idx]
+                : null,
+              estimate: pair.tonnage,
+            }))
+          : [],
+        compareWithEstimate: !isFenderMooring,
+      }),
+    );
+
   const handleSubmit = async (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (isSubmitting) {
@@ -181,6 +212,15 @@ const CompleteLoadingForm = ({
     }
     if (!completeDate) {
       setErrorMessage(`${actionMeta.dateLabel} wajib diisi.`);
+      return;
+    }
+    const dateError = completionDateError(
+      order,
+      completeDate,
+      actionMeta.dateLabel,
+    );
+    if (dateError) {
+      setErrorMessage(dateError);
       return;
     }
 
@@ -201,12 +241,19 @@ const CompleteLoadingForm = ({
         return;
       }
       if (!isDsrOptional && totalPairDsr <= 0) {
-        setErrorMessage("Total Final DSR seluruh pasangan harus lebih dari 0 MT.");
+        setErrorMessage(
+          "Total Final DSR seluruh pasangan harus lebih dari 0 MT.",
+        );
+        return;
+      }
+      setRowErrors({});
+      setErrorMessage(null);
+      if (
+        !(await confirmCompletion(hasAnyPairDsr ? totalPairDsr : undefined))
+      ) {
         return;
       }
 
-      setRowErrors({});
-      setErrorMessage(null);
       setIsSubmitting(true);
       const pairFinalDsrOf = (idx: number) =>
         Number.isFinite(parsedPairValues[idx]) ? parsedPairValues[idx] : null;
@@ -274,9 +321,14 @@ const CompleteLoadingForm = ({
       );
       return;
     }
-
     setRowErrors({});
     setErrorMessage(null);
+    if (
+      !(await confirmCompletion(isEmptyOptionalDsr ? undefined : parsedDsr))
+    ) {
+      return;
+    }
+
     setIsSubmitting(true);
     try {
       const result = await onComplete(
@@ -336,6 +388,7 @@ const CompleteLoadingForm = ({
           required
           label={actionMeta.dateLabel}
           value={completeDate}
+          min={opsStartDate(order) || undefined}
           onChange={(e) => {
             setCompleteDate(e.target.value);
             if (errorMessage) {
@@ -349,7 +402,8 @@ const CompleteLoadingForm = ({
           <div className="space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <label className="text-xs font-bold text-slate-800">
-                Final DSR &amp; Dokumen DSR per Pasangan Armada ({resolvedPairs.length} Set){" "}
+                Final DSR &amp; Dokumen DSR per Pasangan Armada (
+                {resolvedPairs.length} Set){" "}
                 {isDsrOptional ? (
                   <span className="font-normal text-slate-400">(opsional)</span>
                 ) : (

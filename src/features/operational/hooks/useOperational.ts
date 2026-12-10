@@ -3,6 +3,7 @@ import { useOrderStore } from "@/stores/order-store";
 import { toast } from "@/stores/toast-store";
 import { ApiError } from "@/lib/api-client";
 import type {
+  CancelOrderPayload,
   CompleteOperationFailure,
   CompleteOperationFleetPairInput,
   OrderItem,
@@ -17,7 +18,7 @@ import {
 } from "../utils/operational-utils";
 
 export const useOperational = () => {
-  const { orders, fetchOrders, saveOperational, completeOperation } =
+  const { orders, fetchOrders, saveOperational, completeOperation, cancelOrder } =
     useOrderStore();
 
   useEffect(() => {
@@ -32,6 +33,8 @@ export const useOperational = () => {
   const [selectedOrderForComplete, setSelectedOrderForComplete] =
     useState<OrderItem | null>(null);
   const [selectedOrderForDsrDocs, setSelectedOrderForDsrDocs] =
+    useState<OrderItem | null>(null);
+  const [selectedOrderForCancel, setSelectedOrderForCancel] =
     useState<OrderItem | null>(null);
 
   const operationalOrders = useMemo(
@@ -104,8 +107,33 @@ export const useOperational = () => {
     }
   };
 
+  const handleCancelOrder = async (
+    orderId: string,
+    payload: CancelOrderPayload,
+  ): Promise<true | string> => {
+    try {
+      await cancelOrder(orderId, payload);
+      toast.success(`Order ${orderId} dibatalkan.`);
+      return true;
+    } catch (err) {
+      console.error("Gagal membatalkan order:", err);
+      if (err instanceof ApiError && err.status === 409) {
+        void fetchOrders();
+      }
+      const errMsg = getErrorMessage(
+        err,
+        "Gagal membatalkan order. Silakan coba lagi.",
+      );
+      toast.error(errMsg);
+      return errMsg;
+    }
+  };
+
   return {
     orders,
+    selectedOrderForCancel,
+    setSelectedOrderForCancel,
+    handleCancelOrder,
     activeTab,
     setActiveTab,
     searchQuery,

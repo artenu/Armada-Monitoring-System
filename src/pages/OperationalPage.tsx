@@ -8,6 +8,7 @@ import {
   UpdateRkbmModal,
   UpdateDsrDocsModal,
   CompleteLoadingModal,
+  CancelOrderModal,
 } from "@/features/operational/components";
 
 export const OperationalPage = () => {
@@ -23,6 +24,9 @@ export const OperationalPage = () => {
     setSelectedOrderForComplete,
     selectedOrderForDsrDocs,
     setSelectedOrderForDsrDocs,
+    selectedOrderForCancel,
+    setSelectedOrderForCancel,
+    handleCancelOrder,
     stats,
     filteredOrders,
     handleSaveRkbm,
@@ -91,6 +95,7 @@ export const OperationalPage = () => {
         onUpdateOps={setSelectedOrderForRkbm}
         onCompleteLoading={setSelectedOrderForComplete}
         onUpdateDsrDocs={setSelectedOrderForDsrDocs}
+        onCancelOrder={setSelectedOrderForCancel}
         onViewDetail={(id) =>
           navigate(`/jobs/${id}/edit`, { state: { from: "/operational" } })
         }
@@ -117,6 +122,14 @@ export const OperationalPage = () => {
         isOpen={Boolean(selectedOrderForDsrDocs)}
         order={selectedOrderForDsrDocs}
         onClose={() => setSelectedOrderForDsrDocs(null)}
+      />
+
+      {/* 8. Modal Pembatalan Order (kategori + keterangan wajib) */}
+      <CancelOrderModal
+        isOpen={Boolean(selectedOrderForCancel)}
+        order={selectedOrderForCancel}
+        onClose={() => setSelectedOrderForCancel(null)}
+        onConfirm={handleCancelOrder}
       />
     </div>
   );

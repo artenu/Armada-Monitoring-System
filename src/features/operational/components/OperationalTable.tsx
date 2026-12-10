@@ -8,6 +8,7 @@ import {
   ArrowRight,
   Compass,
   FileCheck2,
+  XCircle,
 } from "lucide-react";
 import { useAuthStore } from "@/stores/auth-store";
 import {
@@ -28,6 +29,7 @@ import {
   RowNumberTD,
 } from "@/components/ui";
 import { isCustomsService, isRkbmService } from "@/data/service-constants";
+import { canCancelOrder } from "@/data/order-status";
 import type { OperationalTableProps, OrderItem } from "@/types";
 import {
   dateSortValue,
@@ -57,6 +59,7 @@ export const OperationalTable = ({
   onUpdateOps,
   onCompleteLoading,
   onUpdateDsrDocs,
+  onCancelOrder,
   onViewDetail,
 }: OperationalTableProps) => {
   const userRole = useAuthStore((state) => state.user?.role);
@@ -243,19 +246,35 @@ export const OperationalTable = ({
                     <Badge variant={statusMeta.variant} dot>
                       {statusMeta.label}
                     </Badge>
+                    {statusMeta.isCancelled && (
+                      <p
+                        className="mt-1 max-w-48 text-[11px] leading-snug text-red-700"
+                        title={order.cancelReason}>
+                        <span className="font-semibold">
+                          {order.cancelReasonCategory || "Dibatalkan"}
+                        </span>
+                        {order.cancelReason && (
+                          <span className="block truncate text-slate-500">
+                            {order.cancelReason}
+                          </span>
+                        )}
+                      </p>
+                    )}
                   </TD>
 
                   {/* Aksi Operasional */}
                   <TD className="text-center">
                     <div className="flex flex-wrap items-center justify-center gap-1.5">
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        leftIcon={Compass}
-                        onClick={() => onUpdateOps(order)}
-                        title="Update Operasional & Plotting Armada">
-                        Update
-                      </Button>
+                      {!statusMeta.isCancelled && (
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          leftIcon={Compass}
+                          onClick={() => onUpdateOps(order)}
+                          title="Update Operasional & Plotting Armada">
+                          Update
+                        </Button>
+                      )}
 
                       {!statusMeta.isFinished && (
                         <Button
@@ -273,7 +292,7 @@ export const OperationalTable = ({
                         </Button>
                       )}
 
-                      {dsrDocSummary.eligible && (
+                      {!statusMeta.isCancelled && dsrDocSummary.eligible && (
                         <Button
                           type="button"
                           size="sm"
@@ -302,6 +321,19 @@ export const OperationalTable = ({
                         className="p-1.5 text-slate-500 hover:text-slate-900 rounded-lg"
                         title="Lihat Berkas & Detail Order"
                       />
+
+                      {canCancelOrder(order) && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          leftIcon={XCircle}
+                          onClick={() => onCancelOrder(order)}
+                          className="p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600 rounded-lg"
+                          title="Batalkan order"
+                          aria-label={`Batalkan order ${order.id}`}
+                        />
+                      )}
                     </div>
                   </TD>
                 </TR>

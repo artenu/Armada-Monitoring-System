@@ -8,6 +8,10 @@ import { RkbmFleetPairsSection } from "./RkbmFleetPairsSection";
 import { useCustomsFleetSync } from "@/features/jobs/hooks/useCustomsFleetSync";
 import { useRkbmFleetSync } from "@/features/jobs/hooks/useRkbmFleetSync";
 import {
+  resolveFleetSectionLayout,
+  uniqueNames,
+} from "@/features/jobs/utils/fleet-section-layout";
+import {
   SHIPMENT_CATEGORY_OPTIONS,
   isPbmService,
   isCustomsService,
@@ -15,7 +19,12 @@ import {
   isRkbmService,
 } from "@/data/service-constants";
 import type { UseCreateOrderModalReturn } from "@/features/jobs/hooks/useCreateOrderModal";
+import type { MasterResourceKey } from "@/types/master/master-data";
 
+/** Field form yang dipilih dari master data (bisa "+ Tambah baru") */
+type MasterField = "vessel" | "tugBoat" | "bargeNomination" | "pol" | "pod";
+
+/** Seksi 2 form order Sales: Mother Vessel, armada (TB/BG), shipment, tonase, dan rute */
 export const OrderFleetSection = ({
   form,
 }: {
@@ -48,14 +57,7 @@ export const OrderFleetSection = ({
   const isFenderMooring = isFenderMooringService(selectedService);
   const isRkbm = isRkbmService(selectedService);
 
-  const {
-    transportMode,
-    setTransportMode,
-    customsFleetPairs,
-    handleAddPairRow,
-    handleRemovePairRow,
-    handlePairChange,
-  } = useCustomsFleetSync({
+  const customsFleet = useCustomsFleetSync({
     isCustoms,
     initialMode:
       selectedCustomsTransportMode ||
@@ -67,12 +69,7 @@ export const OrderFleetSection = ({
     clearErrors,
   });
 
-  const {
-    rkbmFleetPairs,
-    handleAddRkbmPairRow,
-    handleRemoveRkbmPairRow,
-    handleRkbmPairChange,
-  } = useRkbmFleetSync({
+  const rkbmFleet = useRkbmFleetSync({
     isRkbm,
     bargeSource: selectedBargeNomination,
     tugSource: selectedTugBoat,
@@ -81,6 +78,15 @@ export const OrderFleetSection = ({
     clearErrors,
   });
 
+  const layout = resolveFleetSectionLayout({
+    isPbm,
+    isCustoms,
+    isRkbm,
+    isFenderMooring,
+    transportMode: customsFleet.transportMode,
+  });
+
+  // PBM: lokasi kontrak customer ikut ditawarkan sebagai POL/POD
   const combinedPolPodOptions = useMemo(
     () =>
       Array.from(
@@ -91,105 +97,75 @@ export const OrderFleetSection = ({
 
   // RKBM: POL & POD memilih dari daftar gabungan master POL + POD (tanpa duplikat),
   // agar jetty (mis. Jetty ADP) juga bisa menjadi POD (kegiatan ADP ↔ ADP di jetty sendiri)
-  const rkbmRouteOptions = useMemo(() => {
-    const seen = new Set<string>();
-    return [...polList, ...podList].filter((name) => {
-      const key = name.trim().toLowerCase();
-      if (!key || seen.has(key)) {
-        return false;
-      }
-      seen.add(key);
-      return true;
-    });
-  }, [polList, podList]);
+  const rkbmRouteOptions = useMemo(
+    () => uniqueNames(polList, podList),
+    [polList, podList],
+  );
 
-  const sectionBadge = isPbm
-    ? "Mother Vessel & POL/POD"
-    : isCustoms
-      ? transportMode === "Vessel"
-        ? "By Vessel (Mother Vessel & POL/POD)"
-        : "By Tongkang (Tongkang, Tug Boat & Estimasi Volume)"
-      : isRkbm
-        ? "Mother Vessel, POL/POD, Tongkang & Tug Boat"
-        : isFenderMooring
-          ? "Mother Vessel & Lokasi Kerja STS"
-          : undefined;
+  const fieldValues: Record<MasterField, string | undefined> = {
+    vessel: selectedVessel,
+    tugBoat: selectedTugBoat,
+    bargeNomination: selectedBargeNomination,
+    pol: selectedPol,
+    pod: selectedPod,
+  };
+
+  /** Props bersama SearchableSelect master data: nilai, simpan ke form, "+ Tambah baru", error */
+  const masterSelectProps = (
+    field: MasterField,
+    resource: MasterResourceKey,
+  ) => ({
+    value: fieldValues[field],
+    onValueChange: (val: string) =>
+      setValue(field, val, { shouldValidate: true }),
+    canAddNew: true,
+    onAddNew: (val: string) => handleAddNewMaster(resource, val, field),
+    error: errors[field]?.message,
+  });
 
   return (
     <OrderSectionCard
       title="2. Plotting Armada Kapal & Rute"
       icon={Anchor}
       tone="blue"
-      badgeText={sectionBadge}
+      badgeText={layout.badge}
       bodyClassName="p-4 space-y-3.5">
       {isCustoms && (
         <CustomsTransportModeField
-          mode={transportMode}
-          onChange={setTransportMode}
+          mode={customsFleet.transportMode}
+          onChange={customsFleet.setTransportMode}
         />
       )}
 
-      <div
-        className={`grid grid-cols-1 ${
-          isCustoms && transportMode === "Tongkang"
-            ? "sm:grid-cols-1 max-w-md"
-            : isRkbm
-              ? "sm:grid-cols-2"
-              : "sm:grid-cols-3"
-        } gap-3.5`}>
-        {(!isCustoms || transportMode === "Vessel") && (
+      <div className={layout.gridClass}>
+        {layout.showVessel && (
           <SearchableSelect
             label={
               isCustoms ? "Nama Mother Vessel" : "Nama Vessel (Mother Vessel)"
             }
-            required={!isRkbm}
+            required={layout.vesselRequired}
             placeholder="Pilih Mother Vessel..."
             options={vesselList}
-            value={selectedVessel}
-            onValueChange={(val) =>
-              setValue("vessel", val, { shouldValidate: true })
-            }
-            canAddNew
             addNewLabel="+ Tambah Mother Vessel Baru"
-            onAddNew={(val) => {
-              handleAddNewMaster("vessel", val, "vessel");
-            }}
-            error={errors.vessel?.message}
+            {...masterSelectProps("vessel", "vessel")}
           />
         )}
 
-        {!isPbm && !isCustoms && !isFenderMooring && !isRkbm && (
+        {layout.showSingleTugBarge && (
           <>
             <SearchableSelect
               label="Nama Tug Boat"
               placeholder="Pilih Kapal / Tug Boat"
               options={tugList}
-              value={selectedTugBoat}
-              onValueChange={(val) =>
-                setValue("tugBoat", val, { shouldValidate: true })
-              }
-              canAddNew
               addNewLabel="+ Tambah Tug Boat Baru"
-              onAddNew={(val) => {
-                handleAddNewMaster("tug-boat", val, "tugBoat");
-              }}
-              error={errors.tugBoat?.message}
+              {...masterSelectProps("tugBoat", "tug-boat")}
             />
-
             <SearchableSelect
               label="Barge (Tongkang)"
               placeholder="Pilih Tongkang (Barge)"
               options={bargeList}
-              value={selectedBargeNomination}
-              onValueChange={(val) =>
-                setValue("bargeNomination", val, { shouldValidate: true })
-              }
-              canAddNew
               addNewLabel="+ Tambah Barge Baru"
-              onAddNew={(val) => {
-                handleAddNewMaster("barge", val, "bargeNomination");
-              }}
-              error={errors.bargeNomination?.message}
+              {...masterSelectProps("bargeNomination", "barge")}
             />
           </>
         )}
@@ -207,9 +183,7 @@ export const OrderFleetSection = ({
           ))}
         </Select>
 
-        {(isPbm ||
-          isFenderMooring ||
-          (isCustoms && transportMode === "Vessel")) && (
+        {layout.showTonnage && (
           <Input
             label="Estimasi Volume / Tonase Kargo (MT)"
             required
@@ -221,7 +195,8 @@ export const OrderFleetSection = ({
           />
         )}
 
-        {(isPbm || (isCustoms && transportMode === "Vessel")) && (
+        {/* PBM & Kepabeanan by Vessel: satu lokasi untuk POL & POD */}
+        {layout.showCombinedPolPod && (
           <SearchableSelect
             label={isPbm ? "POL/POD" : "POL / POD"}
             required={isPbm}
@@ -237,9 +212,7 @@ export const OrderFleetSection = ({
             }}
             canAddNew
             addNewLabel="+ Tambah Lokasi POL / POD"
-            onAddNew={(val) => {
-              handleAddNewMaster("pol", val, "pol");
-            }}
+            onAddNew={(val) => handleAddNewMaster("pol", val, "pol")}
             helperText={
               isPbm && contractLocations.length > 0
                 ? `Lokasi kontrak customer: ${contractLocations.join(", ")}`
@@ -249,71 +222,54 @@ export const OrderFleetSection = ({
           />
         )}
 
-        {!isFenderMooring && !isCustoms && !isPbm && (
+        {layout.showPolPodPair && (
           <>
             <SearchableSelect
               label="POL (Loading)"
               required
               placeholder="Pilih POL"
               options={isRkbm ? rkbmRouteOptions : polList}
-              value={selectedPol}
-              onValueChange={(val) =>
-                setValue("pol", val, { shouldValidate: true })
-              }
-              canAddNew
               addNewLabel="+ Tambah POL Baru"
-              onAddNew={(val) => {
-                handleAddNewMaster("pol", val, "pol");
-              }}
-              error={errors.pol?.message}
+              {...masterSelectProps("pol", "pol")}
             />
-
             <SearchableSelect
               label="POD (Discharge)"
               required
               placeholder="Pilih POD"
               options={isRkbm ? rkbmRouteOptions : podList}
-              value={selectedPod}
-              onValueChange={(val) =>
-                setValue("pod", val, { shouldValidate: true })
-              }
-              canAddNew
               addNewLabel="+ Tambah POD Baru"
-              onAddNew={(val) => {
-                handleAddNewMaster("pod", val, "pod");
-              }}
-              error={errors.pod?.message}
+              {...masterSelectProps("pod", "pod")}
             />
           </>
         )}
       </div>
 
-      {isCustoms && transportMode === "Tongkang" && (
+      {layout.showCustomsPairs && (
         <CustomsTongkangTugSection
-          pairs={customsFleetPairs}
+          pairs={customsFleet.customsFleetPairs}
           bargeList={bargeList}
           tugList={tugList}
           bargeError={errors.bargeNomination?.message}
           tugError={errors.tugBoat?.message}
           tonnageError={errors.estimatedTonnage?.message}
-          onAddPair={handleAddPairRow}
-          onRemovePair={handleRemovePairRow}
-          onChangePair={handlePairChange}
+          onAddPair={customsFleet.handleAddPairRow}
+          onRemovePair={customsFleet.handleRemovePairRow}
+          onChangePair={customsFleet.handlePairChange}
           onAddNewMaster={handleAddNewMaster}
         />
       )}
 
-      {isRkbm && (
+      {layout.showRkbmPairs && (
         <RkbmFleetPairsSection
-          pairs={rkbmFleetPairs}
+          pairs={rkbmFleet.rkbmFleetPairs}
           bargeList={bargeList}
           tugList={tugList}
           bargeError={errors.bargeNomination?.message}
           tugError={errors.tugBoat?.message}
           tonnageError={errors.estimatedTonnage?.message}
-          onAddPair={handleAddRkbmPairRow}
-          onRemovePair={handleRemoveRkbmPairRow}
-          onChangePair={handleRkbmPairChange}
+          onAddPair={rkbmFleet.handleAddRkbmPairRow}
+          onRemovePair={rkbmFleet.handleRemoveRkbmPairRow}
+          onChangePair={rkbmFleet.handleRkbmPairChange}
           onAddNewMaster={handleAddNewMaster}
         />
       )}
