@@ -273,8 +273,16 @@ export const RowNumberTH = () => (
 );
 
 /** Nomor urut baris; lanjut antarhalaman (pakai table.startIndex + index + 1) */
-export const RowNumberTD = ({ value }: { value: number }) => (
-  <td className="py-3 pl-4 pr-2 w-12 text-center font-mono text-[11px] font-semibold text-slate-400 align-top">
+export const RowNumberTD = ({
+  value,
+  rowSpan,
+}: {
+  value: number;
+  rowSpan?: number;
+}) => (
+  <td
+    rowSpan={rowSpan}
+    className="py-3 pl-4 pr-2 w-12 text-center font-mono text-[11px] font-semibold text-slate-400 align-top">
     {value.toLocaleString("id-ID")}
   </td>
 );

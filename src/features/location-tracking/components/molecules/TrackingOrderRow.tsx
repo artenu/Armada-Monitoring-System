@@ -1,46 +1,47 @@
-import { Calendar, Clock, MapPin, Navigation, Ship } from "lucide-react";
+import { useState } from "react";
+import {
+  Calendar,
+  ChevronDown,
+  ChevronRight,
+  Clock,
+  MapPin,
+  Navigation,
+  Ship,
+} from "lucide-react";
 import { Badge, Button, RowNumberTD, TD, TR } from "@/components/ui";
 import type { LocationHistoryEntry } from "@/types";
 import type {
   DeadlineInfo,
+  FleetTrackingItem,
   TrackingOrderRowProps,
 } from "@/types/Operational/operationalTypes";
 import {
+  getFleetTracking,
   getLocationDeadlineInfo,
   getLocationHistoryEntries,
-  getPairPositionHistories,
   isTrackingOrderFinished,
 } from "@/features/location-tracking/utils/location-tracking-utils";
+import { FleetPairName } from "./FleetPairName";
 import { LocationTrailBadges } from "./LocationTrailBadges";
 
-const LatestPositionEntry = ({
-  entry,
-  compact = false,
-}: {
-  entry?: LocationHistoryEntry;
-  compact?: boolean;
-}) => {
+/** Pasangan yang langsung tampil; sisanya dibuka lewat tombol "+N pasang lainnya" */
+const VISIBLE_PAIRS = 5;
+
+const LatestPositionEntry = ({ entry }: { entry?: LocationHistoryEntry }) => {
   if (!entry) {
     return (
-      <span
-        className={`text-slate-400 italic ${compact ? "" : "text-xs"}`}>
+      <span className="text-slate-400 italic text-xs">
         Menunggu input lokasi
       </span>
     );
   }
 
   return (
-    <div className={compact ? "flex flex-wrap items-center gap-1.5" : undefined}>
-      <Badge
-        variant="info"
-        icon={MapPin}
-        size={compact ? "sm" : undefined}>
+    <div>
+      <Badge variant="info" icon={MapPin}>
         {entry.position}
       </Badge>
-      <span
-        className={`text-[10px] font-mono text-slate-400 flex items-center gap-1 ${
-          compact ? "" : "mt-1"
-        }`}>
+      <span className="mt-1 text-[10px] font-mono text-slate-400 flex items-center gap-1">
         <Clock className="w-2.5 h-2.5" />
         {entry.timestamp.replace("T", " ")}
       </span>
@@ -81,113 +82,135 @@ const DestinationDeadlineCell = ({
   </div>
 );
 
-/** Satu baris order pada tabel live tracking lokasi RKBM. */
+/**
+ * Satu order pada tabel live tracking lokasi RKBM. Tiap pasangan TB + BG punya barisnya sendiri
+ * karena rutenya bisa berbeda; kolom milik order digabung (rowSpan) di baris pertama.
+ */
 export const TrackingOrderRow = ({
   order,
   rowNumber,
   canUpdatePosition,
   onSelectOrder,
 }: TrackingOrderRowProps) => {
-  const pairGroups = getPairPositionHistories(order);
-  const entries = getLocationHistoryEntries(order);
-  const latest = entries[entries.length - 1];
+  const [expanded, setExpanded] = useState(false);
+  const fleet = getFleetTracking(order);
+  const orderEntries = getLocationHistoryEntries(order);
   const finished = isTrackingOrderFinished(order);
   const deadline = getLocationDeadlineInfo(order.etaPod, finished);
 
+  const visible = expanded ? fleet : fleet.slice(0, VISIBLE_PAIRS);
+  const hiddenCount = fleet.length - VISIBLE_PAIRS;
+  const [first, ...rest] = visible;
+  const rowSpan = Math.max(visible.length, 1);
+
+  const renderFleetCells = (item: FleetTrackingItem) => (
+    <>
+      <TD className="align-top">
+        <FleetPairName
+          number={fleet.length > 1 ? item.index + 1 : undefined}
+          tugBoat={item.tugBoat}
+          barge={item.barge}
+        />
+        {hiddenCount > 0 && item === visible[visible.length - 1] && (
+          <button
+            type="button"
+            aria-expanded={expanded}
+            onClick={() => setExpanded((v) => !v)}
+            className="mt-1.5 inline-flex items-center gap-0.5 rounded-md bg-red-50 px-1.5 py-0.5 text-[10.5px] font-semibold text-red-700 hover:bg-red-100 cursor-pointer">
+            {expanded ? (
+              <ChevronDown className="h-3 w-3" />
+            ) : (
+              <ChevronRight className="h-3 w-3" />
+            )}
+            {expanded ? "Tutup" : `+${hiddenCount} pasang lainnya`}
+          </button>
+        )}
+      </TD>
+      <TD className="align-top">
+        <LatestPositionEntry entry={item.latest} />
+      </TD>
+      <TD className="align-top">
+        <LocationTrailBadges
+          orderId={order.id}
+          prefixKey={`pair-${item.index}`}
+          entries={item.entries}
+        />
+      </TD>
+    </>
+  );
+
   return (
-    <TR>
-      <RowNumberTD value={rowNumber} />
-      <TD>
-        <span className="font-mono font-bold text-slate-900 block">
-          {order.id}
-        </span>
-        <span className="text-[11px] text-slate-500 flex items-center gap-1 mt-0.5">
-          <Ship className="w-3 h-3 text-slate-400" />
-          {order.vessel || order.bargeNomination || "-"}
-        </span>
-      </TD>
+    <>
+      <TR className="hover:bg-transparent">
+        <RowNumberTD value={rowNumber} rowSpan={rowSpan} />
+        <TD rowSpan={rowSpan} className="align-top">
+          <span className="font-mono font-bold text-slate-900 block">
+            {order.id}
+          </span>
+          {order.vessel && (
+            <span className="text-[11px] text-slate-500 flex items-center gap-1 mt-0.5">
+              <Ship className="w-3 h-3 text-slate-400" />
+              {order.vessel}
+            </span>
+          )}
+        </TD>
 
-      <TD>
-        <span className="font-semibold text-slate-800 block">
-          {order.customer}
-        </span>
-        <span className="text-[10.5px] font-mono text-amber-700">
-          RKBM {order.rkbmType || "Muat / Bongkar"}
-        </span>
-      </TD>
+        <TD rowSpan={rowSpan} className="align-top">
+          <span className="font-semibold text-slate-800 block">
+            {order.customer}
+          </span>
+          <span className="text-[10.5px] font-mono text-amber-700">
+            RKBM {order.rkbmType || "Muat / Bongkar"}
+          </span>
+        </TD>
 
-      <TD>
-        <DestinationDeadlineCell pod={order.pod} deadline={deadline} />
-      </TD>
+        <TD rowSpan={rowSpan} className="align-top">
+          <DestinationDeadlineCell pod={order.pod} deadline={deadline} />
+        </TD>
 
-      <TD>
-        {pairGroups.length > 0 ? (
-          <div className="space-y-2">
-            {pairGroups.map((group) => (
-              <div
-                key={`${order.id}-latest-${group.index}`}
-                className="text-[11px]">
-                <span className="font-semibold text-slate-700 block mb-0.5">
-                  {group.label}
-                </span>
-                <LatestPositionEntry entry={group.latest} compact />
-              </div>
-            ))}
-          </div>
+        {first ? (
+          renderFleetCells(first)
         ) : (
-          <LatestPositionEntry entry={latest} />
+          <>
+            <TD className="align-top text-slate-400">-</TD>
+            <TD className="align-top">
+              <LatestPositionEntry
+                entry={orderEntries[orderEntries.length - 1]}
+              />
+            </TD>
+            <TD className="align-top">
+              <LocationTrailBadges
+                orderId={order.id}
+                prefixKey="order"
+                entries={orderEntries}
+              />
+            </TD>
+          </>
         )}
-      </TD>
 
-      <TD>
-        {pairGroups.length > 0 ? (
-          <div className="space-y-2">
-            {pairGroups.map((group) => (
-              <div
-                key={`${order.id}-log-${group.index}`}
-                className="space-y-1">
-                <span className="text-[10.5px] font-bold text-slate-600 block">
-                  {group.label}
-                </span>
-                <LocationTrailBadges
-                  orderId={order.id}
-                  prefixKey={`pair-${group.index}`}
-                  entries={group.entries}
-                />
-              </div>
-            ))}
-          </div>
-        ) : (
-          <LocationTrailBadges
-            orderId={order.id}
-            prefixKey="order"
-            entries={entries}
-          />
-        )}
-      </TD>
-
-      <TD>
-        <Badge variant={finished ? "success" : "info"} dot>
-          {order.status}
-        </Badge>
-      </TD>
-
-      {canUpdatePosition && (
-        <TD className="text-center">
-          {!finished ? (
+        <TD rowSpan={rowSpan} className="align-top">
+          <Badge variant={finished ? "success" : "info"} dot>
+            {order.status}
+          </Badge>
+          {canUpdatePosition && !finished && (
             <Button
               type="button"
               size="sm"
               variant="outline"
               leftIcon={MapPin}
+              className="mt-2 flex"
               onClick={() => onSelectOrder(order)}>
               Update Lokasi
             </Button>
-          ) : (
-            <span className="text-[11px] text-slate-400 italic">Selesai</span>
           )}
         </TD>
-      )}
-    </TR>
+      </TR>
+
+      {rest.map((item) => (
+        <TR key={`${order.id}-${item.index}`} className="hover:bg-transparent">
+          {renderFleetCells(item)}
+        </TR>
+      ))}
+    </>
   );
 };

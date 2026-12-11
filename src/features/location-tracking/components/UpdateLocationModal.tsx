@@ -13,7 +13,8 @@ import type {
   UpdateOrderPositionPayload,
 } from "@/types/Operational/operationalTypes";
 import { getErrorMessage } from "@/utils/error";
-import { resolveOrderFleetPairs } from "@/features/operational/utils/operational-utils";
+import { getFleetTracking } from "@/features/location-tracking/utils/location-tracking-utils";
+import { FleetPairName } from "./molecules/FleetPairName";
 
 interface UpdateLocationModalProps {
   isOpen: boolean;
@@ -48,21 +49,24 @@ const UpdateLocationForm = ({
     });
   }, []);
 
-  const resolvedPairs = useMemo(() => resolveOrderFleetPairs(order), [order]);
-  const hasMultiplePairs = resolvedPairs.length > 1;
+  const fleet = useMemo(() => getFleetTracking(order), [order]);
+  const hasMultiplePairs = fleet.length > 1;
   const [initialTimestamp] = useState<string>(() => getLocalDateTimeNow());
 
   const [position, setPosition] = useState<string>("");
   const [positionUpdatedAt, setPositionUpdatedAt] =
     useState<string>(initialTimestamp);
   const [notes, setNotes] = useState<string>("");
-  const [applyToAll, setApplyToAll] = useState<boolean>(true);
+  const [applyToAll, setApplyToAll] = useState<boolean>(
+    // Armada yang rutenya sudah berbeda diisi per pasangan, supaya posisinya tidak tertimpa
+    () => new Set(fleet.map((item) => item.latest?.position ?? "")).size <= 1,
+  );
   const [pairRows, setPairRows] = useState<FleetPositionDraftRow[]>(() =>
-    resolvedPairs.map((pair) => ({
-      barge: pair.barge,
-      tugBoat: pair.tugBoat,
-      currentPosition: pair.position,
-      currentPositionUpdatedAt: pair.positionUpdatedAt,
+    fleet.map((item) => ({
+      barge: item.barge,
+      tugBoat: item.tugBoat,
+      currentPosition: item.latest?.position,
+      currentPositionUpdatedAt: item.latest?.timestamp,
       position: "",
       positionUpdatedAt: initialTimestamp,
     })),
@@ -172,7 +176,9 @@ const UpdateLocationForm = ({
       onClose={onClose}
       icon={MapPin}
       title="Update Lokasi Armada"
-      description={`Order: ${order.id} • ${order.vessel || order.bargeNomination || "-"} (${order.customer})`}
+      description={[`Order: ${order.id}`, order.vessel, order.customer]
+        .filter(Boolean)
+        .join(" • ")}
       maxWidth={hasMultiplePairs && !applyToAll ? "2xl" : "lg"}>
       <form
         noValidate
@@ -185,7 +191,7 @@ const UpdateLocationForm = ({
               Tujuan POD: <strong>{order.pod || "-"}</strong>
             </span>
           </div>
-          {order.position && (
+          {fleet.length === 0 && order.position && (
             <span className="text-[11px] bg-white px-2 py-0.5 rounded border border-blue-200 font-medium">
               Posisi Terakhir: <strong>{order.position}</strong>
             </span>
@@ -213,10 +219,37 @@ const UpdateLocationForm = ({
               label="Terapkan ke semua tongkang"
               description={
                 applyToAll
-                  ? `Lokasi & waktu di bawah diterapkan seragam ke seluruh ${resolvedPairs.length} pasangan armada.`
+                  ? `Lokasi & waktu di bawah diterapkan seragam ke seluruh ${fleet.length} pasangan armada.`
                   : "Isi posisi & waktu per pasangan armada di bawah (kosongkan baris yang tidak berubah)."
               }
             />
+          </div>
+        )}
+
+        {useUniformMode && fleet.length > 0 && (
+          <div className="border border-slate-200 rounded-xl overflow-hidden">
+            <p className="px-3 py-2 bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-600">
+              Armada yang diperbarui ({fleet.length} pasang)
+            </p>
+            <ul className="max-h-44 overflow-y-auto divide-y divide-slate-100">
+              {fleet.map((item) => (
+                <li
+                  key={item.index}
+                  className="px-3 py-2 flex items-center justify-between gap-3">
+                  <FleetPairName
+                    number={hasMultiplePairs ? item.index + 1 : undefined}
+                    tugBoat={item.tugBoat}
+                    barge={item.barge}
+                  />
+                  <span className="text-[11px] text-slate-500 text-right">
+                    Saat ini:{" "}
+                    <strong className="text-slate-700">
+                      {item.latest?.position || "Belum Update"}
+                    </strong>
+                  </span>
+                </li>
+              ))}
+            </ul>
           </div>
         )}
 
@@ -252,10 +285,12 @@ const UpdateLocationForm = ({
               <div
                 key={`${row.tugBoat}-${row.barge}-${idx}`}
                 className="p-3 bg-slate-50 border border-slate-200 rounded-xl grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-start text-xs">
-                <div className="sm:col-span-4 space-y-0.5">
-                  <span className="font-bold text-slate-800 block">
-                    #{idx + 1} {row.tugBoat || "-"} / {row.barge || "-"}
-                  </span>
+                <div className="sm:col-span-4 space-y-1">
+                  <FleetPairName
+                    number={idx + 1}
+                    tugBoat={row.tugBoat}
+                    barge={row.barge}
+                  />
                   <span className="text-[11px] text-slate-500 block">
                     Saat ini:{" "}
                     <strong className="text-slate-700">

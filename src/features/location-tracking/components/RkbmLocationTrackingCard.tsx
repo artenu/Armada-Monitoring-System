@@ -20,13 +20,16 @@ import {
   useTableControls,
   type SortValue,
 } from "@/hooks/useTableControls";
-import { isTrackingOrderFinished } from "@/features/location-tracking/utils/location-tracking-utils";
+import {
+  getLatestTrackingTime,
+  isTrackingOrderFinished,
+} from "@/features/location-tracking/utils/location-tracking-utils";
 import { UpdateLocationModal } from "./UpdateLocationModal";
 
 const TRACKING_SORTERS = {
   order: (o) => o.id,
   customer: (o) => o.customer,
-  position: (o) => dateSortValue(o.positionUpdatedAt),
+  position: (o) => dateSortValue(getLatestTrackingTime(o)),
   status: (o) => (isTrackingOrderFinished(o) ? 1 : 0),
 } satisfies Record<string, (o: OrderItem) => SortValue>;
 
@@ -94,10 +97,12 @@ export const RkbmLocationTrackingCard = ({
               <SortableTH sortKey="order" controls={table}>Order &amp; Vessel</SortableTH>
               <SortableTH sortKey="customer" controls={table}>Customer &amp; Tipe</SortableTH>
               <TH>Tujuan &amp; Deadline</TH>
+              <TH>Tug Boat / Tongkang</TH>
               <SortableTH sortKey="position" controls={table}>Posisi Terakhir</SortableTH>
               <TH>Log Perpindahan Lokasi</TH>
-              <SortableTH sortKey="status" controls={table}>Status</SortableTH>
-              {canUpdatePosition && <TH className="text-center">Aksi</TH>}
+              <SortableTH sortKey="status" controls={table}>
+                {canUpdatePosition ? "Status & Aksi" : "Status"}
+              </SortableTH>
             </tr>
           </THead>
           <TBody>
@@ -105,7 +110,7 @@ export const RkbmLocationTrackingCard = ({
               <EmptyState
                 message="Belum ada log tracking lokasi untuk filter yang dipilih."
                 icon={MapPin}
-                colSpan={canUpdatePosition ? 8 : 7}
+                colSpan={8}
               />
             ) : (
               table.pageRows.map((order, index) => (

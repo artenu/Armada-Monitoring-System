@@ -1,7 +1,9 @@
 import { isRkbmService } from "@/data/service-constants";
+import { resolveOrderFleetPairs } from "@/features/operational/utils/operational-utils";
 import type { OrderItem, LocationHistoryEntry } from "@/types";
 import type {
   DeadlineInfo,
+  FleetTrackingItem,
   RkbmPhaseFilter,
 } from "@/types/Operational/operationalTypes";
 
@@ -76,6 +78,36 @@ export const getLocationHistoryEntries = (
   }
   return [];
 };
+
+/**
+ * Semua pasangan TB + BG order beserta rute masing-masing, termasuk yang belum pernah di-update
+ * lokasinya. Bila belum ada pasangan yang punya posisi sendiri, posisi order berlaku untuk semua.
+ */
+export const getFleetTracking = (order: OrderItem): FleetTrackingItem[] => {
+  const tracked = getPairPositionHistories(order);
+  const orderEntries = getLocationHistoryEntries(order);
+  return resolveOrderFleetPairs(order).map((pair, index) => {
+    const entries =
+      tracked.length > 0 ? (tracked[index]?.entries ?? []) : orderEntries;
+    return {
+      index,
+      tugBoat: pair.tugBoat,
+      barge: pair.barge,
+      entries,
+      latest: entries[entries.length - 1],
+    };
+  });
+};
+
+/** Waktu update lokasi terbaru dari order maupun salah satu pasangannya. */
+export const getLatestTrackingTime = (order: OrderItem): string | undefined =>
+  [
+    order.positionUpdatedAt,
+    ...getFleetTracking(order).map((item) => item.latest?.timestamp),
+  ]
+    .filter((time): time is string => Boolean(time) && time !== "-")
+    .sort()
+    .pop();
 
 export const isTrackingOrderFinished = (order: OrderItem): boolean =>
   Boolean(order.vesselCompleteDate) ||
@@ -212,8 +244,9 @@ export const filterRkbmTrackingOrders = (
           .map((h) => `${h.position} ${h.notes || ""}`)
           .join(" ")
           .toLowerCase();
-        const pairLabelsText = pairGroups
-          .map((g) => g.label)
+        // Nama armada selalu bisa dicari, walau lokasinya belum pernah di-update
+        const fleetText = resolveOrderFleetPairs(o)
+          .map((pair) => `${pair.tugBoat} / ${pair.barge}`)
           .join(" ")
           .toLowerCase();
         return (
@@ -223,7 +256,7 @@ export const filterRkbmTrackingOrders = (
           (o.pod || "").toLowerCase().includes(normalizedQuery) ||
           (o.etaPod || "").toLowerCase().includes(normalizedQuery) ||
           historyText.includes(normalizedQuery) ||
-          pairLabelsText.includes(normalizedQuery)
+          fleetText.includes(normalizedQuery)
         );
       })
     : byLocation;
