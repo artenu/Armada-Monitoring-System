@@ -100,3 +100,9 @@ export const parseRibuan = (str: string | number): number => {
   const num = parseFloat(clean);
   return isNaN(num) ? 0 : num;
 };
+
+/**
+ * Nama armada tanpa awalan jenis (contoh: "TB. HARMONY XIX" -> "HARMONY XIX")
+ */
+export const stripVesselPrefix = (name: string): string =>
+  name.trim().replace(/^(TB|BG|SPOB|MV|LCT)\.?\s+/i, "");

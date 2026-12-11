@@ -525,6 +525,15 @@ export interface LocationTrailBadgesProps {
   entries: LocationHistoryEntry[];
 }
 
+/** Satu pasangan TB + BG pada halaman tracking beserta rute perjalanannya */
+export interface FleetTrackingItem {
+  index: number;
+  tugBoat: string;
+  barge: string;
+  entries: LocationHistoryEntry[];
+  latest?: LocationHistoryEntry;
+}
+
 export interface TrackingOrderRowProps {
   order: OrderItem;
   /** Nomor urut baris (lanjut antarhalaman) */

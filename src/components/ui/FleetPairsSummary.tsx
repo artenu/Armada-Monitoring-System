@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { cn } from "@/utils/cn";
+import { stripVesselPrefix } from "@/utils/formatters";
 import type {
   FleetPairSummaryItem,
   FleetPairsSummaryProps,
@@ -11,17 +12,13 @@ const filled = (value?: string) => {
   return v && v !== "-" ? v : undefined;
 };
 
-/** "TB. HARMONY XIX" -> "HARMONY XIX" (kolom sudah berjudul Tug Boat / Barge) */
-const stripPrefix = (name: string) =>
-  name.replace(/^(TB|BG|SPOB|MV|LCT)\.?\s+/i, "");
-
 const fullLabel = (pair: FleetPairSummaryItem) =>
   [filled(pair.tugBoat), filled(pair.barge)].filter(Boolean).join(" / ");
 
 const shortLabel = (pair: FleetPairSummaryItem) =>
   [filled(pair.tugBoat), filled(pair.barge)]
     .filter((v): v is string => Boolean(v))
-    .map(stripPrefix)
+    .map(stripVesselPrefix)
     .join(" / ");
 
 /**

@@ -93,7 +93,7 @@ export const TrackingHeaderAndFilters = ({
       {showSearch && (
         <SearchInput
           className="w-full sm:w-72"
-          placeholder="Cari order, vessel, customer, tujuan, lokasi..."
+          placeholder="Cari order, tug boat, tongkang, customer, lokasi..."
           value={query}
           onChange={(e) => onQueryChange(e.target.value)}
           onClear={() => onQueryChange("")}
