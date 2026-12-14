@@ -51,7 +51,7 @@ export const InvoiceSlipModal = ({ order, onClose }: InvoiceSlipModalProps) => {
             </div>
             <div className="text-right">
               <span className="text-xl font-black text-slate-900 tracking-tight block">
-                INVOICE
+                PROFORMA INVOICE
               </span>
               <span className="text-xs font-mono text-emerald-700 font-bold block mt-0.5">
                 {order.invoiceNo || "DRAFT-INVOICE"}

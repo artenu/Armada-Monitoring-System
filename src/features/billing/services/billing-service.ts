@@ -67,7 +67,7 @@ export const billingService = {
     return response.data.data;
   },
 
-  // 6. Terbitkan invoice baru (bisa lebih dari satu per order, ke pihak berbeda)
+  // 6. Terbitkan invoice (satu invoice aktif per order; 409 bila masih ada yang belum Batal)
   async createOrderInvoice(
     orderId: string,
     payload: CreateOrderInvoicePayload,

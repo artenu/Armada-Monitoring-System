@@ -11,3 +11,54 @@ body {
     sans-serif;
   letter-spacing: -0.01em; /* Membuat teks terlihat lebih padat dan elegan */
 }
+
+/* Scrollbar global: tipis, netral slate, aksen merah saat di-hover/di-drag. */
+@layer base {
+  :root {
+    --scrollbar-size: 8px;
+    --scrollbar-thumb: var(--color-slate-300);
+    --scrollbar-thumb-hover: var(--color-red-400);
+    --scrollbar-thumb-active: var(--color-red-600);
+    --scrollbar-track: transparent;
+  }
+
+  /* Chromium (Chrome, Edge) & Safari */
+  ::-webkit-scrollbar {
+    width: var(--scrollbar-size);
+    height: var(--scrollbar-size);
+  }
+  ::-webkit-scrollbar-track {
+    background: var(--scrollbar-track);
+  }
+  ::-webkit-scrollbar-thumb {
+    background-color: var(--scrollbar-thumb);
+    border-radius: 9999px;
+    /* border transparan = jarak 2px antara thumb dan tepi kontainer */
+    border: 2px solid transparent;
+    background-clip: content-box;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background-color: var(--scrollbar-thumb-hover);
+  }
+  ::-webkit-scrollbar-thumb:active {
+    background-color: var(--scrollbar-thumb-active);
+  }
+  ::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+
+  /* Firefox (tidak mendukung ::-webkit-scrollbar) */
+  @supports not selector(::-webkit-scrollbar) {
+    * {
+      scrollbar-width: thin;
+      scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+    }
+  }
+}
+
+/* Untuk area berlatar gelap, mis. sidebar slate-900. */
+@utility scrollbar-dark {
+  --scrollbar-thumb: var(--color-slate-700);
+  --scrollbar-thumb-hover: var(--color-slate-500);
+  --scrollbar-thumb-active: var(--color-red-500);
+}

@@ -65,17 +65,6 @@ export const invoiceSchema = yup.object({
       },
     ),
 
-  customSubtotalInput: yup
-    .string()
-    .optional()
-    .test("valid-subtotal", "Nominal jasa minimal Rp 0", (val) => {
-      if (!val || !val.trim()) {
-        return true;
-      }
-      const num = Number(val);
-      return Number.isFinite(num) && num >= 0;
-    }),
-
   invoiceFile: yup
     .mixed<File>()
     .nullable()

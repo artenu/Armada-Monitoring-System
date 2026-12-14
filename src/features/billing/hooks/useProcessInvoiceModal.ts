@@ -379,7 +379,6 @@ export const useProcessInvoiceModal = ({
       billTo: order.customer,
       invoiceDate: defaultInvoiceDate,
       dueDate: defaultDueDate,
-      customSubtotalInput: "",
       invoiceFile: null,
       markAsPaidNow: false,
       paymentDate: order.paymentDate || new Date().toISOString().split("T")[0],
@@ -391,8 +390,6 @@ export const useProcessInvoiceModal = ({
   const billTo = useWatch({ control, name: "billTo" }) || "";
   const invoiceDate = useWatch({ control, name: "invoiceDate" }) || "";
   const dueDate = useWatch({ control, name: "dueDate" }) || "";
-  const customSubtotalInput =
-    useWatch({ control, name: "customSubtotalInput" }) || "";
   const invoiceFile =
     (useWatch({ control, name: "invoiceFile" }) as File | null | undefined) ??
     null;
@@ -404,27 +401,19 @@ export const useProcessInvoiceModal = ({
     order.includePph23 ?? true,
   );
 
-  const effectiveSubtotalJasa = useMemo(() => {
-    const trimmed = customSubtotalInput.trim();
-    if (trimmed !== "") {
-      const parsed = Number(trimmed.replace(/[^\d.-]/g, ""));
-      if (Number.isFinite(parsed) && parsed >= 0) {
-        return parsed;
-      }
-    }
-    return subtotalJasa;
-  }, [customSubtotalInput, subtotalJasa]);
-
   const ppn = useMemo(() => {
-    return Math.floor(effectiveSubtotalJasa * 0.11);
-  }, [effectiveSubtotalJasa]);
+    return Math.floor(subtotalJasa * 0.11);
+  }, [subtotalJasa]);
   const pph23Amount = useMemo(() => {
-    return includePph23 ? Math.floor(effectiveSubtotalJasa * 0.02) : 0;
-  }, [includePph23, effectiveSubtotalJasa]);
+    return includePph23 ? Math.floor(subtotalJasa * 0.02) : 0;
+  }, [includePph23, subtotalJasa]);
 
-  // Daftar Invoice Multi-Pihak & Rincian PNBP Resmi Order dari Server
+  // Daftar invoice order (termasuk yang Batal) & rincian PNBP resmi dari server
   const { data: orderInvoices = [], isLoading: isLoadingInvoices } =
     useOrderInvoicesQuery(order.id);
+  // Satu order hanya satu invoice aktif (server menolak yang kedua dengan 409)
+  const activeInvoice =
+    orderInvoices.find((inv) => inv.status !== "Batal") ?? null;
   const orderPnbpQuery = useOrderPnbpQuery(order.id, isPbm || isRkbm);
   const createInvoiceMutation = useCreateOrderInvoiceMutation(order.id);
   const markReceivedMutation = useMarkInvoiceReceivedMutation(order.id);
@@ -466,7 +455,7 @@ export const useProcessInvoiceModal = ({
     includePnbp && pnbpQuote.applicable && !pnbpQuote.free
       ? pnbpQuote.total
       : 0;
-  const totalJasaNetto = effectiveSubtotalJasa + ppn - pph23Amount;
+  const totalJasaNetto = subtotalJasa + ppn - pph23Amount;
   const grandTotal = totalJasaNetto + totalPnbp;
 
   // 4. Data Administrasi Invoice & Multi-Pihak
@@ -660,7 +649,6 @@ export const useProcessInvoiceModal = ({
         { name: "billTo", label: "Bill To" },
         { name: "invoiceDate", label: "Tanggal Terbit" },
         { name: "dueDate", label: "Tanggal Jatuh Tempo" },
-        { name: "customSubtotalInput", label: "Nominal Jasa" },
         { name: "invoiceFile", label: "Dokumen Invoice" },
         { name: "paymentDate", label: "Tanggal Dibayar" },
       ];
@@ -683,7 +671,7 @@ export const useProcessInvoiceModal = ({
     [scrollAndFocusField],
   );
 
-  // 5. Submit Handler (Terbitkan Invoice Multi-Pihak via POST /billing/orders/:id/invoices)
+  // 5. Submit Handler (Terbitkan invoice via POST /billing/orders/:id/invoices; satu invoice aktif per order)
   const handleValidSubmit = async (data: InvoiceFormData) => {
     if (isSaving) {
       return;
@@ -736,7 +724,7 @@ export const useProcessInvoiceModal = ({
       invoiceTerms,
       ...(customsLineItems.length > 0 ? { items: customsLineItems } : {}),
       itemDescription: `${order.service} (${tonase.toLocaleString("id-ID")} MT)`,
-      subtotal: effectiveSubtotalJasa,
+      subtotal: subtotalJasa,
       includePph23,
       includePnbp,
       contractNo: order.contractNo || contract?.contractNo,
@@ -858,7 +846,6 @@ export const useProcessInvoiceModal = ({
     includePnbp,
     setIncludePnbp,
     existingPnbpInvoiceNo: existingPnbpInvoice?.invoiceNo,
-    customSubtotalInput,
     pph23Amount,
     totalJasaNetto,
     billTo,
@@ -870,6 +857,7 @@ export const useProcessInvoiceModal = ({
     dueDate,
     invoiceTerms,
     orderInvoices,
+    activeInvoice,
     isLoadingInvoices,
     invoiceActionId,
     handleInvoiceReceived,
@@ -892,8 +880,7 @@ export const useProcessInvoiceModal = ({
     customsUnit: customsCalc.unit,
     customsCooUnit: customsCalc.cooUnit,
     isCustomsContractMissing: customsCalc.isMissingContractRate,
-    subtotalJasa: effectiveSubtotalJasa,
-    autoSubtotalJasa: subtotalJasa,
+    subtotalJasa,
     ppn,
     pnbpQuote,
     pnbpLoading: orderPnbpQuery.isLoading,
