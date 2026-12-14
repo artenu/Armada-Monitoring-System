@@ -21,4 +21,8 @@ export const queryKeys = {
   users: {
     all: ["users"] as const,
   },
+  analytics: {
+    revenue: (year?: number, month?: number) =>
+      ["analytics", "revenue", year ?? "current", month ?? "all"] as const,
+  },
 };

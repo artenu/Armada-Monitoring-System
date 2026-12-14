@@ -29,6 +29,15 @@ export default defineConfig({
       output: {
         manualChunks(id) {
           if (id.includes("node_modules")) {
+            // Chart.js hanya dipakai halaman Analitik: chunk sendiri agar halaman lain tidak ikut mengunduh.
+            // Dicek sebelum aturan "react" karena nama react-chartjs-2 juga mengandung "react".
+            if (
+              id.includes("chart.js") ||
+              id.includes("react-chartjs-2") ||
+              id.includes("@kurkle")
+            ) {
+              return "vendor-charts";
+            }
             // Pisahkan React & React Router ke chunk tersendiri
             if (
               id.includes("react") ||

@@ -37,6 +37,9 @@ const UsersPage = lazy(() =>
 const MasterDataPage = lazy(() =>
   import("@/pages/MasterDataPage").then((m) => ({ default: m.MasterDataPage })),
 );
+const AnalyticsPage = lazy(() =>
+  import("@/pages/AnalyticsPage").then((m) => ({ default: m.AnalyticsPage })),
+);
 const BillingPage = lazy(() =>
   import("@/pages/BillingPage").then((m) => ({ default: m.BillingPage })),
 );
@@ -136,6 +139,16 @@ const router = createBrowserRouter([
           <ProtectedRoute allowedRoles={["admin", "direktur", "finance"]}>
             <Suspense fallback={<PageLoader />}>
               <BillingPage />
+            </Suspense>
+          </ProtectedRoute>
+        ),
+      },
+      {
+        path: "analytics",
+        element: (
+          <ProtectedRoute allowedRoles={["admin", "direktur", "finance"]}>
+            <Suspense fallback={<PageLoader />}>
+              <AnalyticsPage />
             </Suspense>
           </ProtectedRoute>
         ),

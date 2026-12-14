@@ -23,6 +23,8 @@ export const Navbar = () => {
     if (pathname.includes("billing")) {return "Job Finance";}
     if (pathname.includes("documents")) {return "Checklist Dokumen";}
     if (pathname.includes("users")) {return "User Management";}
+    if (pathname.includes("tracking-lokasi")) {return "Tracking Lokasi";}
+    if (pathname.includes("analytics")) {return "Analitik";}
     return "Dashboard";
   };
 

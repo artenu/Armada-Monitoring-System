@@ -18,6 +18,7 @@ import {
   Building2,
   DollarSign,
   Landmark,
+  ChartColumnBig,
   type LucideIcon,
 } from "lucide-react";
 import { useUiStore } from "@/stores/ui-store";
@@ -56,6 +57,12 @@ const navigationItems: NavItem[] = [
     name: "Job Finance",
     to: "/billing",
     icon: Receipt,
+    roles: ["admin", "direktur", "finance"],
+  },
+  {
+    name: "Analytics",
+    to: "/analytics",
+    icon: ChartColumnBig,
     roles: ["admin", "direktur", "finance"],
   },
   {
@@ -180,7 +187,7 @@ export const Sidebar = () => {
         </div>
 
         {/* Kategori Menu & Daftar Navigasi */}
-        <nav className="flex-1 px-3 space-y-6 overflow-y-auto">
+        <nav className="flex-1 px-3 space-y-6 overflow-y-auto scrollbar-dark">
           <div>
             <div className="space-y-1">
               {visibleNavItems.map((item) => {

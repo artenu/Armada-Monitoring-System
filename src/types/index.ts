@@ -13,3 +13,6 @@ export * from "./utils/utilsTypes";
 
 // 4. Master Data Types
 export * from "./master/master-data";
+
+// 5. Analitik
+export * from "./analytics/analyticsTypes";
