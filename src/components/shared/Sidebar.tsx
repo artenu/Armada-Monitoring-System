@@ -1,96 +1,20 @@
 import { NavLink, useLocation } from "react-router-dom";
 import { useState } from "react";
 import {
-  LayoutDashboard,
-  CalendarDays,
-  Ship,
-  Receipt,
-  Users,
   ChevronLeft,
   ChevronRight,
   X,
-  Anchor,
-  Boxes,
-  MapPin,
   ChevronDown,
   Database,
-  Navigation,
-  Building2,
-  DollarSign,
-  Landmark,
-  ChartColumnBig,
-  type LucideIcon,
 } from "lucide-react";
 import { useUiStore } from "@/stores/ui-store";
 import clsx from "clsx";
-import { useAuthStore, type User } from "@/stores/auth-store";
+import { useAuthStore } from "@/stores/auth-store";
 import armadaLogo from "@/assets/logo/armadaLogo.png";
-
-interface NavItem {
-  name: string;
-  to: string;
-  icon: LucideIcon;
-  roles?: User["role"][];
-}
-
-const navigationItems: NavItem[] = [
-  { name: "Dashboard", to: "/dashboard", icon: LayoutDashboard },
-  {
-    name: "Job Sales",
-    to: "/jobs",
-    icon: CalendarDays,
-    roles: ["admin", "direktur", "sales", "sales_ops"],
-  },
-  {
-    name: "Job Operational",
-    to: "/operational",
-    icon: Ship,
-    roles: ["admin", "direktur", "operasional", "sales_ops"],
-  },
-  {
-    name: "Tracking Lokasi",
-    to: "/tracking-lokasi",
-    icon: MapPin,
-    roles: ["admin", "direktur", "operasional", "sales_ops", "sales"],
-  },
-  {
-    name: "Job Finance",
-    to: "/billing",
-    icon: Receipt,
-    roles: ["admin", "direktur", "finance"],
-  },
-  {
-    name: "Analytics",
-    to: "/analytics",
-    icon: ChartColumnBig,
-    roles: ["admin", "direktur", "finance"],
-  },
-  {
-    name: "User Management",
-    to: "/users",
-    icon: Users,
-    roles: ["admin", "direktur"],
-  },
-];
-
-interface NavChildItem {
-  name: string;
-  to: string;
-  icon: LucideIcon;
-}
-
-const masterDataChildren: NavChildItem[] = [
-  { name: "Customer", to: "/master-data/customer", icon: Users },
-  { name: "Tarif Kontrak", to: "/master-data/tarif", icon: DollarSign },
-  { name: "Tarif PNBP", to: "/master-data/pnbp", icon: Landmark },
-  { name: "Mother Vessel", to: "/master-data/vessel", icon: Ship },
-  { name: "Tug Boat", to: "/master-data/tug-boat", icon: Anchor },
-  { name: "Barge", to: "/master-data/barge", icon: Boxes },
-  { name: "Agen Kapal", to: "/master-data/agen", icon: Building2 },
-  { name: "Lokasi Operasional", to: "/master-data/lokasi", icon: MapPin },
-  { name: "POL (Loading)", to: "/master-data/pol", icon: Navigation },
-  { name: "POD (Discharge)", to: "/master-data/pod", icon: MapPin },
-];
+import {
+  navigationItems,
+  masterDataChildren,
+} from "@/constants/shared-constants";
 
 export const Sidebar = () => {
   const { sidebarOpen, toggleSidebar, setSidebarOpen } = useUiStore();
@@ -303,7 +227,7 @@ export const Sidebar = () => {
               "text-[10px] text-slate-500 text-center font-medium",
               !sidebarOpen && "lg:hidden",
             )}>
-            PT Gapura Segara Borneo &copy; 2026
+            PT ALN &copy; 2026
           </div>
         </div>
       </aside>

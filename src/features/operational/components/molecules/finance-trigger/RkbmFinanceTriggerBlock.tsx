@@ -2,6 +2,7 @@ import { Badge } from "@/components/ui";
 import { FileUpload } from "@/components/forms";
 import { resolveRkbmTriggerMeta } from "@/features/operational/utils/operational-utils";
 import type { OrderItem } from "@/types";
+import type { ReactNode } from "react";
 
 export const RkbmFinanceTriggerBlock = ({
   order,
@@ -9,12 +10,14 @@ export const RkbmFinanceTriggerBlock = ({
   setRkbmMuatFile,
   rkbmBongkarFile,
   setRkbmBongkarFile,
+  dateField,
 }: {
   order: OrderItem;
   rkbmMuatFile: File | null;
   setRkbmMuatFile: (f: File | null) => void;
   rkbmBongkarFile: File | null;
   setRkbmBongkarFile: (f: File | null) => void;
+  dateField: ReactNode;
 }) => {
   const meta = resolveRkbmTriggerMeta(order);
 
@@ -31,10 +34,10 @@ export const RkbmFinanceTriggerBlock = ({
       </div>
 
       <div
-        className={`grid gap-3.5 ${
+        className={`grid gap-3.5 grid-cols-1 ${
           meta.showMuatDoc && meta.showBongkarDoc
-            ? "grid-cols-1 sm:grid-cols-2"
-            : "grid-cols-1 max-w-md"
+            ? "sm:grid-cols-3"
+            : "sm:grid-cols-2"
         }`}>
         {meta.showMuatDoc && (
           <FileUpload
@@ -56,12 +59,6 @@ export const RkbmFinanceTriggerBlock = ({
               (meta.isSingleUnified ? order.rkbmBongkarDocUrl : undefined)
             }
             placeholder="Unggah dokumen PDF..."
-            showClear={Boolean(
-              rkbmMuatFile ||
-                order.rkbmMuatDocName ||
-                order.rkbmDocName ||
-                (meta.isSingleUnified && order.rkbmBongkarDocName),
-            )}
             onFileChange={setRkbmMuatFile}
           />
         )}
@@ -74,10 +71,10 @@ export const RkbmFinanceTriggerBlock = ({
             existingFileName={order.rkbmBongkarDocName}
             existingFileUrl={order.rkbmBongkarDocUrl}
             placeholder="Unggah dokumen PDF..."
-            showClear={Boolean(rkbmBongkarFile || order.rkbmBongkarDocName)}
             onFileChange={setRkbmBongkarFile}
           />
         )}
+        {dateField}
       </div>
     </div>
   );

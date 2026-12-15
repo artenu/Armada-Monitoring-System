@@ -23,9 +23,9 @@ export const MonthlyRevenueTable = ({
       billed: acc.billed + m.billed,
       collected: acc.collected + m.collected,
       previous: acc.previous + m.previousYearBilled,
-      invoices: acc.invoices + m.invoiceCount,
+      orders: acc.orders + m.orderCount,
     }),
-    { billed: 0, collected: 0, previous: 0, invoices: 0 },
+    { billed: 0, collected: 0, previous: 0, orders: 0 },
   );
   return (
     <div className="overflow-x-auto rounded-xl border border-slate-200">
@@ -33,10 +33,10 @@ export const MonthlyRevenueTable = ({
         <THead>
           <tr>
             <TH>Bulan</TH>
-            <TH className="text-right">Ditagih</TH>
+            <TH className="text-right">Nilai Jasa</TH>
             <TH className="text-right">Diterima</TH>
-            <TH className="text-right">Ditagih {year - 1}</TH>
-            <TH className="text-right">Invoice</TH>
+            <TH className="text-right">Nilai Jasa {year - 1}</TH>
+            <TH className="text-right">Job Selesai</TH>
           </tr>
         </THead>
         <TBody>
@@ -46,7 +46,7 @@ export const MonthlyRevenueTable = ({
               <TD className={NUM}>{formatFullRupiah(m.billed)}</TD>
               <TD className={NUM}>{formatFullRupiah(m.collected)}</TD>
               <TD className={cn(NUM, "text-slate-500")}>{formatFullRupiah(m.previousYearBilled)}</TD>
-              <TD className={NUM}>{m.invoiceCount}</TD>
+              <TD className={NUM}>{m.orderCount}</TD>
             </TR>
           ))}
           <tr className="bg-slate-50 font-bold text-slate-900">
@@ -54,7 +54,7 @@ export const MonthlyRevenueTable = ({
             <TD className={NUM}>{formatFullRupiah(total.billed)}</TD>
             <TD className={NUM}>{formatFullRupiah(total.collected)}</TD>
             <TD className={NUM}>{formatFullRupiah(total.previous)}</TD>
-            <TD className={NUM}>{total.invoices}</TD>
+            <TD className={NUM}>{total.orders}</TD>
           </tr>
         </TBody>
       </Table>
@@ -69,7 +69,7 @@ export const GroupRevenueTable = ({
   groups: RevenueGroup[];
   nameLabel: string;
 }) => {
-  const sum = (key: "billed" | "collected" | "outstanding" | "invoiceCount") =>
+  const sum = (key: "billed" | "collected" | "outstanding" | "invoiceCount" | "orderCount") =>
     groups.reduce((acc, g) => acc + g[key], 0);
   return (
     <div className="overflow-x-auto rounded-xl border border-slate-200">
@@ -78,11 +78,11 @@ export const GroupRevenueTable = ({
           <tr>
             <TH className="w-10">#</TH>
             <TH>{nameLabel}</TH>
-            <TH className="text-right">Ditagih</TH>
+            <TH className="text-right">Nilai Jasa</TH>
             <TH className="text-right">Diterima</TH>
             <TH className="text-right">Belum Lunas</TH>
             <TH className="text-right">Invoice</TH>
-            <TH className="text-right">Order</TH>
+            <TH className="text-right">Job Selesai</TH>
             <TH className="text-right">Kontribusi</TH>
           </tr>
         </THead>
@@ -108,7 +108,7 @@ export const GroupRevenueTable = ({
             <TD className={NUM}>{formatFullRupiah(sum("collected"))}</TD>
             <TD className={NUM}>{formatFullRupiah(sum("outstanding"))}</TD>
             <TD className={NUM}>{sum("invoiceCount")}</TD>
-            <TD />
+            <TD className={NUM}>{sum("orderCount")}</TD>
             <TD className={NUM}>{sum("billed") > 0 ? "100%" : "—"}</TD>
           </tr>
         </TBody>

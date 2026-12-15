@@ -1,5 +1,6 @@
 import { FileUpload } from "@/components/forms";
 import type { OrderItem } from "@/types";
+import type { ReactNode } from "react";
 
 export const CustomsFinanceTriggerBlock = ({
   order,
@@ -9,6 +10,7 @@ export const CustomsFinanceTriggerBlock = ({
   setNpeFile,
   cooFile,
   setCooFile,
+  dateField,
 }: {
   order: OrderItem;
   pebFile: File | null;
@@ -17,6 +19,7 @@ export const CustomsFinanceTriggerBlock = ({
   setNpeFile: (f: File | null) => void;
   cooFile: File | null;
   setCooFile: (f: File | null) => void;
+  dateField: ReactNode;
 }) => (
   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
     <FileUpload
@@ -26,7 +29,6 @@ export const CustomsFinanceTriggerBlock = ({
       existingFileName={order.pebDocName}
       existingFileUrl={order.pebDocUrl}
       placeholder="Unggah dokumen PDF..."
-      showClear={Boolean(pebFile || order.pebDocName)}
       onFileChange={setPebFile}
     />
     <FileUpload
@@ -36,7 +38,6 @@ export const CustomsFinanceTriggerBlock = ({
       existingFileName={order.npeDocName}
       existingFileUrl={order.npeDocUrl}
       placeholder="Unggah dokumen PDF..."
-      showClear={Boolean(npeFile || order.npeDocName)}
       onFileChange={setNpeFile}
     />
     {order.includeCoo && (
@@ -47,9 +48,9 @@ export const CustomsFinanceTriggerBlock = ({
         existingFileName={order.cooDocName}
         existingFileUrl={order.cooDocUrl}
         placeholder="Unggah dokumen PDF..."
-        showClear={Boolean(cooFile || order.cooDocName)}
         onFileChange={setCooFile}
       />
     )}
+    {dateField}
   </div>
 );

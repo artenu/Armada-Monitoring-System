@@ -139,6 +139,7 @@ const UpdateRkbmForm = ({ order, onClose, onSave }: UpdateRkbmFormProps) => {
             setNpeFile={form.setNpeFile}
             cooFile={form.cooFile}
             setCooFile={form.setCooFile}
+            actualCompleteDate={form.actualCompleteDateField}
           />
 
           {/* Footer Actions */}

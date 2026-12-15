@@ -11,8 +11,13 @@ import { DEFAULT_OPERATIONAL_AGENT } from "@/features/operational/constants/oper
 import type { UseUpdateRkbmModalProps } from "@/types/Operational/operationalTypes";
 import {
   determineFenderMooringType,
+  getMissingRequiredDocs,
   isInBillingStage,
 } from "../utils/operational-utils";
+import {
+  completionDateError,
+  completionDateOf,
+} from "../utils/complete-confirm";
 import { useQuickAddMasterItemMutation } from "@/features/master/hooks/useMasterQueries";
 import { toast } from "@/stores/toast-store";
 import type { MasterFormData } from "@/types/master/master-data";
@@ -115,17 +120,18 @@ export const useUpdateRkbmModal = ({
     !order.rkbmType;
 
   const [commencedDate, setCommencedDate] = useState<string>(
-    order.commencedDate || order.loadingStartDate || order.startDate || "",
+    // "" = sengaja dikosongkan, jangan diisi ulang dari tanggal order
+    order.commencedDate ?? (order.loadingStartDate || order.startDate || ""),
   );
   const [completedDate, setCompletedDate] = useState<string>(
-    order.completedDate || order.vesselCompleteDate || "",
+    order.completedDate || "",
   );
 
   const [etaPol, setEtaPol] = useState<string>(
-    order.etaPol || order.etaJetty || "",
+    order.etaPol ?? order.etaJetty ?? "",
   );
   const [etaPod, setEtaPod] = useState<string>(
-    order.etaPod || order.etaVessel || "",
+    order.etaPod ?? order.etaVessel ?? "",
   );
 
   // Siklus Muat (Loading di POL)
@@ -201,10 +207,75 @@ export const useUpdateRkbmModal = ({
 
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [actualDateError, setActualDateError] = useState<string>();
+
+  // Tanggal Selesai Aktual: terbuka setelah dokumen wajib ada, termasuk berkas yang baru dipilih
+  // dan akan diunggah di simpan yang sama. Order lama terisi tanggal selesai yang tersimpan.
+  const savedActualDate = completionDateOf(order);
+  const isFinished = Boolean(order.vesselCompleteDate);
+  const [actualDateInput, setActualDateInput] =
+    useState<string>(savedActualDate);
+  const pickedUrl = (file: File | null, url?: string) =>
+    file ? "picked" : url;
+  const missingDocs = getMissingRequiredDocs({
+    ...order,
+    rkbmMuatDocUrl: pickedUrl(rkbmMuatFile, order.rkbmMuatDocUrl),
+    rkbmBongkarDocUrl: pickedUrl(rkbmBongkarFile, order.rkbmBongkarDocUrl),
+    sofDocUrl: pickedUrl(sofFile, order.sofDocUrl),
+    staleweightDocUrl: pickedUrl(staleweightFile, order.staleweightDocUrl),
+    finalDsrDocUrl: pickedUrl(finalDsrFile, order.finalDsrDocUrl),
+    noDamageDocUrl: pickedUrl(noDamageFile, order.noDamageDocUrl),
+    pebDocUrl: pickedUrl(pebFile, order.pebDocUrl),
+    npeDocUrl: pickedUrl(npeFile, order.npeDocUrl),
+    cooDocUrl: pickedUrl(cooFile, order.cooDocUrl),
+    fenderDocUrl: pickedUrl(fenderFile, order.fenderDocUrl),
+    mooringReportDocUrl: pickedUrl(
+      mooringReportFile,
+      order.mooringReportDocUrl,
+    ),
+    mooringJobOrderDocUrl: pickedUrl(
+      mooringJobOrderFile,
+      order.mooringJobOrderDocUrl,
+    ),
+  });
+  // Berkas yang batal dipilih mengunci lagi tanggalnya: kembali ke nilai tersimpan
+  const actualCompleteDate =
+    missingDocs.length > 0 ? savedActualDate : actualDateInput;
+  const now = new Date();
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+  const getActualDateError = (): string | undefined => {
+    if (!actualCompleteDate) {
+      if (isFinished) {
+        return "Tidak boleh dikosongkan karena pekerjaan sudah selesai.";
+      }
+      return missingDocs.length === 0
+        ? "Tanggal Selesai Aktual wajib diisi karena dokumen sudah lengkap."
+        : undefined;
+    }
+    if (actualCompleteDate === savedActualDate) {
+      return undefined;
+    }
+    if (actualCompleteDate > today) {
+      return "Tanggal Selesai Aktual tidak boleh di masa depan.";
+    }
+    return (
+      completionDateError(
+        { ...order, commencedDate },
+        actualCompleteDate,
+        "Tanggal Selesai Aktual",
+      ) ?? undefined
+    );
+  };
 
   const handleSubmit = async (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (isSaving) {
+      return;
+    }
+    const nextActualDateError = getActualDateError();
+    setActualDateError(nextActualDateError);
+    if (nextActualDateError) {
+      setSaveError("Periksa Tanggal Selesai Aktual sebelum menyimpan.");
       return;
     }
     // Tanggal Completed tidak boleh lebih awal dari Commenced (keduanya diisi Operasional)
@@ -381,16 +452,17 @@ export const useUpdateRkbmModal = ({
 
     try {
       const result = await onSave(order.id, {
-        commencedDate: commencedDate || undefined,
-        completedDate: completedDate || undefined,
-        etaPol: etaPol || undefined,
-        etaPod: etaPod || undefined,
+        // Jadwal opsional: "" ikut dikirim supaya tanggal tersimpan bisa dikosongkan
+        commencedDate,
+        completedDate,
+        actualCompleteDate,
+        etaPol,
+        etaPod,
         loadingStartDate: loadingStartDate || undefined,
         loadingEndDate: loadingEndDate || undefined,
         dischargeStartDate: dischargeStartDate || undefined,
         dischargeEndDate: dischargeEndDate || undefined,
         loadingDate: loadingStartDate || undefined,
-        vesselCompleteDate: order.vesselCompleteDate,
         operationalNotes: operationalNotes.trim(),
         hasSkab,
         hasSkb,
@@ -492,6 +564,17 @@ export const useUpdateRkbmModal = ({
     setCommencedDate,
     completedDate,
     setCompletedDate,
+    actualCompleteDateField: {
+      value: actualCompleteDate,
+      onChange: (val: string) => {
+        setActualDateInput(val);
+        setActualDateError(undefined);
+      },
+      missingDocs,
+      min: isRkbm ? undefined : commencedDate.slice(0, 10) || undefined,
+      max: today,
+      error: actualDateError,
+    },
     etaPol,
     setEtaPol,
     etaPod,

@@ -341,7 +341,7 @@ export const useProcessInvoiceModal = ({
     fenderMooringFee,
   ]);
 
-  // F. Form React Hook Form + Yup untuk Data Invoice & PPN/PPh 23
+  // F. Form React Hook Form + Yup untuk Data Invoice & PPN
   const defaultInvoiceDate =
     order.invoiceDate || new Date().toISOString().split("T")[0];
   const defaultDueDate = useMemo(() => {
@@ -397,16 +397,9 @@ export const useProcessInvoiceModal = ({
   const paymentDate = useWatch({ control, name: "paymentDate" }) || "";
   const paymentNotes = useWatch({ control, name: "paymentNotes" }) || "";
 
-  const [includePph23, setIncludePph23] = useState<boolean>(
-    order.includePph23 ?? true,
-  );
-
   const ppn = useMemo(() => {
     return Math.floor(subtotalJasa * 0.11);
   }, [subtotalJasa]);
-  const pph23Amount = useMemo(() => {
-    return includePph23 ? Math.floor(subtotalJasa * 0.02) : 0;
-  }, [includePph23, subtotalJasa]);
 
   // Daftar invoice order (termasuk yang Batal) & rincian PNBP resmi dari server
   const { data: orderInvoices = [], isLoading: isLoadingInvoices } =
@@ -455,7 +448,7 @@ export const useProcessInvoiceModal = ({
     includePnbp && pnbpQuote.applicable && !pnbpQuote.free
       ? pnbpQuote.total
       : 0;
-  const totalJasaNetto = subtotalJasa + ppn - pph23Amount;
+  const totalJasaNetto = subtotalJasa + ppn;
   const grandTotal = totalJasaNetto + totalPnbp;
 
   // 4. Data Administrasi Invoice & Multi-Pihak
@@ -725,7 +718,6 @@ export const useProcessInvoiceModal = ({
       ...(customsLineItems.length > 0 ? { items: customsLineItems } : {}),
       itemDescription: `${order.service} (${tonase.toLocaleString("id-ID")} MT)`,
       subtotal: subtotalJasa,
-      includePph23,
       includePnbp,
       contractNo: order.contractNo || contract?.contractNo,
       chargeUnit: order.chargeUnit || contract?.chargeUnit,
@@ -770,8 +762,6 @@ export const useProcessInvoiceModal = ({
             subtotalJasa: created.subtotal,
             subtotalInvoice: created.subtotal,
             ppnAmount: created.ppnAmount,
-            includePph23: created.includePph23,
-            pph23Amount: created.pph23Amount,
             totalPnbpReimbursement: created.pnbpAmount,
             totalInvoice: created.grandTotal,
             invoiceDocUrl: invoiceDoc.url,
@@ -841,12 +831,9 @@ export const useProcessInvoiceModal = ({
     fenderFee,
     mooringFee,
     fenderMooringFee,
-    includePph23,
-    setIncludePph23,
     includePnbp,
     setIncludePnbp,
     existingPnbpInvoiceNo: existingPnbpInvoice?.invoiceNo,
-    pph23Amount,
     totalJasaNetto,
     billTo,
     suggestedInvoiceNo,

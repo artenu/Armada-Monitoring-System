@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Download, ExternalLink, Eye, FileText, Upload, X } from "lucide-react";
+import { useRef, useState } from "react";
+import { Download, ExternalLink, Eye, FileText, RefreshCw, Upload, X } from "lucide-react";
 import { cn } from "@/utils/cn";
 import { Modal } from "@/components/ui/Modal";
 import { DocumentViewer } from "@/components/ui/DocumentViewer";
@@ -29,9 +29,15 @@ export const FileUpload = ({
     isObjectUrl: boolean;
   } | null>(null);
 
+  const inputRef = useRef<HTMLInputElement>(null);
+
   const activeName = file ? file.name : existingFileName;
   const isUploaded = highlighted ?? Boolean(activeName);
   const canClear = !disabled && (showClear ?? Boolean(file));
+  // X hanya membatalkan file yang baru dipilih; dokumen tersimpan diganti, bukan
+  // dihapus. Form yang memang bisa menghapusnya mengatur sendiri lewat showClear.
+  const canReplace =
+    !disabled && !file && Boolean(existingFileName) && showClear === undefined;
   const canPreview = Boolean(file || (existingFileUrl && existingFileUrl.trim()));
 
   const handleOpenPreview = () => {
@@ -90,6 +96,7 @@ export const FileUpload = ({
           />
           <span className="truncate">{activeName || placeholder}</span>
           <input
+            ref={inputRef}
             id={id}
             type="file"
             accept={accept}
@@ -112,11 +119,25 @@ export const FileUpload = ({
             <Eye className={size === "sm" ? "w-3.5 h-3.5" : "w-4 h-4"} />
           </button>
         )}
+        {canReplace && (
+          <button
+            type="button"
+            onClick={() => inputRef.current?.click()}
+            title="Pilih file baru untuk mengganti dokumen ini"
+            className="inline-flex items-center gap-1 px-2 py-1.5 text-[11px] font-semibold text-slate-600 bg-white hover:bg-slate-100 border border-slate-300 rounded-lg cursor-pointer shrink-0 transition-colors">
+            <RefreshCw className="w-3 h-3" />
+            Ganti
+          </button>
+        )}
         {canClear && (
           <button
             type="button"
             onClick={() => onFileChange(null)}
-            title="Hapus file"
+            title={
+              file && existingFileUrl
+                ? "Batalkan file baru, kembali ke dokumen tersimpan"
+                : "Hapus file"
+            }
             className="p-1 text-slate-400 hover:text-red-500 cursor-pointer shrink-0">
             <X className={size === "sm" ? "w-3.5 h-3.5" : "w-4 h-4"} />
           </button>

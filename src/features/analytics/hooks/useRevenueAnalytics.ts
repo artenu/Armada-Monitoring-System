@@ -8,7 +8,7 @@ export const useRevenueAnalytics = (year?: number, month?: number) =>
     queryFn: () => analyticsService.getRevenue({ year, month }),
     // Grafik tetap tampil saat filter berganti, tidak berkedip kosong
     placeholderData: keepPreviousData,
-    // Angka berasal dari invoice yang diubah di halaman lain (Finance) dan oleh user lain:
+    // Angka berasal dari job & invoice yang diubah di halaman lain (Operasional, Finance) dan oleh user lain:
     // ambil ulang setiap kali halaman dibuka, dan saat tab kembali aktif setelah 30 detik.
     staleTime: 1000 * 30,
     refetchOnMount: "always",

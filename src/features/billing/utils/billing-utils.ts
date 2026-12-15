@@ -207,12 +207,8 @@ export const computeInvoiceSlipData = (order: OrderItem) => {
     order.ppnAmount !== undefined
       ? order.ppnAmount
       : Math.floor(subtotalJasa * 0.11);
-  const pph23 =
-    order.pph23Amount !== undefined
-      ? order.pph23Amount
-      : order.includePph23
-        ? Math.floor(subtotalJasa * 0.02)
-        : 0;
+  // Hanya invoice lama yang punya potongan PPh 23; invoice baru tidak menghitungnya
+  const pph23 = order.pph23Amount ?? 0;
   const totalPnbp = order.totalPnbpReimbursement || 0;
   const grandTotal =
     order.totalInvoice || subtotalJasa + ppn - pph23 + totalPnbp;
