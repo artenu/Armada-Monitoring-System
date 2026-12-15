@@ -17,7 +17,7 @@ export const MONTH_NAMES = [
 
 export const MONTH_SHORT = MONTH_NAMES.map((m) => m.slice(0, 3));
 
-/** Warna seri (palet tervalidasi CVD): Ditagih biru, Diterima oranye */
+/** Warna seri (palet tervalidasi CVD): Nilai Jasa biru, Diterima oranye */
 export const SERIES_COLORS = {
   billed: "#257de0",
   collected: "#f47230",
@@ -49,25 +49,25 @@ export const PERFORMANCE_VIEWS: {
     value: "monthly",
     label: "Pendapatan Bulanan",
     title: "Tren Pendapatan Bulanan",
-    description: "Ditagih vs diterima tiap bulan, dibanding tahun lalu. Klik batang untuk melihat bulan itu.",
+    description: "Nilai jasa job selesai vs yang sudah diterima, per bulan Tanggal Selesai Aktual. Klik batang untuk melihat bulan itu.",
   },
   {
     value: "service",
     label: "Per Layanan",
     title: "Performa per Layanan",
-    description: "Porsi pendapatan ditagih tiap layanan.",
+    description: "Porsi nilai jasa job selesai tiap layanan.",
   },
   {
     value: "customer",
     label: "Per Customer",
     title: "Performa per Customer",
-    description: "Customer dengan pendapatan ditagih terbesar, beserta yang sudah dibayar.",
+    description: "Customer dengan nilai jasa job selesai terbesar, beserta yang sudah dibayar.",
   },
   {
     value: "location",
     label: "Per Lokasi Kegiatan",
     title: "Performa per Lokasi Kegiatan",
-    description: "Lokasi kegiatan dengan pendapatan ditagih terbesar.",
+    description: "Lokasi kegiatan dengan nilai jasa job selesai terbesar.",
   },
 ];
 

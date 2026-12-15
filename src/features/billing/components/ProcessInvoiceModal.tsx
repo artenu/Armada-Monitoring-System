@@ -31,12 +31,9 @@ export const ProcessInvoiceModal = (props: ProcessInvoiceModalProps) => {
     fenderFee,
     mooringFee,
     fenderMooringFee,
-    includePph23,
-    setIncludePph23,
     includePnbp,
     setIncludePnbp,
     existingPnbpInvoiceNo,
-    pph23Amount,
     totalJasaNetto,
     suggestedInvoiceNo,
     invoiceNo,
@@ -127,7 +124,7 @@ export const ProcessInvoiceModal = (props: ProcessInvoiceModalProps) => {
                 Terbitkan Invoice
               </span>
               <span className="text-[10.5px] text-slate-500">
-                PPN/PPh 23 dihitung &amp; dikunci oleh server
+                PPN dihitung &amp; dikunci oleh server
               </span>
             </div>
 
@@ -196,38 +193,27 @@ export const ProcessInvoiceModal = (props: ProcessInvoiceModalProps) => {
                 />
               </div>
 
-              <div className="flex flex-col justify-center gap-2 pt-1">
-                <Checkbox
-                  checked={includePph23}
-                  onChange={(e) => setIncludePph23(e.target.checked)}
-                  label={
-                    <span className="text-xs font-semibold text-slate-700">
-                      Potong PPh 23 (2%)
-                    </span>
-                  }
-                />
-                {pnbpQuote.applicable &&
-                  !pnbpQuote.free &&
-                  (pnbpQuote.total > 0 || Boolean(existingPnbpInvoiceNo)) && (
-                    <div className="space-y-0.5">
-                      <Checkbox
-                        checked={includePnbp}
-                        disabled={Boolean(existingPnbpInvoiceNo)}
-                        onChange={(e) => setIncludePnbp(e.target.checked)}
-                        label={
-                          <span className="text-xs font-semibold text-slate-700">
-                            Sertakan Reimbursement PNBP
-                          </span>
-                        }
-                      />
-                      {existingPnbpInvoiceNo && (
-                        <p className="text-[11px] text-amber-700 font-medium pl-6">
-                          PNBP sudah ditagihkan di invoice {existingPnbpInvoiceNo}
-                        </p>
-                      )}
-                    </div>
-                  )}
-              </div>
+              {pnbpQuote.applicable &&
+                !pnbpQuote.free &&
+                (pnbpQuote.total > 0 || Boolean(existingPnbpInvoiceNo)) && (
+                  <div className="flex flex-col justify-center gap-0.5 pt-1">
+                    <Checkbox
+                      checked={includePnbp}
+                      disabled={Boolean(existingPnbpInvoiceNo)}
+                      onChange={(e) => setIncludePnbp(e.target.checked)}
+                      label={
+                        <span className="text-xs font-semibold text-slate-700">
+                          Sertakan Reimbursement PNBP
+                        </span>
+                      }
+                    />
+                    {existingPnbpInvoiceNo && (
+                      <p className="text-[11px] text-amber-700 font-medium pl-6">
+                        PNBP sudah ditagihkan di invoice {existingPnbpInvoiceNo}
+                      </p>
+                    )}
+                  </div>
+                )}
             </div>
           </div>
 
@@ -360,7 +346,6 @@ export const ProcessInvoiceModal = (props: ProcessInvoiceModalProps) => {
             fenderMooringFee={fenderMooringFee}
             subtotalJasa={subtotalJasa}
             ppn={ppn}
-            pph23Amount={pph23Amount}
             totalJasaNetto={totalJasaNetto}
             pnbpQuote={pnbpQuote}
             pnbpLoading={pnbpLoading}

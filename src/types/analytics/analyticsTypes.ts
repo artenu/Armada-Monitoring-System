@@ -1,10 +1,10 @@
-/** Respons GET /analytics/revenue. Pendapatan = DPP invoice (tanpa PPN, PPh 23, PNBP). */
+/** Respons GET /analytics/revenue. Berbasis job selesai; nilai = Rincian Tagihan Jasa (tanpa PPN, PPh 23, PNBP). */
 export interface RevenueTotals {
-  /** Ditagih, menurut tanggal invoice */
+  /** Total nilai jasa job selesai, menurut Tanggal Selesai Aktual */
   billed: number;
-  /** Sudah dibayar, menurut tanggal pembayaran invoice Lunas */
+  /** Bagian nilai jasa yang invoicenya sudah Lunas */
   collected: number;
-  /** Bagian ditagih yang invoicenya belum Lunas */
+  /** Nilai jasa yang belum Lunas, termasuk job yang belum ditagih */
   outstanding: number;
   invoiceCount: number;
   orderCount: number;
@@ -14,7 +14,10 @@ export interface RevenueSummary extends RevenueTotals {
   previousBilled: number;
   /** Persen vs periode sama tahun lalu; null bila tahun lalu 0 */
   growthPct: number | null;
-  averagePerInvoice: number;
+  /** Job selesai yang belum punya invoice */
+  uninvoicedOrderCount: number;
+  /** Tarif kontrak / kurs USD belum ada: nilainya belum bisa dihitung */
+  unpricedOrderCount: number;
 }
 
 export interface RevenueMonth {
@@ -22,13 +25,14 @@ export interface RevenueMonth {
   billed: number;
   collected: number;
   invoiceCount: number;
+  orderCount: number;
   previousYearBilled: number;
 }
 
 export interface RevenueGroup extends RevenueTotals {
   key: string;
   label: string;
-  /** Persen dari total ditagih periode ini */
+  /** Persen dari total nilai jasa periode ini */
   sharePct: number;
 }
 

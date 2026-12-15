@@ -73,6 +73,7 @@ export interface InvoiceDetail {
   discount: number;
   ppnRate: number;
   ppnAmount: number;
+  /** Potongan PPh 23, hanya ada di invoice sebelum 15 Des 2026 */
   includePph23: boolean;
   pph23Amount: number;
   totalJasa: number;
@@ -102,7 +103,6 @@ export interface CreateOrderInvoicePayload {
   itemDescription?: string;
   subtotal?: number;
   discount?: number;
-  includePph23?: boolean;
   includePnbp?: boolean;
   contractNo?: string;
   chargeUnit?: string;
@@ -151,7 +151,6 @@ export interface FinanceOrderFields {
   kepabeananFee?: number;
   cooFee?: number;
   ppnAmount?: number;
-  includePph23?: boolean;
   pph23Amount?: number;
   pnbpBarangAmount?: number;
   pnbpPengawasanAmount?: number;
@@ -191,8 +190,6 @@ export interface InvoicePayload {
   subtotalJasa?: number;
   subtotalInvoice?: number;
   ppnAmount: number;
-  includePph23?: boolean;
-  pph23Amount?: number;
   pnbpBarangAmount?: number;
   pnbpPengawasanAmount?: number;
   pnbpJasaPbmAmount?: number;
@@ -469,7 +466,6 @@ export interface ProcessInvoiceFeeBreakdownProps {
   fenderMooringFee: number;
   subtotalJasa: number;
   ppn: number;
-  pph23Amount: number;
   totalJasaNetto: number;
   pnbpQuote: PnbpQuoteResponse;
   pnbpLoading?: boolean;

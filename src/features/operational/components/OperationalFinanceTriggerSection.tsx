@@ -3,6 +3,7 @@ import { OperationalSectionCard } from "@/features/operational/components/atoms/
 import { RkbmFinanceTriggerBlock } from "@/features/operational/components/molecules/finance-trigger/RkbmFinanceTriggerBlock";
 import { FenderMooringFinanceTriggerBlock } from "@/features/operational/components/molecules/finance-trigger/FenderMooringFinanceTriggerBlock";
 import { PbmFinanceTriggerBlock } from "@/features/operational/components/molecules/finance-trigger/PbmFinanceTriggerBlock";
+import { ActualCompleteDateField } from "@/features/operational/components/molecules/finance-trigger/ActualCompleteDateField";
 import { CustomsFinanceTriggerBlock } from "@/features/operational/components/molecules/finance-trigger/CustomsFinanceTriggerBlock";
 import {
   isPbmService,
@@ -40,21 +41,23 @@ export const OperationalFinanceTriggerSection = ({
   mooringJobOrderFile,
   setMooringJobOrderFile,
   staleweightFile,
+  actualCompleteDate,
 }: OperationalFinanceTriggerSectionProps) => {
+  const dateField = <ActualCompleteDateField {...actualCompleteDate} />;
   const isRkbm = isRkbmService(order.service);
   const isPbm = isPbmService(order.service);
   const isCustoms = isCustomsService(order.service);
   const isFenderMooring = isFenderMooringService(order.service);
 
   const explanationText = isRkbm
-    ? "Begitu berkas SK RKBM Muat dan/atau Bongkar resmi dari KSOP diunggah di bawah ini, status order otomatis berubah menjadi 'Siap Ditagihkan' dan diteruskan ke antrean Finance."
+    ? "Unggah SK RKBM resmi dari KSOP, lalu isi Tanggal Selesai Aktual. Order diteruskan ke Finance setelah tombol Selesai ditekan."
     : isFenderMooring
-      ? "Begitu berkas BAST Penggunaan Fender dan/atau Mooring diunggah di bawah ini, status order otomatis berubah menjadi 'Siap Ditagihkan' dan diteruskan ke antrean Finance."
+      ? "Unggah minimal satu form Fender / Mooring, lalu isi Tanggal Selesai Aktual. Order diteruskan ke Finance setelah tombol Selesai ditekan."
       : isPbm
-        ? `Layanan Jasa PBM mensyaratkan ${PBM_REQUIRED_DOC_NAMES.length} dokumen pendukung lengkap (${PBM_REQUIRED_DOC_NAMES.join(", ")}) agar order otomatis berstatus 'Siap Ditagihkan'.`
+        ? `Layanan Jasa PBM mensyaratkan ${PBM_REQUIRED_DOC_NAMES.length} dokumen pendukung lengkap (${PBM_REQUIRED_DOC_NAMES.join(", ")}) sebelum Tanggal Selesai Aktual bisa diisi. Order diteruskan ke Finance setelah tombol Selesai ditekan.`
         : `Pengurusan Kepabeanan memerlukan dokumen PEB${
             order.includeCoo ? ", NPE, dan COO" : " dan NPE"
-          } yang sah untuk menerbitkan status 'Siap Ditagihkan'.`;
+          } yang sudah terbit sebelum Tanggal Selesai Aktual bisa diisi. Order diteruskan ke Finance setelah tombol Selesai ditekan.`;
 
   return (
     <OperationalSectionCard
@@ -64,7 +67,7 @@ export const OperationalFinanceTriggerSection = ({
       headerRight={
         <span className="text-[11px] text-emerald-800 font-semibold flex items-center gap-1">
           <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-          Auto-Trigger Siap Ditagihkan
+          Syarat Siap Ditagihkan
         </span>
       }>
       <div className="p-3 bg-emerald-50/60 rounded-xl border border-emerald-200/80 text-xs text-emerald-950 flex items-start gap-2.5">
@@ -79,6 +82,7 @@ export const OperationalFinanceTriggerSection = ({
           setRkbmMuatFile={setRkbmMuatFile}
           rkbmBongkarFile={rkbmBongkarFile}
           setRkbmBongkarFile={setRkbmBongkarFile}
+          dateField={dateField}
         />
       )}
 
@@ -91,6 +95,7 @@ export const OperationalFinanceTriggerSection = ({
           setMooringReportFile={setMooringReportFile}
           mooringJobOrderFile={mooringJobOrderFile}
           setMooringJobOrderFile={setMooringJobOrderFile}
+          dateField={dateField}
         />
       )}
 
@@ -105,6 +110,7 @@ export const OperationalFinanceTriggerSection = ({
           setFinalDsrFile={setFinalDsrFile}
           noDamageFile={noDamageFile}
           setNoDamageFile={setNoDamageFile}
+          dateField={dateField}
         />
       )}
 
@@ -117,6 +123,7 @@ export const OperationalFinanceTriggerSection = ({
           setNpeFile={setNpeFile}
           cooFile={cooFile}
           setCooFile={setCooFile}
+          dateField={dateField}
         />
       )}
     </OperationalSectionCard>

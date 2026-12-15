@@ -2,6 +2,7 @@ import { Badge } from "@/components/ui";
 import { FileUpload } from "@/components/forms";
 import { resolveFenderMooringDetection } from "@/features/operational/utils/operational-utils";
 import type { OrderItem } from "@/types";
+import type { ReactNode } from "react";
 
 export const FenderMooringFinanceTriggerBlock = ({
   order,
@@ -11,6 +12,7 @@ export const FenderMooringFinanceTriggerBlock = ({
   setMooringReportFile,
   mooringJobOrderFile,
   setMooringJobOrderFile,
+  dateField,
 }: {
   order: OrderItem;
   fenderFile: File | null;
@@ -19,6 +21,7 @@ export const FenderMooringFinanceTriggerBlock = ({
   setMooringReportFile: (f: File | null) => void;
   mooringJobOrderFile: File | null;
   setMooringJobOrderFile: (f: File | null) => void;
+  dateField: ReactNode;
 }) => {
   const detection = resolveFenderMooringDetection({
     order,
@@ -46,11 +49,6 @@ export const FenderMooringFinanceTriggerBlock = ({
           existingFileName={order.mooringReportDocName || order.mooringDocName}
           existingFileUrl={order.mooringReportDocUrl || order.mooringDocUrl}
           placeholder="Unggah dokumen PDF..."
-          showClear={Boolean(
-            mooringReportFile ||
-              order.mooringReportDocName ||
-              order.mooringDocName,
-          )}
           onFileChange={setMooringReportFile}
         />
 
@@ -60,23 +58,18 @@ export const FenderMooringFinanceTriggerBlock = ({
           existingFileName={order.mooringJobOrderDocName}
           existingFileUrl={order.mooringJobOrderDocUrl}
           placeholder="Unggah dokumen PDF..."
-          showClear={Boolean(
-            mooringJobOrderFile || order.mooringJobOrderDocName,
-          )}
           onFileChange={setMooringJobOrderFile}
         />
 
-        <div className="sm:col-span-2">
-          <FileUpload
-            label="3. Form Proof of Service for Fender Usage"
-            file={fenderFile}
-            existingFileName={order.fenderDocName}
-            existingFileUrl={order.fenderDocUrl}
-            placeholder="Unggah dokumen PDF..."
-            showClear={Boolean(fenderFile || order.fenderDocName)}
-            onFileChange={setFenderFile}
-          />
-        </div>
+        <FileUpload
+          label="3. Form Proof of Service for Fender Usage"
+          file={fenderFile}
+          existingFileName={order.fenderDocName}
+          existingFileUrl={order.fenderDocUrl}
+          placeholder="Unggah dokumen PDF..."
+          onFileChange={setFenderFile}
+        />
+        {dateField}
       </div>
     </div>
   );

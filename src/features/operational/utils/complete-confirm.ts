@@ -46,6 +46,14 @@ export const describeDeviation = (ratio: number) => {
 export const opsStartDate = (order: OrderItem) =>
   isRkbmService(order.service) ? "" : dateOnly(order.commencedDate);
 
+/**
+ * Tanggal Selesai Aktual (keputusan PO 15 Des 2026), diisi di "Update Ops" setelah dokumen wajib
+ * terbit; sama untuk semua layanan. Order lama memakai tanggal selesai yang tersimpan; "" bila kosong.
+ * Aturan server: operation-dates.ts.
+ */
+export const completionDateOf = (order: OrderItem) =>
+  dateOnly(order.actualCompleteDate) || dateOnly(order.vesselCompleteDate);
+
 /** Pesan error bila tanggal selesai lebih awal dari tanggal mulai Commenced (memblokir) */
 export const completionDateError = (
   order: OrderItem,
@@ -54,7 +62,7 @@ export const completionDateError = (
 ): string | null => {
   const start = opsStartDate(order);
   if (start && dateOnly(completeDate) && dateOnly(completeDate) < start) {
-    return `${dateLabel} (${formatLongDate(completeDate)}) tidak boleh lebih awal dari Tanggal Mulai Commenced (${formatLongDate(start)}). Perbaiki tanggal di sini, atau koreksi Tanggal Commenced lewat "Update Ops".`;
+    return `${dateLabel} (${formatLongDate(completeDate)}) tidak boleh lebih awal dari Tanggal Mulai Commenced (${formatLongDate(start)}). Koreksi Tanggal Selesai Aktual atau Tanggal Commenced lewat "Update Ops".`;
   }
   return null;
 };

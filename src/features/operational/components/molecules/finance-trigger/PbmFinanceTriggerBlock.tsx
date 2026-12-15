@@ -1,5 +1,6 @@
 import { FileUpload } from "@/components/forms";
 import type { OrderItem } from "@/types";
+import type { ReactNode } from "react";
 
 export const PbmFinanceTriggerBlock = ({
   order,
@@ -11,6 +12,7 @@ export const PbmFinanceTriggerBlock = ({
   setFinalDsrFile,
   noDamageFile,
   setNoDamageFile,
+  dateField,
 }: {
   order: OrderItem;
   sofFile: File | null;
@@ -21,6 +23,7 @@ export const PbmFinanceTriggerBlock = ({
   setFinalDsrFile: (f: File | null) => void;
   noDamageFile: File | null;
   setNoDamageFile: (f: File | null) => void;
+  dateField: ReactNode;
 }) => {
   const fields = [
     {
@@ -64,10 +67,10 @@ export const PbmFinanceTriggerBlock = ({
           existingFileName={item.docName}
           existingFileUrl={item.docUrl}
           placeholder="Unggah dokumen PDF..."
-          showClear={Boolean(item.file || item.docName)}
           onFileChange={item.onChange}
         />
       ))}
+      {dateField}
     </div>
   );
 };

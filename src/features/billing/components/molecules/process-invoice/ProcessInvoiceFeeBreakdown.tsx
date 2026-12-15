@@ -27,7 +27,6 @@ export const ProcessInvoiceFeeBreakdown = ({
   fenderMooringFee,
   subtotalJasa,
   ppn,
-  pph23Amount,
   totalJasaNetto,
   pnbpQuote,
   pnbpLoading = false,
@@ -130,14 +129,8 @@ export const ProcessInvoiceFeeBreakdown = ({
       />
 
       <BillingAmountRow
-        label="PPh 23 2% (Otomatis):"
-        value={`-${formatRupiah(pph23Amount)}`}
-        valueClassName="font-mono font-medium text-red-600"
-      />
-
-      <BillingAmountRow
         strong
-        label="Total Invoice Jasa (Netto):"
+        label="Total Invoice Jasa (DPP + PPN):"
         value={formatRupiah(totalJasaNetto)}
         valueClassName="font-mono"
         dividerClassName="border-dotted border-slate-200"

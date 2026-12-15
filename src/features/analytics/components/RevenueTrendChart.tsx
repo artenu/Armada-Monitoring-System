@@ -16,7 +16,7 @@ import {
 } from "@/features/analytics/utils/analytics-format";
 
 /**
- * Batang Ditagih & Diterima per bulan + garis Ditagih tahun lalu, satu sumbu rupiah.
+ * Batang Nilai Jasa & Diterima per bulan selesai + garis nilai jasa tahun lalu, satu sumbu rupiah.
  * Klik batang = filter halaman ke bulan itu; klik lagi = kembali setahun.
  */
 export const RevenueTrendChart = ({
@@ -48,7 +48,7 @@ export const RevenueTrendChart = ({
     datasets: [
       {
         type: "line",
-        label: `Ditagih ${year - 1}`,
+        label: `Nilai Jasa ${year - 1}`,
         data: months.map((m) => m.previousYearBilled),
         borderColor: SERIES_COLORS.previous,
         backgroundColor: SERIES_COLORS.previous,
@@ -62,7 +62,7 @@ export const RevenueTrendChart = ({
       },
       {
         type: "bar",
-        label: "Ditagih",
+        label: "Nilai Jasa",
         data: months.map((m) => m.billed),
         backgroundColor: colorsFor(SERIES_COLORS.billed),
         borderRadius: 4,
@@ -128,7 +128,7 @@ export const RevenueTrendChart = ({
           title: (items) => `${MONTH_NAMES[items[0].dataIndex]} ${year}`,
           label: (item) => ` ${item.dataset.label}: ${formatFullRupiah(Number(item.raw))}`,
           footer: (items) =>
-            `${months[items[0].dataIndex].invoiceCount} invoice diterbitkan`,
+            `${months[items[0].dataIndex].orderCount} job selesai`,
         },
       },
     },
@@ -160,7 +160,7 @@ export const RevenueTrendChart = ({
         data={data}
         options={options}
         role="img"
-        aria-label={`Grafik pendapatan bulanan ${year}: ditagih dan diterima per bulan`}
+        aria-label={`Grafik pendapatan bulanan ${year}: nilai jasa job selesai dan yang diterima per bulan`}
       />
     </div>
   );

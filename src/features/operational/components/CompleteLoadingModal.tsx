@@ -26,7 +26,7 @@ import { DsrDocUploadControl } from "./molecules/DsrDocUploadControl";
 import {
   buildCompleteConfirm,
   completionDateError,
-  opsStartDate,
+  completionDateOf,
 } from "@/features/operational/utils/complete-confirm";
 
 interface PairDocDraft {
@@ -46,7 +46,6 @@ const CompleteLoadingForm = ({
     isRkbm || (isCustoms && order.customsTransportMode !== "Vessel");
   const resolvedPairs = isPairMode ? resolveOrderFleetPairs(order) : [];
   const showPairInputs = isPairMode && resolvedPairs.length > 0;
-  const isBongkarOnly = isRkbm && order.rkbmType === "Bongkar";
   // RKBM: Final DSR tidak wajib (PNBP & tagihan memakai estimasi tonase bila kosong)
   const isDsrOptional = isRkbm;
   const actionMeta = resolveOperationalActionMeta(order);
@@ -54,11 +53,9 @@ const CompleteLoadingForm = ({
     ? getServiceDisplayLabel(order.service, order.rkbmType)
     : order.service;
 
-  const [completeDate, setCompleteDate] = useState<string>(
-    order.vesselCompleteDate ||
-      (isBongkarOnly ? order.dischargeEndDate : order.loadingEndDate) ||
-      new Date().toISOString().split("T")[0],
-  );
+  // Tidak diinput di sini: diambil dari Tanggal Selesai Aktual di Update Ops
+  const completeDate = completionDateOf(order);
+  const isCompleteDateMissing = !completeDate;
   const [finalDsr, setFinalDsr] = useState<string>(() => {
     if (order.finalDsr !== undefined && order.finalDsr !== null) {
       return formatIndonesianDecimalValue(order.finalDsr);
@@ -211,8 +208,10 @@ const CompleteLoadingForm = ({
       );
       return;
     }
-    if (!completeDate) {
-      setErrorMessage(`${actionMeta.dateLabel} wajib diisi.`);
+    if (isCompleteDateMissing) {
+      setErrorMessage(
+        'Tanggal Selesai Aktual belum diisi. Isi lewat "Update Ops" terlebih dahulu.',
+      );
       return;
     }
     const dateError = completionDateError(
@@ -384,19 +383,25 @@ const CompleteLoadingForm = ({
           </div>
         )}
 
-        {/* Tanggal Selesai */}
-        <DateInput
-          required
-          label={actionMeta.dateLabel}
-          value={completeDate}
-          min={opsStartDate(order) || undefined}
-          onChange={(e) => {
-            setCompleteDate(e.target.value);
-            if (errorMessage) {
-              setErrorMessage(null);
-            }
-          }}
-        />
+        {/* Tanggal Selesai: otomatis dari Update Ops, tidak diinput ulang */}
+        {isCompleteDateMissing ? (
+          <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl flex items-start gap-2 text-xs text-amber-900">
+            <AlertCircle className="w-4 h-4 shrink-0 text-amber-600 mt-0.5" />
+            <div className="leading-relaxed">
+              <strong>Tanggal Selesai Aktual belum diisi.</strong> Isi lewat
+              tombol <strong>Update Ops</strong>, di samping dokumen yang
+              diunggah.
+            </div>
+          </div>
+        ) : (
+          <DateInput
+            label={actionMeta.dateLabel}
+            value={completeDate}
+            disabled
+            readOnly
+            helperText="Dari Tanggal Selesai Aktual. Ubah lewat Update Ops."
+          />
+        )}
 
         {/* Final DSR & Dokumen DSR (Mode Pasangan Armada 1 atau >1 Set vs Layanan Non-Pasangan) */}
         {showPairInputs ? (
@@ -561,7 +566,9 @@ const CompleteLoadingForm = ({
             type="submit"
             variant="success"
             leftIcon={CheckCircle2}
-            disabled={hasMissingDocs || isPairSubmitDisabled}
+            disabled={
+              hasMissingDocs || isPairSubmitDisabled || isCompleteDateMissing
+            }
             isLoading={isSubmitting}>
             Selesai {actionMeta.submitLabel} & Lanjutkan ke Finance
           </Button>

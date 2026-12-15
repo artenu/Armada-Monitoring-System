@@ -37,7 +37,10 @@ export interface OperationalOrderFields {
   dischargeStartDate?: string;
   dischargeEndDate?: string;
   loadingDate?: string;
+  /** Penanda job selesai, diisi server saat tombol Selesai ditekan */
   vesselCompleteDate?: string;
+  /** Tanggal Selesai Aktual, diisi Ops di Update Ops setelah dokumen wajib terbit */
+  actualCompleteDate?: string | null;
   finalDsr?: number;
   operationalNotes?: string;
   mooringReportDocName?: string;
@@ -174,7 +177,7 @@ export interface OperationalUpdatePayload {
   etaJetty?: string;
   etaVessel?: string;
   loadingDate?: string;
-  vesselCompleteDate?: string;
+  actualCompleteDate?: string;
   finalDsr?: number;
   operationalNotes?: string;
   commencedDate?: string;
@@ -406,8 +409,19 @@ export interface CompleteLoadingFormProps {
   onComplete: CompleteOperationHandler;
 }
 
+export interface ActualCompleteDateFieldProps {
+  value: string;
+  onChange: (val: string) => void;
+  /** Dokumen wajib yang belum diunggah; tanggal terkunci selama masih ada */
+  missingDocs: string[];
+  min?: string;
+  max?: string;
+  error?: string;
+}
+
 export interface OperationalFinanceTriggerSectionProps {
   order: OrderItem;
+  actualCompleteDate: ActualCompleteDateFieldProps;
   sectionNumber?: number;
   rkbmMuatFile: File | null;
   setRkbmMuatFile: (f: File | null) => void;

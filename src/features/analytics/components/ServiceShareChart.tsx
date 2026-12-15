@@ -47,7 +47,7 @@ export const ServiceShareChart = ({
           },
           footer: (items) => {
             const g = groups[items[0].dataIndex];
-            return `Diterima ${formatFullRupiah(g.collected)} • ${g.invoiceCount} invoice`;
+            return `Diterima ${formatFullRupiah(g.collected)} • ${g.orderCount} job selesai`;
           },
         },
       },
@@ -64,7 +64,7 @@ export const ServiceShareChart = ({
           aria-label="Grafik porsi pendapatan per layanan"
         />
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-          <span className="text-[11px] text-slate-500">Total ditagih</span>
+          <span className="text-[11px] text-slate-500">Total nilai jasa</span>
           <span className="text-lg font-bold text-slate-900">
             {formatCompactRupiah(total)}
           </span>

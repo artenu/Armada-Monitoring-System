@@ -39,7 +39,7 @@ const foldOthers = (groups: RevenueGroup[]): RevenueGroup[] => {
   ];
 };
 
-/** Bar horizontal Ditagih & Diterima per customer / lokasi, urut dari terbesar */
+/** Bar horizontal Nilai Jasa & Diterima per customer / lokasi, urut dari terbesar */
 export const RankingBarChart = ({
   groups,
   ariaLabel,
@@ -53,7 +53,7 @@ export const RankingBarChart = ({
     labels: rows.map((g) => truncateLabel(g.label)),
     datasets: [
       {
-        label: "Ditagih",
+        label: "Nilai Jasa",
         data: rows.map((g) => g.billed),
         backgroundColor: SERIES_COLORS.billed,
         borderRadius: 4,
@@ -92,7 +92,7 @@ export const RankingBarChart = ({
             const g = rows[items[0].dataIndex];
             return [
               `Belum lunas: ${formatFullRupiah(g.outstanding)}`,
-              `${g.invoiceCount} invoice • ${g.orderCount} order • ${formatPercent(g.sharePct)} dari total`,
+              `${g.orderCount} job selesai • ${g.invoiceCount} invoice • ${formatPercent(g.sharePct)} dari total`,
             ];
           },
         },

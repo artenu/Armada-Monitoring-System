@@ -68,7 +68,7 @@ export const PerformanceChartCard = ({
       return (
         <div className="flex h-64 flex-col items-center justify-center gap-2 text-slate-400">
           <ChartColumnBig className="h-8 w-8 opacity-40" />
-          <p className="text-xs">Belum ada invoice pada {period}.</p>
+          <p className="text-xs">Belum ada job selesai pada {period}.</p>
         </div>
       );
     }
@@ -96,7 +96,7 @@ export const PerformanceChartCard = ({
             </span>
           </h2>
           <p className="text-[11px] text-slate-500">
-            {meta.description} Nilai dalam rupiah (DPP).
+            {meta.description} Nilai dalam rupiah, tanpa PPN & PNBP.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">

@@ -44,7 +44,7 @@ export const AnalyticsPage = () => {
     <div className="space-y-5">
       <PageHeader
         title="Analitik Pendapatan"
-        description="Rekap pendapatan bulanan & tahunan beserta performa per layanan, customer, dan lokasi kegiatan."
+        description="Rekap nilai jasa dari job yang sudah selesai di Operasional, per bulan, layanan, customer, dan lokasi kegiatan."
         icon={ChartColumnBig}
         actions={
           <div className="flex flex-wrap items-center gap-2">
@@ -103,6 +103,14 @@ export const AnalyticsPage = () => {
               </button>
             )}
           </p>
+
+          {data.summary.unpricedOrderCount > 0 && (
+            <p className="flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+              <AlertCircle className="h-4 w-4 shrink-0" />
+              {data.summary.unpricedOrderCount} job selesai belum punya tarif
+              kontrak yang cocok atau kurs USD, jadi nilainya masih Rp 0.
+            </p>
+          )}
 
           <RevenueKpiCards summary={data.summary} period={period} />
 

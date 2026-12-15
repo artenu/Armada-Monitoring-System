@@ -69,7 +69,7 @@ export const OrderInvoicesListCard = ({
           Daftar Invoice Terbit ({invoices.length})
         </span>
         <span className="text-[10.5px] text-slate-500">
-          Nominal dihitung server (PPN/PPh 23 dibulatkan ke bawah)
+          Nominal dihitung server (PPN dibulatkan ke bawah)
         </span>
       </div>
 
