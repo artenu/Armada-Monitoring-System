@@ -7,6 +7,11 @@ import { ProcessInvoiceSummaryBanner } from "@/features/billing/components/molec
 import { ProcessInvoiceKursSection } from "@/features/billing/components/molecules/process-invoice/ProcessInvoiceKursSection";
 import { ProcessInvoiceFeeBreakdown } from "@/features/billing/components/molecules/process-invoice/ProcessInvoiceFeeBreakdown";
 import { OrderInvoicesListCard } from "@/features/billing/components/molecules/process-invoice/OrderInvoicesListCard";
+import {
+  CombinedInvoiceBreakdown,
+  CombinedInvoiceModeSwitch,
+  CombinedOrderPicker,
+} from "@/features/billing/components/molecules/process-invoice/CombinedInvoiceSection";
 
 export const ProcessInvoiceModal = (props: ProcessInvoiceModalProps) => {
   const {
@@ -71,6 +76,7 @@ export const ProcessInvoiceModal = (props: ProcessInvoiceModalProps) => {
     pnbpError,
     totalPnbp,
     grandTotal,
+    combined,
     handleSubmit,
     isSaving,
     saveError,
@@ -118,10 +124,18 @@ export const ProcessInvoiceModal = (props: ProcessInvoiceModalProps) => {
           </div>
         ) : (
           <>
+          {combined.eligible && (
+            <CombinedInvoiceModeSwitch combined={combined} orderNo={order.id} />
+          )}
+          {combined.isCombined && (
+            <CombinedOrderPicker combined={combined} customer={order.customer} />
+          )}
           <div className="p-3.5 bg-white border border-slate-200 rounded-xl space-y-3">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-slate-800">
-                Terbitkan Invoice
+                {combined.isCombined
+                  ? "Terbitkan Invoice Gabungan"
+                  : "Terbitkan Invoice"}
               </span>
               <span className="text-[10.5px] text-slate-500">
                 PPN dihitung &amp; dikunci oleh server
@@ -193,7 +207,32 @@ export const ProcessInvoiceModal = (props: ProcessInvoiceModalProps) => {
                 />
               </div>
 
-              {pnbpQuote.applicable &&
+              {combined.isCombined ? (
+                combined.hasPnbp && (
+                  <div className="flex flex-col justify-center gap-0.5 pt-1 sm:col-span-2">
+                    <Checkbox
+                      checked={combined.includePnbp}
+                      disabled={combined.hasBilledPnbp}
+                      onChange={(e) => combined.setIncludePnbp(e.target.checked)}
+                      label={
+                        <span className="text-xs font-semibold text-slate-700">
+                          Sertakan Reimbursement PNBP (dijumlahkan dari semua
+                          order terpilih)
+                        </span>
+                      }
+                    />
+                    {combined.hasBilledPnbp && (
+                      <p className="text-[11px] text-amber-700 font-medium pl-6">
+                        PNBP{" "}
+                        {combined.pnbpBilledRows
+                          .map((r) => `${r.orderNo} (${r.pnbpBilledIn})`)
+                          .join(", ")}{" "}
+                        sudah ditagihkan, jadi PNBP tidak disertakan.
+                      </p>
+                    )}
+                  </div>
+                )
+              ) : pnbpQuote.applicable &&
                 !pnbpQuote.free &&
                 (pnbpQuote.total > 0 || Boolean(existingPnbpInvoiceNo)) && (
                   <div className="flex flex-col justify-center gap-0.5 pt-1">
@@ -241,7 +280,9 @@ export const ProcessInvoiceModal = (props: ProcessInvoiceModalProps) => {
                 {!order.invoiceDocUrl && <span className="text-red-500">*</span>}
               </span>
               <span className="text-[10.5px] text-amber-700 font-medium">
-                Wajib untuk merilis ke status Terkirim
+                {combined.isCombined
+                  ? "Satu dokumen untuk semua order"
+                  : "Wajib untuk merilis ke status Terkirim"}
               </span>
             </div>
 
@@ -322,6 +363,9 @@ export const ProcessInvoiceModal = (props: ProcessInvoiceModalProps) => {
             )}
           </div>
 
+          {combined.isCombined ? (
+            <CombinedInvoiceBreakdown combined={combined} />
+          ) : (
           <ProcessInvoiceFeeBreakdown
             order={order}
             tonase={tonase}
@@ -355,6 +399,7 @@ export const ProcessInvoiceModal = (props: ProcessInvoiceModalProps) => {
             totalPnbp={totalPnbp}
             grandTotal={grandTotal}
           />
+          )}
           </>
         )}
 
@@ -379,7 +424,9 @@ export const ProcessInvoiceModal = (props: ProcessInvoiceModalProps) => {
             type="submit"
             leftIcon={Upload}
             isLoading={isSaving}>
-            {markAsPaidNow && order.status !== "Lunas"
+            {combined.isCombined
+              ? `Terbitkan Invoice Gabungan (${combined.selectedRows.length} order)`
+              : markAsPaidNow && order.status !== "Lunas"
               ? "Upload & Tandai Lunas"
               : order.invoiceNo
                 ? "Simpan Perubahan"

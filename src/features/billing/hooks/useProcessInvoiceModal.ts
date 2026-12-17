@@ -31,7 +31,9 @@ import {
   useMarkInvoiceReceivedMutation,
   useConfirmInvoicePaymentMutation,
   useCancelInvoiceMutation,
+  useCreateCombinedInvoiceMutation,
 } from "@/features/billing/hooks/useBillingQueries";
+import { useCombinedInvoice } from "@/features/billing/hooks/useCombinedInvoice";
 import { toast } from "@/stores/toast-store";
 import { getErrorMessage } from "@/utils/error";
 import {
@@ -412,6 +414,12 @@ export const useProcessInvoiceModal = ({
   const markReceivedMutation = useMarkInvoiceReceivedMutation(order.id);
   const confirmPaymentMutation = useConfirmInvoicePaymentMutation(order.id);
   const cancelInvoiceMutation = useCancelInvoiceMutation(order.id);
+  // Invoice gabungan RKBM (17 Des 2026): beberapa order kapal sama dalam satu invoice
+  const combined = useCombinedInvoice(order, {
+    isRkbm,
+    hasActiveInvoice: Boolean(activeInvoice),
+  });
+  const createCombinedMutation = useCreateCombinedInvoiceMutation();
 
   const existingPnbpInvoice = useMemo(
     () =>
@@ -679,6 +687,13 @@ export const useProcessInvoiceModal = ({
       return;
     }
 
+    if (combined.isCombined && combined.selectedRows.length < 2) {
+      const msg = "Pilih minimal 2 order untuk invoice gabungan.";
+      setSaveError(msg);
+      toast.error(msg);
+      return;
+    }
+
     setIsSaving(true);
     setSaveError(null);
 
@@ -736,7 +751,23 @@ export const useProcessInvoiceModal = ({
     };
 
     try {
-      let created = await createInvoiceMutation.mutateAsync(createPayload);
+      let created = combined.isCombined
+        ? await createCombinedMutation.mutateAsync({
+            orderNos: combined.selectedOrderNos,
+            invoiceNo: trimmedNo,
+            invoiceDate: submitInvoiceDate,
+            dueDate: submitDueDate,
+            billTo: billToName,
+            billedToAddress: customerInfo?.alamat || undefined,
+            invoiceTerms,
+            includePnbp: combined.includePnbp,
+            invoiceDocUrl: invoiceDoc.url,
+            invoiceDocName: invoiceDoc.name,
+          })
+        : await createInvoiceMutation.mutateAsync(createPayload);
+      const combinedLabel = combined.isCombined
+        ? ` untuk ${combined.selectedRows.length} order`
+        : "";
       if (submitMarkAsPaid) {
         created = await confirmPaymentMutation.mutateAsync({
           invoiceId: created.id,
@@ -746,8 +777,8 @@ export const useProcessInvoiceModal = ({
       }
       toast.success(
         submitMarkAsPaid
-          ? `Invoice ${created.invoiceNo} (${created.billTo}) terbit & tercatat Lunas.`
-          : `Invoice ${created.invoiceNo} (${created.billTo}) berhasil diterbitkan.`,
+          ? `Invoice ${created.invoiceNo} (${created.billTo})${combinedLabel} terbit & tercatat Lunas.`
+          : `Invoice ${created.invoiceNo} (${created.billTo})${combinedLabel} berhasil diterbitkan.`,
       );
       await onOrderUpdated?.();
       if (onSave && !onOrderUpdated) {
@@ -874,6 +905,7 @@ export const useProcessInvoiceModal = ({
     pnbpError: orderPnbpQuery.isError,
     totalPnbp,
     grandTotal,
+    combined,
     handleSubmit,
     isSaving,
     saveError,

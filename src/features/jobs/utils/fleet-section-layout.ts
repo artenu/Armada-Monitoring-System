@@ -65,7 +65,7 @@ export const resolveFleetSectionLayout = ({
     badge,
     gridClass: `grid grid-cols-1 ${columns} gap-3.5`,
     showVessel: !isCustoms || isCustomsVessel,
-    vesselRequired: !isRkbm,
+    vesselRequired: true,
     showSingleTugBarge: !isPbm && !isCustoms && !isFenderMooring && !isRkbm,
     showTonnage: isPbm || isFenderMooring || isCustomsVessel,
     showCombinedPolPod: isPbm || isCustomsVessel,

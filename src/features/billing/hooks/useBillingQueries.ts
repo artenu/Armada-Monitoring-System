@@ -2,6 +2,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { queryKeys } from "@/lib/query-keys";
 import { billingService } from "@/features/billing/services/billing-service";
 import type {
+  CreateCombinedInvoicePayload,
   CreateOrderInvoicePayload,
   InvoiceDetail,
   PnbpQuoteRequest,
@@ -132,6 +133,36 @@ export const usePnbpQuoteQuery = (
     staleTime: 1000 * 30,
     retry: 0,
   });
+
+/** Kandidat invoice gabungan (hanya RKBM berstatus Siap Ditagihkan) */
+export const useCombinableOrdersQuery = (orderId: string, enabled: boolean) =>
+  useQuery({
+    queryKey: queryKeys.orders.combinable(orderId),
+    queryFn: () => billingService.getCombinableOrders(orderId),
+    enabled: Boolean(orderId && enabled),
+    staleTime: 0,
+    retry: 0,
+  });
+
+/** Invoice gabungan menyentuh beberapa order sekaligus, jadi cache invoice semua order di-refresh */
+export const useCreateCombinedInvoiceMutation = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: CreateCombinedInvoicePayload) =>
+      billingService.createCombinedInvoice(payload),
+    onSuccess: (created, payload) => {
+      for (const orderNo of payload.orderNos) {
+        void qc.invalidateQueries({ queryKey: queryKeys.orders.invoices(orderNo) });
+        void qc.invalidateQueries({ queryKey: queryKeys.orders.combinable(orderNo) });
+        void qc.invalidateQueries({ queryKey: queryKeys.orders.pnbp(orderNo) });
+      }
+      void qc.invalidateQueries({ queryKey: queryKeys.orders.all });
+      void qc.invalidateQueries({
+        queryKey: queryKeys.orders.checkInvoiceNo(created.invoiceNo),
+      });
+    },
+  });
+};
 
 export const useOrderPnbpQuery = (orderId: string, enabled: boolean) =>
   useQuery({

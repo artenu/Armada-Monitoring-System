@@ -48,6 +48,64 @@ export interface OrderInvoiceSummary {
   status: InvoiceStatus;
   invoiceDate: string | null;
   grandTotal: number;
+  /** Bagian order ini di invoice (untuk invoice gabungan = sebagian dari grandTotal) */
+  orderTotal?: number;
+  /** true = invoice gabungan beberapa order RKBM (17 Des 2026) */
+  combined?: boolean;
+  /** Semua No. JOB di invoice ini */
+  orderNos?: string[];
+}
+
+/** Bagian satu order di invoice gabungan */
+export interface InvoiceOrderShare {
+  orderNo: string;
+  jasaAmount: number;
+  ppnAmount: number;
+  pnbpAmount: number;
+  grandTotal: number;
+}
+
+/** Satu baris di GET /billing/orders/:id/combinable */
+export interface CombinableOrder {
+  orderNo: string;
+  status: string;
+  customer: string;
+  vessel: string | null;
+  service: string;
+  rkbmType: string | null;
+  /** Deskripsi baris invoice, mis. "Jasa Pengurusan RKBM Muat TB A / BG B (JOB-...)" */
+  description: string;
+  tonnage: number;
+  /** Nilai jasa dari tarif kontrak (dihitung server) */
+  jasaAmount: number;
+  /** false = tarif kontrak tidak ditemukan, order tidak bisa dipilih */
+  priced: boolean;
+  pnbpAmount: number;
+  /** No. invoice yang sudah memuat PNBP order ini */
+  pnbpBilledIn: string | null;
+  actualCompleteDate: string | null;
+}
+
+export interface CombinableOrdersResponse {
+  orderNo: string;
+  /** true = ada minimal 2 order (termasuk order ini) yang bisa digabung */
+  eligible: boolean;
+  reason?: string;
+  /** Order ini selalu di urutan pertama */
+  orders: CombinableOrder[];
+}
+
+export interface CreateCombinedInvoicePayload {
+  orderNos: string[];
+  invoiceNo: string;
+  invoiceDate: string;
+  dueDate?: string;
+  billTo?: string;
+  billedToAddress?: string;
+  invoiceTerms?: string;
+  includePnbp?: boolean;
+  invoiceDocUrl?: string;
+  invoiceDocName?: string;
 }
 
 export interface InvoiceLineItemPayload {
@@ -90,6 +148,10 @@ export interface InvoiceDetail {
   invoiceTerms?: string;
   invoiceDocUrl?: string;
   invoiceDocName?: string;
+  /** true = invoice gabungan beberapa order RKBM */
+  combined?: boolean;
+  /** Bagian tiap order (invoice biasa: satu baris) */
+  orders?: InvoiceOrderShare[];
 }
 
 export interface CreateOrderInvoicePayload {
