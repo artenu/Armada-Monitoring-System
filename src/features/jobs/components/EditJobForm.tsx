@@ -177,7 +177,7 @@ export const EditJobForm = ({ state }: { state: UseEditJobReturn }) => {
         {(!isCustoms || transportMode === "Vessel") && (
           <SearchableSelect
             label={isCustoms ? "Nama Mother Vessel" : "Mother Vessel"}
-            required={!isRkbm}
+            required
             disabled={!isEditable}
             placeholder="Pilih atau cari Mother Vessel..."
             options={masterOptions.vesselList}

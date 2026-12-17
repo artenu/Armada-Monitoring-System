@@ -2,6 +2,8 @@ import { apiClient } from "@/lib/api-client";
 import type { ApiResponse } from "@/types/api";
 import type { OrderItem } from "@/types";
 import type {
+  CombinableOrdersResponse,
+  CreateCombinedInvoicePayload,
   CreateOrderInvoicePayload,
   InvoiceDetail,
   InvoiceNumberCheckResult,
@@ -142,6 +144,25 @@ export const billingService = {
   async getOrderPnbp(orderId: string): Promise<PnbpQuoteResponse> {
     const response = await apiClient.get<ApiResponse<PnbpQuoteResponse>>(
       `/billing/orders/${orderId}/pnbp`,
+    );
+    return response.data.data;
+  },
+
+  // 13. Order RKBM lain yang bisa digabung dalam satu invoice (customer, Mother Vessel, jenis RKBM sama)
+  async getCombinableOrders(orderId: string): Promise<CombinableOrdersResponse> {
+    const response = await apiClient.get<ApiResponse<CombinableOrdersResponse>>(
+      `/billing/orders/${orderId}/combinable`,
+    );
+    return response.data.data;
+  },
+
+  // 14. Terbitkan satu invoice gabungan untuk beberapa order RKBM
+  async createCombinedInvoice(
+    payload: CreateCombinedInvoicePayload,
+  ): Promise<InvoiceDetail> {
+    const response = await apiClient.post<ApiResponse<InvoiceDetail>>(
+      "/billing/invoices/combined",
+      payload,
     );
     return response.data.data;
   },

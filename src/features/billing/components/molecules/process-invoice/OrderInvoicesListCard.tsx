@@ -78,6 +78,12 @@ export const OrderInvoicesListCard = ({
           const isBusy = actionInvoiceId === inv.id;
           const isCancelled = inv.status === "Batal";
           const isPaid = inv.status === "Lunas";
+          const combinedOrders =
+            inv.combined && inv.orders ? inv.orders.map((o) => o.orderNo) : [];
+          const allOrdersNote =
+            combinedOrders.length > 1
+              ? `Berlaku untuk ${combinedOrders.length} order di invoice gabungan ini: ${combinedOrders.join(", ")}.`
+              : null;
 
           return (
             <div
@@ -99,7 +105,17 @@ export const OrderInvoicesListCard = ({
                     <Badge variant={getInvoiceStatusVariant(inv.status)} size="sm">
                       {inv.status}
                     </Badge>
+                    {combinedOrders.length > 1 && (
+                      <Badge variant="info" size="sm">
+                        Gabungan · {combinedOrders.length} order
+                      </Badge>
+                    )}
                   </div>
+                  {combinedOrders.length > 1 && (
+                    <div className="text-[10.5px] text-slate-500 font-mono">
+                      {combinedOrders.join(", ")}
+                    </div>
+                  )}
                   <div className="text-[11px] text-slate-600">
                     Bill To: <strong className="text-slate-800">{inv.billTo}</strong>
                     {inv.invoiceDate && (
@@ -175,6 +191,11 @@ export const OrderInvoicesListCard = ({
 
               {payingId === inv.id && (
                 <div className="p-2.5 bg-emerald-50/70 border border-emerald-200 rounded-lg space-y-2">
+                  {allOrdersNote && (
+                    <p className="text-[11px] font-medium text-emerald-800">
+                      {allOrdersNote}
+                    </p>
+                  )}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     <DateInput
                       label="Tanggal Pelunasan"
@@ -215,6 +236,11 @@ export const OrderInvoicesListCard = ({
 
               {cancelingId === inv.id && (
                 <div className="p-2.5 bg-red-50/70 border border-red-200 rounded-lg space-y-2">
+                  {allOrdersNote && (
+                    <p className="text-[11px] font-medium text-red-700">
+                      {allOrdersNote} Semua order kembali ke Siap Ditagihkan.
+                    </p>
+                  )}
                   <Input
                     label="Alasan Pembatalan Invoice"
                     placeholder="Contoh: Salah nominal / revisi pihak tertagih"

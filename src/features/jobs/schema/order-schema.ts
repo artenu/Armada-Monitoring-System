@@ -3,7 +3,6 @@ import {
   isCustomsService,
   isFenderMooringService,
   isPbmService,
-  isRkbmService,
 } from "@/data/service-constants";
 import type { FleetPairData } from "@/types/jobs/jobTypes";
 
@@ -15,11 +14,12 @@ export const orderSchema = yup.object({
     then: (schema) => schema.optional(),
     otherwise: (schema) => schema.required("End User wajib dipilih"),
   }),
-  // Mother Vessel: Wajib untuk PBM, Fender & Mooring, serta Kepabeanan By Vessel (MOM 25 Nov Poin 3).
-  // Opsional untuk RKBM (sebagian pekerjaan RKBM tidak memakai vessel) dan Kepabeanan By Tongkang.
-  vessel: yup.string().when(["service", "customsTransportMode"], {
+  // Mother Vessel: Wajib untuk PBM, Fender & Mooring, Kepabeanan By Vessel (MOM 25 Nov Poin 3),
+  // dan RKBM (17 Des 2026: invoice gabungan RKBM dikelompokkan per Mother Vessel).
+  // Opsional hanya untuk Kepabeanan By Tongkang.
+  vessel: yup.string().trim().when(["service", "customsTransportMode"], {
     is: (svc: string, mode?: string) =>
-      isRkbmService(svc) || (isCustomsService(svc) && mode !== "Vessel"),
+      isCustomsService(svc) && mode !== "Vessel",
     then: (schema) => schema.optional(),
     otherwise: (schema) => schema.required("Nama Vessel wajib diisi"),
   }),

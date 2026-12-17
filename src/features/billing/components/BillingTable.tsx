@@ -172,6 +172,17 @@ export const BillingTable = ({
                                 </span>
                               )}
                             </div>
+                            {inv.combined && inv.orderNos && inv.orderNos.length > 1 && (
+                              <span
+                                className="inline-block px-1.5 py-px rounded-full bg-blue-50 border border-blue-200 text-[9.5px] font-bold text-blue-700 font-sans"
+                                title={`Invoice gabungan: ${inv.orderNos.join(", ")}${
+                                  inv.grandTotal
+                                    ? ` • total invoice ${formatRupiah(inv.grandTotal)}`
+                                    : ""
+                                }`}>
+                                Gabungan · {inv.orderNos.length} order
+                              </span>
+                            )}
                           </div>
                         ))}
                         {order.dueDate && (
@@ -210,6 +221,13 @@ export const BillingTable = ({
                         <span className="font-bold text-slate-900 block">
                           {formatRupiah(order.totalInvoice)}
                         </span>
+                        {order.invoices?.some(
+                          (inv) => inv.combined && inv.status !== "Batal",
+                        ) && (
+                          <span className="text-[10px] text-blue-700 font-sans block">
+                            Bagian order ini
+                          </span>
+                        )}
                         {Boolean(order.totalPnbpReimbursement) && (
                           <span className="text-[10px] text-emerald-600 block">
                             Inc. PNBP{" "}

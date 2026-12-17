@@ -14,6 +14,8 @@ export const queryKeys = {
     all: ["orders"] as const,
     invoices: (orderId: string) => ["orders", orderId, "invoices"] as const,
     pnbp: (orderId: string) => ["billing", "orders", orderId, "pnbp"] as const,
+    combinable: (orderId: string) =>
+      ["billing", "orders", orderId, "combinable"] as const,
     pnbpQuote: (key: string) => ["billing", "pnbp", "quote", key] as const,
     checkInvoiceNo: (invoiceNo: string) =>
       ["billing", "check-number", invoiceNo] as const,
