@@ -73,6 +73,8 @@ export interface CombinableOrder {
   vessel: string | null;
   service: string;
   rkbmType: string | null;
+  /** Tanggal Pekerjaan (YYYY-MM-DD); invoice gabungan hanya untuk tanggal yang sama */
+  startDate: string | null;
   /** Deskripsi baris invoice, mis. "Jasa Pengurusan RKBM Muat TB A / BG B (JOB-...)" */
   description: string;
   tonnage: number;
