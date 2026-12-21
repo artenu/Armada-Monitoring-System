@@ -5,6 +5,7 @@ import { RkbmFleetSection } from "./RkbmFleetSection";
 import { RkbmScheduleSection } from "./RkbmSchedule";
 import { RkbmChecklistSection } from "./RkbmChecklistSection";
 import { RkbmPnbpDocsSection } from "./RkbmPnbpDocsSection";
+import { PbmPnbpDocsSection } from "./PbmPnbpDocsSection";
 import { OperationalFinanceTriggerSection } from "./OperationalFinanceTriggerSection";
 import { isRkbmService } from "@/data/service-constants";
 import type { UpdateRkbmFormProps, UpdateRkbmModalProps } from "@/types";
@@ -111,10 +112,22 @@ const UpdateRkbmForm = ({ order, onClose, onSave }: UpdateRkbmFormProps) => {
             />
           )}
 
-          {/* SEKSI 3/5: DOKUMEN KESIAPAN PENAGIHAN (FINANCE TRIGGER) */}
+          {/* SEKSI 3: DOKUMEN PNBP PBM - menurut pelabuhan (opsional, bukan trigger finance) */}
+          {form.pbmPnbpDocs && (
+            <PbmPnbpDocsSection
+              order={order}
+              sectionNumber={3}
+              portName={form.pbmPnbpDocs.portName}
+              docs={form.pbmPnbpDocs.docs}
+              files={form.pbmPnbpFiles}
+              onFileChange={form.handlePbmPnbpFileChange}
+            />
+          )}
+
+          {/* SEKSI 3/4/5: DOKUMEN KESIAPAN PENAGIHAN (FINANCE TRIGGER) */}
           <OperationalFinanceTriggerSection
             order={order}
-            sectionNumber={isRkbm ? 5 : 3}
+            sectionNumber={isRkbm ? 5 : form.pbmPnbpDocs ? 4 : 3}
             rkbmMuatFile={form.rkbmMuatFile}
             setRkbmMuatFile={form.setRkbmMuatFile}
             rkbmBongkarFile={form.rkbmBongkarFile}

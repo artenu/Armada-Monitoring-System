@@ -1,6 +1,6 @@
 import { useEffect, useId, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Clock, ExternalLink, History, ShieldCheck, X } from "lucide-react";
+import { Clock, ExternalLink, FolderOpen, History, ShieldCheck, X } from "lucide-react";
 import { Button, ServiceBadge, StatusBadge } from "@/components/ui";
 import { useAuthStore } from "@/types/stores/auth-store";
 import { useOrderTimeline } from "@/features/dashboard/hooks/useOrderTimeline";
@@ -9,6 +9,8 @@ import {
   getOrderHeadline,
   getOrderSubline,
 } from "@/features/dashboard/utils/order-display";
+import { OrderDocumentsList } from "@/features/operational/components/OrderDocumentsList";
+import { countOrderDocuments } from "@/features/operational/utils/order-documents";
 import type { OrderItem } from "@/types";
 import { UnderlineTab } from "../atoms/UnderlineTab";
 import { OrderStepper } from "./OrderStepper";
@@ -25,7 +27,7 @@ const JOB_DETAIL_ROLES = new Set([
 ]);
 const TRACKING_ROLES = JOB_DETAIL_ROLES;
 
-type DetailTab = "timeline" | "status";
+type DetailTab = "timeline" | "status" | "documents";
 
 interface OrderDetailModalProps {
   order: OrderItem | null;
@@ -74,9 +76,14 @@ const OrderDetailDialog = ({
     }
   };
 
+  const tabCounts: Partial<Record<DetailTab, number>> = {
+    timeline: entries.length,
+    documents: countOrderDocuments(order).uploaded,
+  };
   const tabs: Array<{ key: DetailTab; label: string; icon: typeof History }> = [
     { key: "timeline", label: "Timeline", icon: History },
     { key: "status", label: "Status Terakhir", icon: ShieldCheck },
+    { key: "documents", label: "Dokumen", icon: FolderOpen },
   ];
 
   return (
@@ -131,11 +138,7 @@ const OrderDetailDialog = ({
                 size="sm"
                 icon={icon}
                 active={tab === key}
-                count={
-                  key === "timeline" && entries.length > 0
-                    ? entries.length
-                    : undefined
-                }
+                count={tabCounts[key] || undefined}
                 onClick={() => setTab(key)}>
                 {label}
               </UnderlineTab>
@@ -145,14 +148,16 @@ const OrderDetailDialog = ({
 
         {/* Isi tab */}
         <div className="flex-1 overflow-y-auto px-5 py-4">
-          {tab === "timeline" ? (
+          {tab === "documents" && <OrderDocumentsList order={order} />}
+          {tab === "timeline" && (
             <OrderTimelineTab
               order={order}
               entries={entries}
               isLoading={isLoading}
               error={error}
             />
-          ) : (
+          )}
+          {tab === "status" && (
             <OrderStatusTab
               order={order}
               entries={entries}
@@ -186,7 +191,7 @@ const OrderDetailDialog = ({
   );
 };
 
-/** Modal Detail Order (Timeline & Status Terakhir) saat baris tabel monitoring diklik */
+/** Modal Detail Order (Timeline, Status Terakhir & Dokumen) saat baris tabel monitoring diklik */
 export const OrderDetailModal = ({
   order,
   now,

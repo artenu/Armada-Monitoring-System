@@ -97,6 +97,16 @@ export interface OperationalOrderFields {
   pnbpPbmDocName?: string;
   pnbpPbmDocUrl?: string;
 
+  // Dokumen PNBP - PBM (opsional; Muara Jawa: STS, Pengawasan, Alat; Muara Berau: Mother Vessel)
+  pnbpStsDocName?: string;
+  pnbpStsDocUrl?: string;
+  pnbpPengawasanDocName?: string;
+  pnbpPengawasanDocUrl?: string;
+  pnbpAlatDocName?: string;
+  pnbpAlatDocUrl?: string;
+  pnbpMotherVesselDocName?: string;
+  pnbpMotherVesselDocUrl?: string;
+
   // Berkas lama (opsional transisi)
   skabFileName?: string;
   skabFileUrl?: string;
@@ -240,6 +250,16 @@ export interface OperationalUpdatePayload {
   pnbpBarangDocUrl?: string;
   pnbpPbmDocName?: string;
   pnbpPbmDocUrl?: string;
+
+  // Dokumen PNBP - PBM (opsional; Muara Jawa: STS, Pengawasan, Alat; Muara Berau: Mother Vessel)
+  pnbpStsDocName?: string;
+  pnbpStsDocUrl?: string;
+  pnbpPengawasanDocName?: string;
+  pnbpPengawasanDocUrl?: string;
+  pnbpAlatDocName?: string;
+  pnbpAlatDocUrl?: string;
+  pnbpMotherVesselDocName?: string;
+  pnbpMotherVesselDocUrl?: string;
 
   skabFileName?: string;
   skabFileUrl?: string;
@@ -456,6 +476,33 @@ export interface RkbmPnbpDocsSectionProps {
   setPnbpBarangFile: (f: File | null) => void;
   pnbpPbmFile: File | null;
   setPnbpPbmFile: (f: File | null) => void;
+}
+
+export type PbmPnbpDocUrlKey =
+  | "pnbpStsDocUrl"
+  | "pnbpPengawasanDocUrl"
+  | "pnbpAlatDocUrl"
+  | "pnbpMotherVesselDocUrl";
+
+export interface PbmPnbpDocConfig {
+  label: string;
+  nameKey:
+    | "pnbpStsDocName"
+    | "pnbpPengawasanDocName"
+    | "pnbpAlatDocName"
+    | "pnbpMotherVesselDocName";
+  urlKey: PbmPnbpDocUrlKey;
+}
+
+export type PbmPnbpFiles = Partial<Record<PbmPnbpDocUrlKey, File | null>>;
+
+export interface PbmPnbpDocsSectionProps {
+  order: OrderItem;
+  sectionNumber: number;
+  portName: string;
+  docs: readonly PbmPnbpDocConfig[];
+  files: PbmPnbpFiles;
+  onFileChange: (key: PbmPnbpDocUrlKey, file: File | null) => void;
 }
 
 export type RkbmPhaseFilter = "all" | "in_progress" | "completed";

@@ -9,6 +9,7 @@ import {
   Check,
   Upload,
   Clock,
+  FolderOpen,
 } from "lucide-react";
 import {
   Button,
@@ -52,6 +53,7 @@ export const BillingTable = ({
   onSelectForInvoice,
   onSelectForPrint,
   onSelectForPay,
+  onViewDocuments,
   onMarkAsReceived,
 }: BillingTableProps) => {
   const table = useTableControls(orders, { sorters: BILLING_SORTERS });
@@ -291,6 +293,16 @@ export const BillingTable = ({
                             : "Buat & Upload Dokumen Invoice"
                         }>
                         {hasInvoice ? "Kelola / + Invoice" : "Upload Invoice"}
+                      </Button>
+
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        leftIcon={FolderOpen}
+                        onClick={() => onViewDocuments(order)}
+                        title="Lihat dokumen yang diunggah Operasional">
+                        Dokumen
                       </Button>
 
                       {isSent && (

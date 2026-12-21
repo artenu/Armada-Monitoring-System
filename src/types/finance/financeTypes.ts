@@ -447,6 +447,7 @@ export interface BillingTableProps {
   onSelectForInvoice: (order: OrderItem) => void;
   onSelectForPrint: (order: OrderItem) => void;
   onSelectForPay: (order: OrderItem) => void;
+  onViewDocuments: (order: OrderItem) => void;
   onMarkAsReceived: (orderId: string) => void;
 }
 

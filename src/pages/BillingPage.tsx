@@ -16,11 +16,14 @@ import {
   BillingFilterBar,
   BillingTable,
   InvoiceSummaryReportModal,
+  OrderDocumentsModal,
 } from "@/features/billing/components";
 import { useState } from "react";
+import type { OrderItem } from "@/types";
 
 export const BillingPage = () => {
   const [isReportModalOpen, setIsReportModalOpen] = useState<boolean>(false);
+  const [documentsOrder, setDocumentsOrder] = useState<OrderItem | null>(null);
 
   const {
     activeTab,
@@ -117,6 +120,7 @@ export const BillingPage = () => {
         onSelectForInvoice={setSelectedForInvoice}
         onSelectForPrint={setSelectedForPrint}
         onSelectForPay={setSelectedForPay}
+        onViewDocuments={setDocumentsOrder}
         onMarkAsReceived={handleMarkAsReceived}
       />
 
@@ -170,6 +174,14 @@ export const BillingPage = () => {
         <InvoiceSummaryReportModal
           orders={billingOrders}
           onClose={() => setIsReportModalOpen(false)}
+        />
+      )}
+
+      {/* Modal 5: Dokumen yang diunggah Operasional (hanya baca) */}
+      {documentsOrder && (
+        <OrderDocumentsModal
+          order={documentsOrder}
+          onClose={() => setDocumentsOrder(null)}
         />
       )}
     </div>
