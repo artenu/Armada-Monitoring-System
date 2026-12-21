@@ -7,6 +7,7 @@ import { RkbmChecklistSection } from "./RkbmChecklistSection";
 import { RkbmPnbpDocsSection } from "./RkbmPnbpDocsSection";
 import { PbmPnbpDocsSection } from "./PbmPnbpDocsSection";
 import { OperationalFinanceTriggerSection } from "./OperationalFinanceTriggerSection";
+import { RevisionNotice } from "@/components/shared/RevisionNotice";
 import { isRkbmService } from "@/data/service-constants";
 import type { UpdateRkbmFormProps, UpdateRkbmModalProps } from "@/types";
 import { MasterItemModal } from "@/features/master/components";
@@ -28,6 +29,8 @@ const UpdateRkbmForm = ({ order, onClose, onSave }: UpdateRkbmFormProps) => {
           noValidate
           onSubmit={(e) => void form.handleSubmit(e)}
           className="p-5 space-y-5">
+          <RevisionNotice order={order} />
+
           {/* SEKSI 1: DATA PLOTTING ARMADA SALES (Read-Only) & KOORDINASI LAPANGAN */}
           <RkbmFleetSection
             order={order}

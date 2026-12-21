@@ -14,7 +14,11 @@ import {
   isPbmService,
   isRkbmService,
 } from "@/data/service-constants";
-import { isOrderCancelled } from "@/data/order-status";
+import {
+  isInRevision,
+  isOrderCancelled,
+  isRevisionFor,
+} from "@/data/order-status";
 import { RKBM_TRIGGER_TYPE_DESCRIPTIONS } from "@/features/operational/constants/operational-constants";
 import type {
   ChecklistItemViewModel,
@@ -53,7 +57,11 @@ export const getOperationalOrders = (orders: OrderItem[]): OrderItem[] => {
  * Helper: Cek apakah order sudah selesai tahap operasional (Selesai Muat / Siap Ditagihkan / Lunas)
  */
 export const isOperationalCompleted = (order: OrderItem): boolean => {
-  return order.status === "Selesai Muat" || isInBillingStage(order.status);
+  return (
+    order.status === "Selesai Muat" ||
+    isInBillingStage(order.status) ||
+    isRevisionFor(order, "Sales")
+  );
 };
 
 /**
@@ -70,6 +78,7 @@ export const isOperationalPending = (order: OrderItem): boolean => {
 export const isOperationalLoading = (order: OrderItem): boolean => {
   return (
     !isOrderCancelled(order) &&
+    !isRevisionFor(order, "Operasional") &&
     !isOperationalCompleted(order) &&
     !isOperationalPending(order)
   );
@@ -88,7 +97,11 @@ export const computeOperationalStats = (
   const pending = operationalOrders.filter(isOperationalPending).length;
   const loading = operationalOrders.filter(isOperationalLoading).length;
 
-  return { total, pending, loading, completed, cancelled };
+  const revision = operationalOrders.filter((o) =>
+    isRevisionFor(o, "Operasional"),
+  ).length;
+
+  return { total, pending, loading, completed, revision, cancelled };
 };
 
 /**
@@ -114,6 +127,9 @@ export const filterOperationalOrders = (
       return false;
     }
     if (activeTab === "loading" && !isLoading) {
+      return false;
+    }
+    if (activeTab === "revision" && !isRevisionFor(order, "Operasional")) {
       return false;
     }
     if (activeTab === "completed" && !isCompleted) {
@@ -343,6 +359,16 @@ export const resolveOperationalTableStatus = (
       actionTerm,
       isFinished: true,
       isCancelled: true,
+    };
+  }
+
+  if (isInRevision(order)) {
+    return {
+      variant: "danger",
+      label: "Perlu Revisi",
+      actionTerm,
+      isFinished,
+      isRevision: !isFinished,
     };
   }
 

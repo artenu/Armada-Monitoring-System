@@ -31,6 +31,7 @@ import {
   ActionMenu,
 } from "@/components/ui";
 import { isCustomsService, isRkbmService } from "@/data/service-constants";
+import { RevisionNote } from "@/components/shared/RevisionNotice";
 import { canCancelOrder } from "@/data/order-status";
 import type { OperationalTableProps, OrderItem } from "@/types";
 import {
@@ -260,6 +261,7 @@ export const OperationalTable = ({
                     <Badge variant={statusMeta.variant} dot>
                       {statusMeta.label}
                     </Badge>
+                    <RevisionNote order={order} />
                     {statusMeta.isCancelled && (
                       <p
                         className="mt-1 max-w-48 text-[11px] leading-snug text-red-700"
@@ -286,7 +288,9 @@ export const OperationalTable = ({
                           leftIcon={CheckCircle2}
                           onClick={() => onCompleteLoading(order)}
                           title={`Konfirmasi Selesai ${statusMeta.actionTerm} & Realisasi Tonase DSR`}>
-                          Selesai
+                          {statusMeta.isRevision
+                            ? "Selesaikan Revisi"
+                            : "Selesai"}
                         </Button>
                       )}
                       {primaryAction === "update" && (
@@ -342,7 +346,9 @@ export const OperationalTable = ({
                           },
                           {
                             key: "complete",
-                            label: `Selesai ${statusMeta.actionTerm}`,
+                            label: statusMeta.isRevision
+                              ? "Selesaikan Revisi"
+                              : `Selesai ${statusMeta.actionTerm}`,
                             icon: CheckCircle2,
                             hidden:
                               statusMeta.isFinished ||

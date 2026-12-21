@@ -50,4 +50,12 @@ export const jobsService = {
     );
     return response.data.data;
   },
+
+  // 7. Kirim balik order yang sudah direvisi Sales ke Finance
+  async resubmitRevision(id: string): Promise<OrderItem> {
+    const response = await apiClient.post<ApiResponse<OrderItem>>(
+      `/orders/${id}/resubmit`,
+    );
+    return response.data.data;
+  },
 };

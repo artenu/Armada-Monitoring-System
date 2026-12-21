@@ -6,7 +6,9 @@ import type {
   BillingTab,
   InvoicePayload,
   InvoicePaymentOption,
+  ReturnOrderPayload,
 } from "@/types";
+import { ApiError } from "@/lib/api-client";
 import { getErrorMessage } from "@/utils/error";
 import {
   getBillingOrders,
@@ -21,6 +23,7 @@ export const useBilling = () => {
     processInvoice,
     markAsReceived,
     confirmPayment,
+    returnOrder,
   } = useOrderStore();
 
   useEffect(() => {
@@ -102,6 +105,26 @@ export const useBilling = () => {
     }
   };
 
+  const handleReturnOrder = async (
+    orderId: string,
+    payload: ReturnOrderPayload,
+  ): Promise<true | string> => {
+    try {
+      await returnOrder(orderId, payload);
+      toast.success(`Order ${orderId} dikembalikan ke ${payload.target}.`);
+      return true;
+    } catch (err) {
+      console.error("Gagal mengembalikan order:", err);
+      if (err instanceof ApiError && err.status === 409) {
+        void fetchOrders();
+      }
+      return getErrorMessage(
+        err,
+        "Gagal mengembalikan order. Silakan coba lagi.",
+      );
+    }
+  };
+
   const [activeTab, setActiveTab] = useState<BillingTab>("all");
   const [searchQuery, setSearchQuery] = useState("");
 
@@ -147,6 +170,7 @@ export const useBilling = () => {
     handleProcessInvoice,
     handleMarkAsReceived,
     handleConfirmPayment,
+    handleReturnOrder,
     refreshOrders: fetchOrders,
   };
 };

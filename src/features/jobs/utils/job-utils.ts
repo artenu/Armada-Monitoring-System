@@ -7,6 +7,7 @@ import type {
 import type { DashboardMetrics } from "@/types/dashboard/dashboardTypes";
 import type { JobTab } from "@/types";
 import { getMonitoringStage } from "@/features/dashboard/utils/order-stage";
+import { isRevisionFor } from "@/data/order-status";
 import { nextSequentialId } from "@/utils/id";
 import { getContractRateByCustomerAndService } from "@/data/pricing-data";
 import { readMasterStore } from "@/data/master-storage";
@@ -42,6 +43,7 @@ const DASHBOARD_COMPLETED_STATUSES = new Set<OrderStatus>([
   "Terkirim",
   "Diterima",
   "Lunas",
+  "Perlu Revisi",
 ]);
 
 const INVOICED_STATUSES = new Set<OrderStatus>([
@@ -100,6 +102,9 @@ export const computeDashboardMetrics = (
  */
 /** Tab kategori sebuah order; tahapnya sama dengan Dashboard */
 export const getJobTab = (order: OrderItem): Exclude<JobTab, "all"> => {
+  if (isRevisionFor(order, "Sales")) {
+    return "revision";
+  }
   const stage = getMonitoringStage(order.status);
   return stage === "sales" ? "draft" : stage;
 };
@@ -109,6 +114,7 @@ export const countJobTabs = (orders: OrderItem[]): Record<JobTab, number> => {
   const counts: Record<JobTab, number> = {
     all: 0,
     draft: 0,
+    revision: 0,
     ops: 0,
     billing: 0,
     paid: 0,

@@ -10,6 +10,8 @@ import {
   Upload,
   Clock,
   FolderOpen,
+  Undo2,
+  History,
 } from "lucide-react";
 import {
   Button,
@@ -31,6 +33,8 @@ import {
 import { formatRupiah } from "@/utils/formatters";
 import { UploadedInvoiceLink } from "@/features/billing/components/atoms/UploadedInvoiceLink";
 import { BillingStatusBadge } from "@/features/billing/components/atoms/BillingStatusBadge";
+import { RevisionNote } from "@/components/shared/RevisionNotice";
+import { isInRevision } from "@/data/order-status";
 import type { BillingTableProps, OrderItem } from "@/types";
 import {
   dateSortValue,
@@ -54,6 +58,8 @@ export const BillingTable = ({
   onSelectForPrint,
   onSelectForPay,
   onViewDocuments,
+  onViewHistory,
+  onReturnOrder,
   onMarkAsReceived,
 }: BillingTableProps) => {
   const table = useTableControls(orders, { sorters: BILLING_SORTERS });
@@ -84,6 +90,7 @@ export const BillingTable = ({
           ) : (
             table.pageRows.map((order, index) => {
               const hasInvoice = Boolean(order.invoiceNo);
+              const isReturned = isInRevision(order);
               const isPaid = order.status === "Lunas";
               const isSent =
                 order.status === "Terkirim" ||
@@ -248,6 +255,7 @@ export const BillingTable = ({
                         status={order.status}
                         hasInvoice={hasInvoice}
                       />
+                      <RevisionNote order={order} />
                       {hasInvoice && (
                         <div className="text-[10px] text-slate-500 space-y-0.5 leading-tight pt-0.5">
                           {(order.sentDate || order.invoiceDate) && (
@@ -281,19 +289,21 @@ export const BillingTable = ({
                   </TD>
 
                   <TD className="text-center">
-                    <div className="flex items-center justify-center gap-1.5">
-                      <Button
-                        size="sm"
-                        variant={hasInvoice ? "secondary" : "primary"}
-                        leftIcon={hasInvoice ? Pencil : Upload}
-                        onClick={() => onSelectForInvoice(order)}
-                        title={
-                          hasInvoice
-                            ? "Kelola Invoice & Terbitkan Multi-Pihak"
-                            : "Buat & Upload Dokumen Invoice"
-                        }>
-                        {hasInvoice ? "Kelola / + Invoice" : "Upload Invoice"}
-                      </Button>
+                    <div className="mx-auto flex w-60 flex-wrap items-center justify-center gap-1.5">
+                      {!isReturned && (
+                        <Button
+                          size="sm"
+                          variant={hasInvoice ? "secondary" : "primary"}
+                          leftIcon={hasInvoice ? Pencil : Upload}
+                          onClick={() => onSelectForInvoice(order)}
+                          title={
+                            hasInvoice
+                              ? "Kelola Invoice & Terbitkan Multi-Pihak"
+                              : "Buat & Upload Dokumen Invoice"
+                          }>
+                          {hasInvoice ? "Kelola / + Invoice" : "Upload Invoice"}
+                        </Button>
+                      )}
 
                       <Button
                         type="button"
@@ -304,6 +314,28 @@ export const BillingTable = ({
                         title="Lihat dokumen yang diunggah Operasional">
                         Dokumen
                       </Button>
+
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        leftIcon={History}
+                        onClick={() => onViewHistory(order)}
+                        title="Lihat siapa melakukan apa dan kapan, termasuk pengembalian order">
+                        Riwayat
+                      </Button>
+
+                      {order.status === "Siap Ditagihkan" && !hasInvoice && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          leftIcon={Undo2}
+                          onClick={() => onReturnOrder(order)}
+                          title="Data salah? Kembalikan ke Operasional atau Sales untuk diperbaiki">
+                          Kembalikan
+                        </Button>
+                      )}
 
                       {isSent && (
                         <Button

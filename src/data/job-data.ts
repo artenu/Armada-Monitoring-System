@@ -21,6 +21,7 @@ export const loadJobMasterOptions = (): JobMasterOptions => ({
 export const JOB_TAB_CONFIGS: JobTabConfig[] = [
   { id: "all", label: "Semua" },
   { id: "draft", label: "Draft" },
+  { id: "revision", label: "Perlu Revisi" },
   { id: "ops", label: "Di Operasional" },
   { id: "billing", label: "Ditagihkan" },
   { id: "paid", label: "Lunas" },

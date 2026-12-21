@@ -14,6 +14,7 @@ export const OperationalFilterBar = ({
     all: stats.total,
     pending: stats.pending,
     loading: stats.loading,
+    revision: stats.revision,
     completed: stats.completed,
     cancelled: stats.cancelled,
   };

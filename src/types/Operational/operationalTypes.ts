@@ -8,6 +8,7 @@ export type OperationalTab =
   | "all"
   | "pending"
   | "loading"
+  | "revision"
   | "completed"
   | "cancelled";
 
@@ -300,6 +301,8 @@ export interface OperationalStats {
   pending: number;
   loading: number;
   completed: number;
+  /** Dikembalikan Finance ke Operasional */
+  revision: number;
   cancelled: number;
 }
 export interface OperationalTabConfig {
@@ -547,6 +550,8 @@ export interface OperationalTableStatusMeta {
   isFinished: boolean;
   /** Order dibatalkan: hanya tombol Lihat Detail yang tampil */
   isCancelled?: boolean;
+  /** Dikembalikan Finance ke Operasional: tombol Selesai menjadi "Selesaikan Revisi" */
+  isRevision?: boolean;
 }
 
 export interface RkbmTriggerMeta {

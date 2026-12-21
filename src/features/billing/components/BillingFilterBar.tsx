@@ -17,6 +17,7 @@ export const BillingFilterBar = ({
     sent: stats.sentCount,
     received: stats.receivedCount,
     paid: stats.paidCount,
+    revision: stats.revisionCount,
     pending_payment: 0,
   };
 

@@ -6,6 +6,7 @@ import type {
   UpdateDsrDocsPayload,
   UpdateOrderPositionPayload,
   InvoicePayload,
+  ReturnOrderPayload,
 } from "@/types";
 import { jobsService } from "@/features/jobs/services/jobs-service";
 import {
@@ -26,6 +27,8 @@ interface OrderState {
   updateOrder: (id: string, updated: Partial<OrderItem>) => Promise<void>;
   deleteOrder: (id: string) => Promise<void>;
   sendToOperational: (id: string) => Promise<void>;
+  /** Kirim revisi Sales; mengembalikan order terbaru (bisa diteruskan ke Operasional) */
+  resubmitRevision: (id: string) => Promise<OrderItem>;
 
   // Operasional
   saveOperational: (
@@ -47,6 +50,7 @@ interface OrderState {
   cancelOrder: (id: string, payload: CancelOrderPayload) => Promise<void>;
 
   // Finance
+  returnOrder: (id: string, payload: ReturnOrderPayload) => Promise<void>;
   processInvoice: (id: string, payload: InvoicePayload) => Promise<void>;
   markAsReceived: (id: string) => Promise<void>;
   confirmPayment: (
@@ -100,6 +104,12 @@ export const useOrderStore = create<OrderState>((set, get) => {
       replaceOrder(await jobsService.sendToOperational(id));
     },
 
+    resubmitRevision: async (id) => {
+      const next = await jobsService.resubmitRevision(id);
+      replaceOrder(next);
+      return next;
+    },
+
     saveOperational: async (id, payload) => {
       replaceOrder(await operationalService.updateOperational(id, payload));
     },
@@ -118,6 +128,10 @@ export const useOrderStore = create<OrderState>((set, get) => {
 
     cancelOrder: async (id, payload) => {
       replaceOrder(await operationalService.cancelOrder(id, payload));
+    },
+
+    returnOrder: async (id, payload) => {
+      replaceOrder(await billingService.returnOrder(id, payload));
     },
 
     processInvoice: async (id, payload) => {

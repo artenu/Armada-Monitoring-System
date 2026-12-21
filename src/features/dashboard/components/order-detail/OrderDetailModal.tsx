@@ -11,6 +11,7 @@ import {
 } from "@/features/dashboard/utils/order-display";
 import { OrderDocumentsList } from "@/features/operational/components/OrderDocumentsList";
 import { countOrderDocuments } from "@/features/operational/utils/order-documents";
+import { RevisionNotice } from "@/components/shared/RevisionNotice";
 import type { OrderItem } from "@/types";
 import { UnderlineTab } from "../atoms/UnderlineTab";
 import { OrderStepper } from "./OrderStepper";
@@ -130,6 +131,7 @@ const OrderDetailDialog = ({
           </div>
 
           <OrderStepper order={order} />
+          <RevisionNotice order={order} />
 
           <div role="tablist" className="flex gap-1">
             {tabs.map(({ key, label, icon }) => (

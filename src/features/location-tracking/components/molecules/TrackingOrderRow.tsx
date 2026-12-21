@@ -9,6 +9,7 @@ import {
   Ship,
 } from "lucide-react";
 import { Badge, Button, RowNumberTD, TD, TR } from "@/components/ui";
+import { isInRevision } from "@/data/order-status";
 import type { LocationHistoryEntry } from "@/types";
 import type {
   DeadlineInfo,
@@ -189,7 +190,11 @@ export const TrackingOrderRow = ({
         )}
 
         <TD rowSpan={rowSpan} className="align-top">
-          <Badge variant={finished ? "success" : "info"} dot>
+          <Badge
+            variant={
+              isInRevision(order) ? "danger" : finished ? "success" : "info"
+            }
+            dot>
             {order.status}
           </Badge>
           {canUpdatePosition && !finished && (

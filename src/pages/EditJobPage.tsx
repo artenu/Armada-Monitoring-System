@@ -1,4 +1,5 @@
 import { Button } from "@/components/ui";
+import { RevisionNotice } from "@/components/shared/RevisionNotice";
 import { useEditJob } from "@/features/jobs/hooks/useEditJob";
 import { EditJobHeader } from "@/features/jobs/components/EditJobHeader";
 import { EditJobForm } from "@/features/jobs/components/EditJobForm";
@@ -33,6 +34,7 @@ export const EditJobPage = () => {
     <div className="space-y-5">
       {/* 1. Header Halaman */}
       <EditJobHeader state={editJobState} />
+      <RevisionNotice order={order} />
 
       {/* 2. Grid Dua Kolom: Form (Kiri) & Preview Dokumen (Kanan) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">

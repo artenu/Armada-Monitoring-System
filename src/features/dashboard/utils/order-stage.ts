@@ -45,6 +45,7 @@ const STAGE_OF_STATUS: Record<string, Exclude<MonitoringStage, "all">> = {
   Terkirim: "billing",
   Diterima: "billing",
   Lunas: "paid",
+  "Perlu Revisi": "billing",
   Dibatalkan: "cancelled",
 };
 
@@ -126,6 +127,12 @@ export const getNextStep = (order: OrderItem): OrderNextStep | null => {
         title: "Terbitkan invoice ke customer",
         owner: "Finance",
         docs: [],
+      };
+    case "Perlu Revisi":
+      return {
+        title: "Perbaiki data lalu kirim kembali ke Finance",
+        owner: order.revisionTarget ?? "-",
+        docs: order.revisionTarget === "Operasional" ? opsDocs : [],
       };
     case "Terkirim":
       return {

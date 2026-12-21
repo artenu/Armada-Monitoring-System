@@ -16,6 +16,7 @@ const BILLING_ELIGIBLE_STATUSES = new Set([
   "Terkirim",
   "Diterima",
   "Lunas",
+  "Perlu Revisi",
 ]);
 
 export const getBillingOrders = (orders: OrderItem[]): OrderItem[] =>
@@ -42,6 +43,8 @@ export const computeBillingStats = (billingOrders: OrderItem[]) => {
     receivedTotal: sumAmount(received),
     paidCount: paid.length,
     paidTotal: sumAmount(paid),
+    revisionCount: billingOrders.filter((o) => o.status === "Perlu Revisi")
+      .length,
   };
 };
 
@@ -62,6 +65,8 @@ export const filterBillingOrders = (
         return o.status === "Diterima";
       case "paid":
         return o.status === "Lunas";
+      case "revision":
+        return o.status === "Perlu Revisi";
       case "all":
       default:
         return true;

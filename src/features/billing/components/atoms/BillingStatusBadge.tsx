@@ -1,8 +1,15 @@
-import { AlertCircle, CheckCircle2, Inbox, Send } from "lucide-react";
+import { AlertCircle, CheckCircle2, Inbox, Send, Undo2 } from "lucide-react";
 import { Badge } from "@/components/ui";
 import type { BillingStatusBadgeProps } from "@/types/finance/financeTypes";
 
 export const BillingStatusBadge = ({ status }: BillingStatusBadgeProps) => {
+  if (status === "Perlu Revisi") {
+    return (
+      <Badge variant="danger" icon={Undo2}>
+        Perlu Revisi
+      </Badge>
+    );
+  }
   if (status === "Lunas") {
     return (
       <Badge variant="success" icon={CheckCircle2}>

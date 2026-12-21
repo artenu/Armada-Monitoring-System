@@ -9,6 +9,8 @@ import {
   isFenderMooringService,
   isRkbmService,
 } from "@/data/service-constants";
+import { RevisionNotice } from "@/components/shared/RevisionNotice";
+import { isInRevision } from "@/data/order-status";
 import { uploadFile } from "@/lib/file-storage";
 import {
   formatIndonesianDecimalValue,
@@ -39,6 +41,7 @@ const CompleteLoadingForm = ({
   onClose,
   onComplete,
 }: CompleteLoadingFormProps) => {
+  const isRevision = isInRevision(order);
   const isRkbm = isRkbmService(order.service);
   const isCustoms = isCustomsService(order.service);
   const isFenderMooring = isFenderMooringService(order.service);
@@ -347,7 +350,7 @@ const CompleteLoadingForm = ({
       isOpen={true}
       onClose={onClose}
       icon={CheckCircle2}
-      title={actionMeta.modalTitle}
+      title={isRevision ? "Selesaikan Revisi" : actionMeta.modalTitle}
       description={`Order: ${order.id} • ${order.vessel || order.bargeNomination || "-"} (${serviceLabel})`}
       maxWidth={showPairInputs ? "2xl" : "md"}>
       <form
@@ -355,12 +358,23 @@ const CompleteLoadingForm = ({
         onSubmit={(e) => void handleSubmit(e)}
         className="p-5 space-y-4">
         {/* Banner Info */}
+        <RevisionNotice order={order} />
         <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-xs text-emerald-900 flex items-start gap-2.5">
           <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
           <div className="leading-relaxed">
-            {actionMeta.bannerLead} akan mengunci status operasional dan
-            meneruskan order ke bagian{" "}
-            <strong>Finance (Siap Ditagihkan)</strong>.
+            {isRevision ? (
+              <>
+                Koreksi Final DSR di sini bila salah; dokumen dan tanggal lewat{" "}
+                <strong>Update Ops</strong>. Setelah disimpan, order kembali ke{" "}
+                <strong>Finance (Siap Ditagihkan)</strong>.
+              </>
+            ) : (
+              <>
+                {actionMeta.bannerLead} akan mengunci status operasional dan
+                meneruskan order ke bagian{" "}
+                <strong>Finance (Siap Ditagihkan)</strong>.
+              </>
+            )}
           </div>
         </div>
 
@@ -570,7 +584,9 @@ const CompleteLoadingForm = ({
               hasMissingDocs || isPairSubmitDisabled || isCompleteDateMissing
             }
             isLoading={isSubmitting}>
-            Selesai {actionMeta.submitLabel} & Lanjutkan ke Finance
+            {isRevision
+              ? "Kirim Kembali ke Finance"
+              : `Selesai ${actionMeta.submitLabel} & Lanjutkan ke Finance`}
           </Button>
         </div>
       </form>

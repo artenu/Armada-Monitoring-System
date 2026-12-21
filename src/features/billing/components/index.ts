@@ -5,3 +5,5 @@ export * from "./BillingFilterBar";
 export * from "./BillingTable";
 export * from "./InvoiceSummaryReportModal";
 export * from "./OrderDocumentsModal";
+export * from "./OrderHistoryModal";
+export * from "./ReturnOrderModal";
