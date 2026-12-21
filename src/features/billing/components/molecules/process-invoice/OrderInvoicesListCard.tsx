@@ -241,6 +241,11 @@ export const OrderInvoicesListCard = ({
                       {allOrdersNote} Semua order kembali ke Siap Ditagihkan.
                     </p>
                   )}
+                  <p className="text-[11px] text-red-700">
+                    Bila data ordernya yang salah, setelah invoice dibatalkan
+                    pakai tombol <strong>Kembalikan</strong> di tabel Job
+                    Finance.
+                  </p>
                   <Input
                     label="Alasan Pembatalan Invoice"
                     placeholder="Contoh: Salah nominal / revisi pihak tertagih"

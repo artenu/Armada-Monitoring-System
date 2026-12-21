@@ -8,7 +8,13 @@ import {
 } from "@/data/service-constants";
 import { uploadOrKeep } from "@/lib/file-storage";
 import { DEFAULT_OPERATIONAL_AGENT } from "@/features/operational/constants/operational-constants";
-import type { UseUpdateRkbmModalProps } from "@/types/Operational/operationalTypes";
+import { getPbmPnbpDocs } from "@/features/operational/constants/pbm-pnbp-docs";
+import type {
+  OperationalUpdatePayload,
+  PbmPnbpDocUrlKey,
+  PbmPnbpFiles,
+  UseUpdateRkbmModalProps,
+} from "@/types/Operational/operationalTypes";
 import {
   determineFenderMooringType,
   getMissingRequiredDocs,
@@ -204,6 +210,11 @@ export const useUpdateRkbmModal = ({
   // Dokumen PNBP RKBM (opsional)
   const [pnbpBarangFile, setPnbpBarangFile] = useState<File | null>(null);
   const [pnbpPbmFile, setPnbpPbmFile] = useState<File | null>(null);
+  // Dokumen PNBP PBM menurut pelabuhan (opsional)
+  const pbmPnbpDocs = getPbmPnbpDocs(order);
+  const [pbmPnbpFiles, setPbmPnbpFiles] = useState<PbmPnbpFiles>({});
+  const handlePbmPnbpFileChange = (key: PbmPnbpDocUrlKey, file: File | null) =>
+    setPbmPnbpFiles((prev) => ({ ...prev, [key]: file }));
 
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -340,7 +351,20 @@ export const useUpdateRkbmModal = ({
       | "boDoc",
       { name?: string; url?: string }
     >;
+    const pbmPnbpPayload: Partial<OperationalUpdatePayload> = {};
     try {
+      // Hanya dokumen pelabuhan order ini yang dikirim; dokumen lain di order tidak tersentuh
+      await Promise.all(
+        (pbmPnbpDocs?.docs ?? []).map(async ({ nameKey, urlKey }) => {
+          const doc = await uploadOrKeep(
+            pbmPnbpFiles[urlKey],
+            order[nameKey],
+            order[urlKey],
+          );
+          pbmPnbpPayload[nameKey] = doc.name;
+          pbmPnbpPayload[urlKey] = doc.url;
+        }),
+      );
       const [
         rkbmMuat,
         rkbmBongkar,
@@ -519,6 +543,9 @@ export const useUpdateRkbmModal = ({
         pnbpPbmDocName: docs.pnbpPbm.name,
         pnbpPbmDocUrl: docs.pnbpPbm.url,
 
+        // Dokumen PNBP PBM (opsional)
+        ...pbmPnbpPayload,
+
         // Checklist Dokumen Opsional RKBM
         skabFileName: docs.skabDoc.name,
         skabFileUrl: docs.skabDoc.url,
@@ -626,6 +653,9 @@ export const useUpdateRkbmModal = ({
     setPnbpBarangFile,
     pnbpPbmFile,
     setPnbpPbmFile,
+    pbmPnbpDocs,
+    pbmPnbpFiles,
+    handlePbmPnbpFileChange,
     handleSubmit,
     agentOptions,
     mooringReportFile,

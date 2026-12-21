@@ -10,6 +10,7 @@ import {
 } from "@/features/jobs/schema/order-schema";
 import { loadJobMasterOptions } from "@/data/job-data";
 import { getContractRateByCustomerAndService } from "@/data/pricing-data";
+import { isRevisionFor } from "@/data/order-status";
 import { isPbmService, isFenderMooringService } from "@/data/service-constants";
 import {
   buildEndUserSelectOptions,
@@ -31,6 +32,9 @@ import { useAutoPrivateJetty } from "./useAutoPrivateJetty";
 import { useEditJobDocs } from "./useEditJobDocs";
 import { useOrderPnbpQuote } from "./useOrderPnbpQuote";
 
+/** Role yang boleh memperbaiki order yang dikembalikan ke Sales (sama dengan backend) */
+const SALES_EDIT_ROLES = new Set(["sales", "sales_ops", "admin", "direktur"]);
+
 /** Hook utama pengelola halaman Edit & Detail Job Sales. */
 export const useEditJob = () => {
   const { id } = useParams<{ id: string }>();
@@ -41,11 +45,22 @@ export const useEditJob = () => {
   const backTo =
     fromState ?? (user?.role === "operasional" ? "/operational" : "/jobs");
 
-  const { getOrderById, fetchOrders, updateOrder, sendToOperational } =
-    useOrderStore();
+  const {
+    getOrderById,
+    fetchOrders,
+    updateOrder,
+    sendToOperational,
+    resubmitRevision,
+  } = useOrderStore();
 
   const order = id ? getOrderById(id) : undefined;
-  const isEditable = order?.status === "Draft Sales";
+  /** Dikembalikan Finance ke Sales: semua data bisa diubah kecuali layanan */
+  const isRevising = Boolean(
+    order &&
+    isRevisionFor(order, "Sales") &&
+    SALES_EDIT_ROLES.has(user?.role ?? ""),
+  );
+  const isEditable = order?.status === "Draft Sales" || isRevising;
 
   useEffect(() => {
     if (!order) {
@@ -102,7 +117,8 @@ export const useEditJob = () => {
           fleetPairs: order.fleetPairs,
           rkbmType: order.rkbmType || "Muat / Bongkar",
           kegiatanLokasi: order.kegiatanLokasi || "",
-          polJettyType: order.polJettyType || "Private",
+          // Sama dengan form buat order & server: tanpa pilihan = Public (PNBP berbayar)
+          polJettyType: order.polJettyType || "Public",
           rateType: order.rateType || "Contract",
           customsTransportMode: order.customsTransportMode || "Tongkang",
           includeCoo: order.includeCoo || false,
@@ -280,9 +296,9 @@ export const useEditJob = () => {
     setValue("endUser", "", { shouldDirty: true, shouldValidate: false });
   };
 
-  const handleFormSubmit = async (data: OrderFormData) => {
+  const saveOrder = async (data: OrderFormData): Promise<boolean> => {
     if (!order) {
-      return;
+      return false;
     }
 
     try {
@@ -341,7 +357,9 @@ export const useEditJob = () => {
         dropPoint: resolvedDropPoint,
         startDate: data.startDate,
         estimatedTonnage:
-          Number((data.estimatedTonnage || "").replace(/\./g, "")) || 0,
+          Number(
+            (data.estimatedTonnage || "").replace(/\./g, "").replace(",", "."),
+          ) || 0,
         fleetPairs: data.fleetPairs,
         chargeUnit: data.chargeUnit || order.chargeUnit || "/MT",
         customerPic: data.customerPic,
@@ -351,7 +369,7 @@ export const useEditJob = () => {
           ? undefined
           : ((autoMatchSubmit.isAutoPrivate
               ? "Private"
-              : data.polJettyType || "Private") as "Private" | "Public"),
+              : data.polJettyType || "Public") as "Private" | "Public"),
         rateType: (data.rateType as "Contract" | "Spot") || "Contract",
         contractNo:
           data.rateType === "Contract"
@@ -372,12 +390,58 @@ export const useEditJob = () => {
           "Gagal menyimpan perubahan order. Silakan coba lagi.",
         ),
       );
-      return;
+      return false;
     }
-
-    toast.success("Perubahan order berhasil disimpan!");
-    navigate("/jobs");
+    return true;
   };
+
+  const handleFormSubmit = async (data: OrderFormData) => {
+    if (await saveOrder(data)) {
+      toast.success("Perubahan order berhasil disimpan!");
+      navigate("/jobs");
+    }
+  };
+
+  /** Dikembalikan ke kedua tim: setelah Sales, order diteruskan ke Operasional */
+  const nextTeam = order?.revisionOpsReason ? "Operasional" : "Finance";
+
+  /** Simpan perbaikan lalu kirim order ke tim berikutnya */
+  const handleSubmitRevision = handleSubmit(
+    async (data) => {
+      if (!order) {
+        return;
+      }
+      const ok = await confirmDialog({
+        title: `Kirim ke ${nextTeam}?`,
+        message: `Perubahan order ${order.id} disimpan lalu order dikirim ke ${nextTeam}. Pastikan yang diminta Finance sudah diperbaiki: "${order.revisionReason ?? "-"}"`,
+        confirmLabel: "Simpan & Kirim",
+        cancelLabel: "Periksa Lagi",
+      });
+      if (!ok || !(await saveOrder(data))) {
+        return;
+      }
+      try {
+        const next = await resubmitRevision(order.id);
+        if (isRevisionFor(next, "Operasional")) {
+          toast.info(
+            `Order ${order.id} diteruskan ke Operasional: ${next.revisionReason ?? ""}`,
+          );
+        } else {
+          toast.success(`Order ${order.id} dikirim kembali ke Finance.`);
+        }
+        navigate("/jobs");
+      } catch (err) {
+        console.error("Gagal mengirim revisi:", err);
+        toast.error(
+          getErrorMessage(
+            err,
+            "Perubahan tersimpan, tetapi order gagal dikirim. Silakan coba lagi.",
+          ),
+        );
+      }
+    },
+    () => toast.error("Lengkapi dulu kolom yang wajib diisi."),
+  );
 
   const handleSendOps = async () => {
     if (!order) {
@@ -401,6 +465,9 @@ export const useEditJob = () => {
     id,
     order,
     isEditable,
+    isRevising,
+    nextTeam,
+    handleSubmitRevision,
     navigate,
     backTo,
     previewUrl: editDocs.previewUrl,

@@ -4,6 +4,7 @@ export * from "./KpiCard";
 export * from "./Modal";
 export * from "./Table";
 export * from "./DocumentViewer";
+export * from "./DocumentPreviewModal";
 export * from "./Card";
 export * from "./StatCard";
 export * from "./Spinner";

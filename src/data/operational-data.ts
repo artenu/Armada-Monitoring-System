@@ -5,6 +5,7 @@ export const OPERATIONAL_TAB_CONFIGS: OperationalTabConfig[] = [
   { id: "all", label: "Semua" },
   { id: "pending", label: "Belum Diproses" },
   { id: "loading", label: "Proses Ops" },
+  { id: "revision", label: "Perlu Revisi" },
   { id: "completed", label: "Selesai Ops" },
   { id: "cancelled", label: "Dibatalkan" },
 ];

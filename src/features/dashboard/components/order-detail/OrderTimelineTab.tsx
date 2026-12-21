@@ -148,7 +148,7 @@ export const OrderTimelineTab = ({
                 {item.note && (
                   <p
                     className={cn(
-                      "mt-1.5 rounded-lg px-2.5 py-1.5 text-xs",
+                      "mt-1.5 whitespace-pre-line break-words rounded-lg px-2.5 py-1.5 text-xs",
                       item.state === "next"
                         ? "text-slate-400"
                         : "border border-slate-200 bg-slate-50 text-slate-700",

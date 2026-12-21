@@ -17,6 +17,8 @@ import {
   RowNumberTH,
   RowNumberTD,
 } from "@/components/ui";
+import { RevisionNote } from "@/components/shared/RevisionNotice";
+import { isRevisionFor } from "@/data/order-status";
 import { isCustomsService } from "@/data/service-constants";
 import { resolveOrderFleetPairs } from "@/features/operational/utils/operational-utils";
 import type { JobTableProps, OrderItem } from "@/types";
@@ -203,7 +205,10 @@ export const JobTable = ({
                         Kirim ke Ops
                       </Button>
                     ) : (
-                      <StatusBadge status={order.status} />
+                      <>
+                        <StatusBadge status={order.status} />
+                        <RevisionNote order={order} />
+                      </>
                     )}
                   </TD>
 
@@ -227,6 +232,15 @@ export const JobTable = ({
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
                         </>
+                      ) : isRevisionFor(order, "Sales") ? (
+                        <Button
+                          size="sm"
+                          variant="primary"
+                          leftIcon={Pencil}
+                          onClick={() => onEdit(order.id)}
+                          title="Perbaiki data lalu kirim kembali ke Finance">
+                          Revisi
+                        </Button>
                       ) : (
                         <button
                           type="button"

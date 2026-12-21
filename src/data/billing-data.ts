@@ -29,4 +29,9 @@ export const BILLING_TAB_CONFIGS: BillingTabConfig[] = [
     label: "Lunas",
     activeClass: "bg-emerald-600 text-white",
   },
+  {
+    id: "revision",
+    label: "Perlu Revisi",
+    activeClass: "bg-red-600 text-white",
+  },
 ];

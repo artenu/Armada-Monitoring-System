@@ -16,11 +16,18 @@ import {
   BillingFilterBar,
   BillingTable,
   InvoiceSummaryReportModal,
+  OrderDocumentsModal,
+  OrderHistoryModal,
+  ReturnOrderModal,
 } from "@/features/billing/components";
 import { useState } from "react";
+import type { OrderItem } from "@/types";
 
 export const BillingPage = () => {
   const [isReportModalOpen, setIsReportModalOpen] = useState<boolean>(false);
+  const [returnOrder, setReturnOrder] = useState<OrderItem | null>(null);
+  const [historyOrder, setHistoryOrder] = useState<OrderItem | null>(null);
+  const [documentsOrder, setDocumentsOrder] = useState<OrderItem | null>(null);
 
   const {
     activeTab,
@@ -39,6 +46,7 @@ export const BillingPage = () => {
     handleProcessInvoice,
     handleMarkAsReceived,
     handleConfirmPayment,
+    handleReturnOrder,
     refreshOrders,
   } = useBilling();
 
@@ -117,6 +125,9 @@ export const BillingPage = () => {
         onSelectForInvoice={setSelectedForInvoice}
         onSelectForPrint={setSelectedForPrint}
         onSelectForPay={setSelectedForPay}
+        onViewDocuments={setDocumentsOrder}
+        onViewHistory={setHistoryOrder}
+        onReturnOrder={setReturnOrder}
         onMarkAsReceived={handleMarkAsReceived}
       />
 
@@ -170,6 +181,31 @@ export const BillingPage = () => {
         <InvoiceSummaryReportModal
           orders={billingOrders}
           onClose={() => setIsReportModalOpen(false)}
+        />
+      )}
+
+      {/* Modal 5: Dokumen yang diunggah Operasional (hanya baca) */}
+      {documentsOrder && (
+        <OrderDocumentsModal
+          order={documentsOrder}
+          onClose={() => setDocumentsOrder(null)}
+        />
+      )}
+
+      {/* Modal 6: Kembalikan order yang datanya salah ke Operasional / Sales */}
+      {returnOrder && (
+        <ReturnOrderModal
+          order={returnOrder}
+          onClose={() => setReturnOrder(null)}
+          onConfirm={handleReturnOrder}
+        />
+      )}
+
+      {/* Modal 7: Riwayat order (siapa, kapan, alasan) */}
+      {historyOrder && (
+        <OrderHistoryModal
+          order={historyOrder}
+          onClose={() => setHistoryOrder(null)}
         />
       )}
     </div>

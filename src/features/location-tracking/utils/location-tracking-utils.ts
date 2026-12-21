@@ -14,6 +14,7 @@ const FINISHED_TRACKING_STATUSES = new Set([
   "Terkirim",
   "Diterima",
   "Lunas",
+  "Perlu Revisi",
 ]);
 
 export interface PairTrackingHistoryGroup {

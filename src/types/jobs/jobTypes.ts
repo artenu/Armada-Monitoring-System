@@ -107,7 +107,22 @@ export type OrderStatus =
   | "Terkirim"
   | "Diterima"
   | "Lunas"
+  | "Perlu Revisi"
   | "Dibatalkan";
+
+/** Tim yang harus memperbaiki order yang dikembalikan Finance */
+export type RevisionTarget = "Operasional" | "Sales";
+
+/** Pilihan Finance. Kedua tim: Sales dulu, lalu otomatis ke Operasional */
+export type ReturnTarget = RevisionTarget | "Sales & Operasional";
+
+/** Body POST /billing/orders/:id/return */
+export interface ReturnOrderPayload {
+  target: ReturnTarget;
+  reason: string;
+  /** Wajib untuk "Sales & Operasional": bagian yang diperbaiki Operasional */
+  opsReason?: string;
+}
 
 export interface OrderItem
   extends SalesOrderFields, OperationalOrderFields, FinanceOrderFields {
@@ -124,6 +139,13 @@ export interface OrderItem
   cancelReason?: string;
   /** Status order sesaat sebelum dibatalkan */
   cancelledFromStatus?: OrderStatus;
+  /** Diisi server saat Finance mengembalikan order; null setelah revisi selesai */
+  revisionTarget?: RevisionTarget | null;
+  revisionReason?: string | null;
+  revisionRequestedBy?: string | null;
+  revisionRequestedAt?: string | null;
+  /** Menunggu Sales selesai, lalu menjadi revisionReason untuk Operasional */
+  revisionOpsReason?: string | null;
 }
 
 export interface JobStats {
@@ -134,7 +156,14 @@ export interface JobStats {
 }
 
 /** Tab kategori Job Sales (tahap sama dengan Dashboard) */
-export type JobTab = "all" | "draft" | "ops" | "billing" | "paid" | "cancelled";
+export type JobTab =
+  | "all"
+  | "draft"
+  | "revision"
+  | "ops"
+  | "billing"
+  | "paid"
+  | "cancelled";
 
 export interface JobTabConfig {
   id: JobTab;

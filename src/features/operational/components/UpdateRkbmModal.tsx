@@ -5,7 +5,9 @@ import { RkbmFleetSection } from "./RkbmFleetSection";
 import { RkbmScheduleSection } from "./RkbmSchedule";
 import { RkbmChecklistSection } from "./RkbmChecklistSection";
 import { RkbmPnbpDocsSection } from "./RkbmPnbpDocsSection";
+import { PbmPnbpDocsSection } from "./PbmPnbpDocsSection";
 import { OperationalFinanceTriggerSection } from "./OperationalFinanceTriggerSection";
+import { RevisionNotice } from "@/components/shared/RevisionNotice";
 import { isRkbmService } from "@/data/service-constants";
 import type { UpdateRkbmFormProps, UpdateRkbmModalProps } from "@/types";
 import { MasterItemModal } from "@/features/master/components";
@@ -27,6 +29,8 @@ const UpdateRkbmForm = ({ order, onClose, onSave }: UpdateRkbmFormProps) => {
           noValidate
           onSubmit={(e) => void form.handleSubmit(e)}
           className="p-5 space-y-5">
+          <RevisionNotice order={order} />
+
           {/* SEKSI 1: DATA PLOTTING ARMADA SALES (Read-Only) & KOORDINASI LAPANGAN */}
           <RkbmFleetSection
             order={order}
@@ -111,10 +115,22 @@ const UpdateRkbmForm = ({ order, onClose, onSave }: UpdateRkbmFormProps) => {
             />
           )}
 
-          {/* SEKSI 3/5: DOKUMEN KESIAPAN PENAGIHAN (FINANCE TRIGGER) */}
+          {/* SEKSI 3: DOKUMEN PNBP PBM - menurut pelabuhan (opsional, bukan trigger finance) */}
+          {form.pbmPnbpDocs && (
+            <PbmPnbpDocsSection
+              order={order}
+              sectionNumber={3}
+              portName={form.pbmPnbpDocs.portName}
+              docs={form.pbmPnbpDocs.docs}
+              files={form.pbmPnbpFiles}
+              onFileChange={form.handlePbmPnbpFileChange}
+            />
+          )}
+
+          {/* SEKSI 3/4/5: DOKUMEN KESIAPAN PENAGIHAN (FINANCE TRIGGER) */}
           <OperationalFinanceTriggerSection
             order={order}
-            sectionNumber={isRkbm ? 5 : 3}
+            sectionNumber={isRkbm ? 5 : form.pbmPnbpDocs ? 4 : 3}
             rkbmMuatFile={form.rkbmMuatFile}
             setRkbmMuatFile={form.setRkbmMuatFile}
             rkbmBongkarFile={form.rkbmBongkarFile}

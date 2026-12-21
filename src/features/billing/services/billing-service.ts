@@ -1,6 +1,6 @@
 import { apiClient } from "@/lib/api-client";
 import type { ApiResponse } from "@/types/api";
-import type { OrderItem } from "@/types";
+import type { OrderItem, ReturnOrderPayload } from "@/types";
 import type {
   CombinableOrdersResponse,
   CreateCombinedInvoicePayload,
@@ -54,6 +54,18 @@ export const billingService = {
   ): Promise<OrderItem> {
     const response = await apiClient.post<ApiResponse<OrderItem>>(
       `/billing/orders/${orderId}/payment`,
+      payload,
+    );
+    return response.data.data;
+  },
+
+  // 4b. Kembalikan order yang datanya salah ke Operasional / Sales (-> Perlu Revisi)
+  async returnOrder(
+    orderId: string,
+    payload: ReturnOrderPayload,
+  ): Promise<OrderItem> {
+    const response = await apiClient.post<ApiResponse<OrderItem>>(
+      `/billing/orders/${orderId}/return`,
       payload,
     );
     return response.data.data;

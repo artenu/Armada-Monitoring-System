@@ -3,7 +3,17 @@ import { Button, Badge } from "@/components/ui";
 import type { UseEditJobReturn } from "@/features/jobs/hooks/useEditJob";
 
 export const EditJobHeader = ({ state }: { state: UseEditJobReturn }) => {
-  const { order, isEditable, navigate, backTo, handleSendOps } = state;
+  const {
+    order,
+    isEditable,
+    isRevising,
+    nextTeam,
+    isSubmitting,
+    navigate,
+    backTo,
+    handleSendOps,
+    handleSubmitRevision,
+  } = state;
   if (!order) {return null;}
 
   return (
@@ -21,9 +31,11 @@ export const EditJobHeader = ({ state }: { state: UseEditJobReturn }) => {
         <div>
           <div className="flex items-center gap-2">
             <h1 className="text-base font-extrabold text-slate-900">
-              {isEditable
-                ? `Edit Order ${order.id}`
-                : `Detail Order ${order.id}`}
+              {isRevising
+                ? `Revisi Order ${order.id}`
+                : isEditable
+                  ? `Edit Order ${order.id}`
+                  : `Detail Order ${order.id}`}
             </h1>
             <Badge
               variant={order.status === "Operational" ? "info" : "neutral"}
@@ -41,22 +53,37 @@ export const EditJobHeader = ({ state }: { state: UseEditJobReturn }) => {
       <div className="flex items-center gap-2">
         {isEditable ? (
           <>
-            <Button
-              variant="secondary"
-              leftIcon={Send}
-              onClick={handleSendOps}
-              title="Kirim ke Tim Operasional">
-              Kirim ke Ops
-            </Button>
+            {!isRevising && (
+              <Button
+                variant="secondary"
+                leftIcon={Send}
+                onClick={handleSendOps}
+                title="Kirim ke Tim Operasional">
+                Kirim ke Ops
+              </Button>
+            )}
 
             <Button
               type="submit"
               form="edit-order-form"
-              variant="primary"
+              variant={isRevising ? "outline" : "primary"}
               leftIcon={Save}
+              disabled={isSubmitting}
               title="Simpan Perubahan Order">
               Simpan Perubahan
             </Button>
+
+            {isRevising && (
+              <Button
+                type="button"
+                variant="primary"
+                leftIcon={Send}
+                disabled={isSubmitting}
+                onClick={() => void handleSubmitRevision()}
+                title={`Simpan perbaikan dan kirim ke ${nextTeam}`}>
+                Simpan & Kirim ke {nextTeam}
+              </Button>
+            )}
           </>
         ) : (
           <div className="bg-blue-50/70 border border-blue-200/80 rounded-xl p-3 flex items-start gap-2.5">

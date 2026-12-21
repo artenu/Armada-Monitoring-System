@@ -8,6 +8,7 @@ export type OperationalTab =
   | "all"
   | "pending"
   | "loading"
+  | "revision"
   | "completed"
   | "cancelled";
 
@@ -96,6 +97,16 @@ export interface OperationalOrderFields {
   pnbpBarangDocUrl?: string;
   pnbpPbmDocName?: string;
   pnbpPbmDocUrl?: string;
+
+  // Dokumen PNBP - PBM (opsional; Muara Jawa: STS, Pengawasan, Alat; Muara Berau: Mother Vessel)
+  pnbpStsDocName?: string;
+  pnbpStsDocUrl?: string;
+  pnbpPengawasanDocName?: string;
+  pnbpPengawasanDocUrl?: string;
+  pnbpAlatDocName?: string;
+  pnbpAlatDocUrl?: string;
+  pnbpMotherVesselDocName?: string;
+  pnbpMotherVesselDocUrl?: string;
 
   // Berkas lama (opsional transisi)
   skabFileName?: string;
@@ -241,6 +252,16 @@ export interface OperationalUpdatePayload {
   pnbpPbmDocName?: string;
   pnbpPbmDocUrl?: string;
 
+  // Dokumen PNBP - PBM (opsional; Muara Jawa: STS, Pengawasan, Alat; Muara Berau: Mother Vessel)
+  pnbpStsDocName?: string;
+  pnbpStsDocUrl?: string;
+  pnbpPengawasanDocName?: string;
+  pnbpPengawasanDocUrl?: string;
+  pnbpAlatDocName?: string;
+  pnbpAlatDocUrl?: string;
+  pnbpMotherVesselDocName?: string;
+  pnbpMotherVesselDocUrl?: string;
+
   skabFileName?: string;
   skabFileUrl?: string;
   skbFileName?: string;
@@ -280,6 +301,8 @@ export interface OperationalStats {
   pending: number;
   loading: number;
   completed: number;
+  /** Dikembalikan Finance ke Operasional */
+  revision: number;
   cancelled: number;
 }
 export interface OperationalTabConfig {
@@ -458,6 +481,33 @@ export interface RkbmPnbpDocsSectionProps {
   setPnbpPbmFile: (f: File | null) => void;
 }
 
+export type PbmPnbpDocUrlKey =
+  | "pnbpStsDocUrl"
+  | "pnbpPengawasanDocUrl"
+  | "pnbpAlatDocUrl"
+  | "pnbpMotherVesselDocUrl";
+
+export interface PbmPnbpDocConfig {
+  label: string;
+  nameKey:
+    | "pnbpStsDocName"
+    | "pnbpPengawasanDocName"
+    | "pnbpAlatDocName"
+    | "pnbpMotherVesselDocName";
+  urlKey: PbmPnbpDocUrlKey;
+}
+
+export type PbmPnbpFiles = Partial<Record<PbmPnbpDocUrlKey, File | null>>;
+
+export interface PbmPnbpDocsSectionProps {
+  order: OrderItem;
+  sectionNumber: number;
+  portName: string;
+  docs: readonly PbmPnbpDocConfig[];
+  files: PbmPnbpFiles;
+  onFileChange: (key: PbmPnbpDocUrlKey, file: File | null) => void;
+}
+
 export type RkbmPhaseFilter = "all" | "in_progress" | "completed";
 
 export interface DeadlineInfo {
@@ -500,6 +550,8 @@ export interface OperationalTableStatusMeta {
   isFinished: boolean;
   /** Order dibatalkan: hanya tombol Lihat Detail yang tampil */
   isCancelled?: boolean;
+  /** Dikembalikan Finance ke Operasional: tombol Selesai menjadi "Selesaikan Revisi" */
+  isRevision?: boolean;
 }
 
 export interface RkbmTriggerMeta {

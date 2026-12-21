@@ -24,6 +24,7 @@ export const EditJobForm = ({ state }: { state: UseEditJobReturn }) => {
   const {
     order,
     isEditable,
+    isRevising,
     masterOptions,
     register,
     control,
@@ -128,7 +129,9 @@ export const EditJobForm = ({ state }: { state: UseEditJobReturn }) => {
       <div className="border-l-4 border-red-600 pl-3">
         <h3 className="text-sm font-bold text-slate-900">Rincian Data Order</h3>
         <p className="text-[11px] text-slate-500">
-          Sesuaikan informasi sebelum diteruskan ke operasional.
+          {isRevising
+              ? "Perbaiki yang diminta Finance. Layanan tidak bisa diubah: bila salah layanan, batalkan order lalu buat baru."
+              : "Sesuaikan informasi sebelum diteruskan ke operasional."}
         </p>
       </div>
 
@@ -217,7 +220,7 @@ export const EditJobForm = ({ state }: { state: UseEditJobReturn }) => {
           <Select
             label="Layanan Order"
             required
-            disabled={!isEditable}
+            disabled={!isEditable || isRevising}
             defaultValue={order?.service}
             error={errors.service?.message}
             {...register("service")}>

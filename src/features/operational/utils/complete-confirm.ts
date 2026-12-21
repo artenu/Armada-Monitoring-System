@@ -7,6 +7,7 @@ import {
   formatLongDate,
   formatMt,
 } from "@/features/jobs/utils/order-confirm-summary";
+import { isInRevision } from "@/data/order-status";
 import type {
   ConfirmDetail,
   ConfirmOptions,
@@ -172,8 +173,14 @@ export const buildCompleteConfirm = ({
   details.push({ label: "Dokumen wajib", value: "Lengkap" });
 
   return {
-    title: `Selesaikan ${actionTerm} & Teruskan ke Finance?`,
-    message: `Order ${order.id} akan ditandai selesai dan langsung masuk antrean penagihan Finance. Data di bawah ini menjadi dasar perhitungan tagihan, jadi pastikan semuanya sudah benar.`,
+    title: isInRevision(order)
+      ? "Kirim Kembali ke Finance?"
+      : `Selesaikan ${actionTerm} & Teruskan ke Finance?`,
+    message: `Order ${order.id} ${
+      isInRevision(order)
+        ? "selesai direvisi dan kembali"
+        : "akan ditandai selesai dan langsung"
+    } masuk antrean penagihan Finance. Data di bawah ini menjadi dasar perhitungan tagihan, jadi pastikan semuanya sudah benar.`,
     details,
     warnings,
     confirmLabel: "Data Sudah Benar, Selesaikan",

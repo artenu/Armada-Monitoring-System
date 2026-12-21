@@ -1,8 +1,7 @@
 import { useRef, useState } from "react";
-import { Download, ExternalLink, Eye, FileText, RefreshCw, Upload, X } from "lucide-react";
+import { Eye, RefreshCw, Upload, X } from "lucide-react";
 import { cn } from "@/utils/cn";
-import { Modal } from "@/components/ui/Modal";
-import { DocumentViewer } from "@/components/ui/DocumentViewer";
+import { DocumentPreviewModal } from "@/components/ui/DocumentPreviewModal";
 import type { FileUploadProps } from "@/types/components/forms/formsTypes";
 
 export const FileUpload = ({
@@ -148,37 +147,12 @@ export const FileUpload = ({
       )}
 
       {previewState && (
-        <Modal
-          isOpen={true}
-          onClose={handleClosePreview}
-          icon={FileText}
+        <DocumentPreviewModal
+          url={previewState.url}
+          fileName={previewState.name}
           title={previewTitle || label || "Pratinjau Dokumen"}
-          description={previewState.name}
-          maxWidth="4xl">
-          <div className="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-end gap-2">
-            <a
-              href={previewState.url}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold text-slate-700 bg-white hover:bg-slate-100 border border-slate-200 rounded-lg">
-              <ExternalLink className="w-3.5 h-3.5" />
-              Buka di Tab Baru
-            </a>
-            <a
-              href={previewState.url}
-              download={previewState.name}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold text-slate-700 bg-white hover:bg-slate-100 border border-slate-200 rounded-lg">
-              <Download className="w-3.5 h-3.5" />
-              Unduh
-            </a>
-          </div>
-          <DocumentViewer
-            url={previewState.url}
-            fileName={previewState.name}
-            title={`Pratinjau ${previewState.name}`}
-            heightClass="min-h-[480px] h-[540px]"
-          />
-        </Modal>
+          onClose={handleClosePreview}
+        />
       )}
     </div>
   );

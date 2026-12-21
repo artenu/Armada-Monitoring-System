@@ -201,7 +201,8 @@ export type BillingTab =
   | "pending_payment"
   | "sent"
   | "received"
-  | "paid";
+  | "paid"
+  | "revision";
 
 export interface FinanceOrderFields {
   invoices?: OrderInvoiceSummary[];
@@ -433,6 +434,7 @@ export interface BillingFilterBarProps {
     sentCount: number;
     receivedCount: number;
     paidCount: number;
+    revisionCount: number;
   };
 }
 
@@ -447,6 +449,9 @@ export interface BillingTableProps {
   onSelectForInvoice: (order: OrderItem) => void;
   onSelectForPrint: (order: OrderItem) => void;
   onSelectForPay: (order: OrderItem) => void;
+  onViewDocuments: (order: OrderItem) => void;
+  onViewHistory: (order: OrderItem) => void;
+  onReturnOrder: (order: OrderItem) => void;
   onMarkAsReceived: (orderId: string) => void;
 }
 
