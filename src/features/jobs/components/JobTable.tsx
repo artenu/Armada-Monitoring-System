@@ -1,5 +1,7 @@
 import { Ship, Pencil, Send, Eye, Trash2 } from "lucide-react";
 import {
+  ActionTD,
+  ActionTH,
   Button,
   ServiceBadge,
   StatusBadge,
@@ -9,7 +11,6 @@ import {
   THead,
   TBody,
   TR,
-  TH,
   TD,
   EmptyState,
   SortableTH,
@@ -87,7 +88,7 @@ export const JobTable = ({
             <SortableTH sortKey="status" controls={table}>
               Status
             </SortableTH>
-            <TH className="text-center">Aksi</TH>
+            <ActionTH>Aksi</ActionTH>
           </tr>
         </THead>
         <TBody>
@@ -213,7 +214,7 @@ export const JobTable = ({
                   </TD>
 
                   {/* Kolom Aksi */}
-                  <TD className="text-center">
+                  <ActionTD>
                     <div className="flex items-center justify-center gap-1">
                       {isDraft ? (
                         <>
@@ -251,7 +252,7 @@ export const JobTable = ({
                         </button>
                       )}
                     </div>
-                  </TD>
+                  </ActionTD>
                 </TR>
               );
             })

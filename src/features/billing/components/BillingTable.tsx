@@ -11,9 +11,11 @@ import {
   Clock,
   FolderOpen,
   Undo2,
-  History,
 } from "lucide-react";
 import {
+  ActionTD,
+  ActionTH,
+  ActionMenu,
   Button,
   Badge,
   ServiceBadge,
@@ -22,7 +24,6 @@ import {
   THead,
   TBody,
   TR,
-  TH,
   TD,
   EmptyState,
   SortableTH,
@@ -52,6 +53,27 @@ const BILLING_SORTERS = {
   status: (o) => o.status,
 } satisfies Record<string, (o: OrderItem) => SortValue>;
 
+type BillingAction = "invoice" | "received" | "pay" | "print" | "documents";
+
+/** Satu tombol utama sesuai tahap penagihan; aksi lain ada di menu "⋯" */
+const getPrimaryAction = (order: OrderItem): BillingAction => {
+  if (isInRevision(order)) {
+    return "documents";
+  }
+  if (!order.invoiceNo) {
+    return "invoice";
+  }
+  if (order.status === "Lunas") {
+    return "print";
+  }
+  return order.status === "Diterima" ? "pay" : "received";
+};
+
+/** Klik di tombol, link, atau menu dalam baris tidak ikut membuka riwayat */
+const isInteractive = (target: EventTarget) =>
+  target instanceof Element &&
+  Boolean(target.closest("a, button, [role=menu]"));
+
 export const BillingTable = ({
   orders,
   onSelectForInvoice,
@@ -70,14 +92,28 @@ export const BillingTable = ({
         <THead>
           <tr>
             <RowNumberTH />
-            <SortableTH sortKey="completed" controls={table}>Order ID &amp; Selesai</SortableTH>
-            <SortableTH sortKey="customer" controls={table}>Customer</SortableTH>
-            <SortableTH sortKey="armada" controls={table}>Kapal &amp; Tongkang</SortableTH>
-            <SortableTH sortKey="tonnage" controls={table}>Final DSR (MT)</SortableTH>
-            <SortableTH sortKey="invoiceNo" controls={table}>No. Invoice &amp; Berkas</SortableTH>
-            <SortableTH sortKey="total" controls={table}>Total Tagihan</SortableTH>
-            <SortableTH sortKey="status" controls={table}>Status &amp; Riwayat Invoice</SortableTH>
-            <TH className="text-center">Aksi Tagihan</TH>
+            <SortableTH sortKey="completed" controls={table}>
+              Order ID &amp; Selesai
+            </SortableTH>
+            <SortableTH sortKey="customer" controls={table}>
+              Customer
+            </SortableTH>
+            <SortableTH sortKey="armada" controls={table}>
+              Kapal &amp; Tongkang
+            </SortableTH>
+            <SortableTH sortKey="tonnage" controls={table}>
+              Final DSR (MT)
+            </SortableTH>
+            <SortableTH sortKey="invoiceNo" controls={table}>
+              No. Invoice &amp; Berkas
+            </SortableTH>
+            <SortableTH sortKey="total" controls={table}>
+              Total Tagihan
+            </SortableTH>
+            <SortableTH sortKey="status" controls={table}>
+              Status &amp; Riwayat Invoice
+            </SortableTH>
+            <ActionTH>Aksi Tagihan</ActionTH>
           </tr>
         </THead>
         <TBody>
@@ -92,12 +128,32 @@ export const BillingTable = ({
               const hasInvoice = Boolean(order.invoiceNo);
               const isReturned = isInRevision(order);
               const isPaid = order.status === "Lunas";
+              const primaryAction = getPrimaryAction(order);
               const isSent =
                 order.status === "Terkirim" ||
                 order.status === "Menunggu Pembayaran";
 
               return (
-                <TR key={order.id}>
+                <TR
+                  key={order.id}
+                  tabIndex={0}
+                  aria-label={`Lihat riwayat order ${order.id}`}
+                  title="Klik untuk melihat riwayat order"
+                  onClick={(e) => {
+                    if (!isInteractive(e.target)) {
+                      onViewHistory(order);
+                    }
+                  }}
+                  onKeyDown={(e) => {
+                    if (
+                      e.target === e.currentTarget &&
+                      (e.key === "Enter" || e.key === " ")
+                    ) {
+                      e.preventDefault();
+                      onViewHistory(order);
+                    }
+                  }}
+                  className="cursor-pointer hover:bg-red-50/50 hover:shadow-[inset_3px_0_0_0_#dc2626] focus-visible:outline-none focus-visible:bg-red-50/50 focus-visible:shadow-[inset_3px_0_0_0_#dc2626]">
                   <RowNumberTD value={table.startIndex + index + 1} />
                   <TD>
                     <span className="font-mono font-bold text-slate-900 block">
@@ -147,7 +203,8 @@ export const BillingTable = ({
                       </span>
                     ) : (
                       <span className="text-slate-400 italic">
-                        Est: {order.estimatedTonnage?.toLocaleString("id-ID")} MT
+                        Est: {order.estimatedTonnage?.toLocaleString("id-ID")}{" "}
+                        MT
                       </span>
                     )}
                   </TD>
@@ -181,17 +238,19 @@ export const BillingTable = ({
                                 </span>
                               )}
                             </div>
-                            {inv.combined && inv.orderNos && inv.orderNos.length > 1 && (
-                              <span
-                                className="inline-block px-1.5 py-px rounded-full bg-blue-50 border border-blue-200 text-[9.5px] font-bold text-blue-700 font-sans"
-                                title={`Invoice gabungan: ${inv.orderNos.join(", ")}${
-                                  inv.grandTotal
-                                    ? ` • total invoice ${formatRupiah(inv.grandTotal)}`
-                                    : ""
-                                }`}>
-                                Gabungan · {inv.orderNos.length} order
-                              </span>
-                            )}
+                            {inv.combined &&
+                              inv.orderNos &&
+                              inv.orderNos.length > 1 && (
+                                <span
+                                  className="inline-block px-1.5 py-px rounded-full bg-blue-50 border border-blue-200 text-[9.5px] font-bold text-blue-700 font-sans"
+                                  title={`Invoice gabungan: ${inv.orderNos.join(", ")}${
+                                    inv.grandTotal
+                                      ? ` • total invoice ${formatRupiah(inv.grandTotal)}`
+                                      : ""
+                                  }`}>
+                                  Gabungan · {inv.orderNos.length} order
+                                </span>
+                              )}
                           </div>
                         ))}
                         {order.dueDate && (
@@ -288,56 +347,19 @@ export const BillingTable = ({
                     </div>
                   </TD>
 
-                  <TD className="text-center">
-                    <div className="mx-auto flex w-60 flex-wrap items-center justify-center gap-1.5">
-                      {!isReturned && (
+                  <ActionTD className="group-hover/row:bg-[color-mix(in_srgb,var(--color-red-50)_50%,white)]">
+                    <div className="flex items-center justify-center gap-1">
+                      {primaryAction === "invoice" && (
                         <Button
                           size="sm"
-                          variant={hasInvoice ? "secondary" : "primary"}
-                          leftIcon={hasInvoice ? Pencil : Upload}
+                          variant="primary"
+                          leftIcon={Upload}
                           onClick={() => onSelectForInvoice(order)}
-                          title={
-                            hasInvoice
-                              ? "Kelola Invoice & Terbitkan Multi-Pihak"
-                              : "Buat & Upload Dokumen Invoice"
-                          }>
-                          {hasInvoice ? "Kelola / + Invoice" : "Upload Invoice"}
+                          title="Buat & Upload Dokumen Invoice">
+                          Upload Invoice
                         </Button>
                       )}
-
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        leftIcon={FolderOpen}
-                        onClick={() => onViewDocuments(order)}
-                        title="Lihat dokumen yang diunggah Operasional">
-                        Dokumen
-                      </Button>
-
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        leftIcon={History}
-                        onClick={() => onViewHistory(order)}
-                        title="Lihat siapa melakukan apa dan kapan, termasuk pengembalian order">
-                        Riwayat
-                      </Button>
-
-                      {order.status === "Siap Ditagihkan" && !hasInvoice && (
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          leftIcon={Undo2}
-                          onClick={() => onReturnOrder(order)}
-                          title="Data salah? Kembalikan ke Operasional atau Sales untuk diperbaiki">
-                          Kembalikan
-                        </Button>
-                      )}
-
-                      {isSent && (
+                      {primaryAction === "received" && (
                         <Button
                           size="sm"
                           variant="primary"
@@ -347,8 +369,7 @@ export const BillingTable = ({
                           Diterima
                         </Button>
                       )}
-
-                      {hasInvoice && !isPaid && (
+                      {primaryAction === "pay" && (
                         <Button
                           size="sm"
                           variant="success"
@@ -358,20 +379,80 @@ export const BillingTable = ({
                           Lunas
                         </Button>
                       )}
-
-                      {hasInvoice && (
+                      {primaryAction === "print" && (
                         <Button
-                          type="button"
-                          variant="outline"
                           size="sm"
+                          variant="outline"
                           leftIcon={Printer}
                           onClick={() => onSelectForPrint(order)}
-                          className="p-1.5 bg-slate-100 hover:bg-slate-200 border-transparent"
-                          title="Cetak Faktur Tagihan"
-                        />
+                          title="Cetak Faktur Tagihan">
+                          Cetak
+                        </Button>
                       )}
+                      {primaryAction === "documents" && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          leftIcon={FolderOpen}
+                          onClick={() => onViewDocuments(order)}
+                          title="Lihat dokumen yang diunggah Operasional">
+                          Dokumen
+                        </Button>
+                      )}
+
+                      <ActionMenu
+                        label={`Aksi lain untuk ${order.id}`}
+                        items={[
+                          {
+                            key: "invoice",
+                            label: "Kelola / + Invoice",
+                            icon: Pencil,
+                            hidden: isReturned || !hasInvoice,
+                            onSelect: () => onSelectForInvoice(order),
+                          },
+                          {
+                            key: "received",
+                            label: "Tandai Diterima",
+                            icon: Check,
+                            hidden: !isSent || primaryAction === "received",
+                            onSelect: () => onMarkAsReceived(order.id),
+                          },
+                          {
+                            key: "pay",
+                            label: "Tandai Lunas",
+                            icon: CheckCircle2,
+                            hidden:
+                              !hasInvoice || isPaid || primaryAction === "pay",
+                            onSelect: () => onSelectForPay(order),
+                          },
+                          {
+                            key: "documents",
+                            label: "Lihat Dokumen",
+                            icon: FolderOpen,
+                            hidden: primaryAction === "documents",
+                            onSelect: () => onViewDocuments(order),
+                          },
+                          {
+                            key: "print",
+                            label: "Cetak Faktur",
+                            icon: Printer,
+                            hidden: !hasInvoice || primaryAction === "print",
+                            onSelect: () => onSelectForPrint(order),
+                          },
+                          {
+                            key: "return",
+                            label: "Kembalikan untuk Revisi",
+                            icon: Undo2,
+                            danger: true,
+                            separated: true,
+                            hidden:
+                              order.status !== "Siap Ditagihkan" || hasInvoice,
+                            onSelect: () => onReturnOrder(order),
+                          },
+                        ]}
+                      />
                     </div>
-                  </TD>
+                  </ActionTD>
                 </TR>
               );
             })

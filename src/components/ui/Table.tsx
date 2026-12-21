@@ -1,8 +1,11 @@
-import type {
-  HTMLAttributes,
-  ThHTMLAttributes,
-  TdHTMLAttributes,
-  ReactNode,
+import {
+  useEffect,
+  useRef,
+  useState,
+  type HTMLAttributes,
+  type ReactNode,
+  type TdHTMLAttributes,
+  type ThHTMLAttributes,
 } from "react";
 import {
   ArrowDown,
@@ -19,6 +22,39 @@ import {
   type TableControls,
 } from "@/hooks/useTableControls";
 
+/** Padding kanan sel (px-4): sisa geser sekecil ini belum menutupi isi kolom */
+const CELL_PADDING = 16;
+
+/** true selama masih ada kolom yang tersembunyi di sisi kanan area scroll */
+const useHasHiddenRight = () => {
+  const ref = useRef<HTMLDivElement>(null);
+  const [hasHiddenRight, setHasHiddenRight] = useState(false);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) {
+      return;
+    }
+    const update = () =>
+      setHasHiddenRight(
+        el.scrollWidth - el.clientWidth - el.scrollLeft > CELL_PADDING,
+      );
+    // Ukuran berubah saat layar, sidebar, atau isi tabel berubah
+    const observer = new ResizeObserver(update);
+    observer.observe(el);
+    if (el.firstElementChild) {
+      observer.observe(el.firstElementChild);
+    }
+    el.addEventListener("scroll", update, { passive: true });
+    return () => {
+      observer.disconnect();
+      el.removeEventListener("scroll", update);
+    };
+  }, []);
+
+  return { ref, hasHiddenRight };
+};
+
 export const TableCard = ({
   children,
   className,
@@ -26,16 +62,24 @@ export const TableCard = ({
 }: HTMLAttributes<HTMLDivElement> & {
   /** Di luar area scroll horizontal, mis. <TablePagination /> */
   footer?: ReactNode;
-}) => (
-  <div
-    className={cn(
-      "bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs",
-      className,
-    )}>
-    <div className="overflow-x-auto">{children}</div>
-    {footer}
-  </div>
-);
+}) => {
+  const { ref, hasHiddenRight } = useHasHiddenRight();
+  return (
+    <div
+      className={cn(
+        "bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs",
+        className,
+      )}>
+      <div
+        ref={ref}
+        data-hidden-right={hasHiddenRight}
+        className="group/scroll overflow-x-auto">
+        {children}
+      </div>
+      {footer}
+    </div>
+  );
+};
 
 export const Table = ({
   children,
@@ -75,7 +119,7 @@ export const TR = ({
 }: HTMLAttributes<HTMLTableRowElement>) => (
   <tr
     className={cn(
-      "hover:bg-slate-50/60 transition-[background-color]",
+      "group/row hover:bg-slate-50/60 transition-[background-color]",
       className,
     )}
     {...props}>
@@ -265,6 +309,46 @@ export const TD = ({
   <td className={cn("py-3 px-4 whitespace-nowrap", className)} {...props}>
     {children}
   </td>
+);
+
+/**
+ * Kolom aksi menempel di kanan (mulai layar md) supaya tombol selalu terlihat saat tabel digeser.
+ * Garis kiri hanya tampil selama kolom ini menutupi kolom lain. Harus di dalam TableCard.
+ * Latar harus solid agar isi kolom di bawahnya tidak tembus.
+ */
+const STICKY_ACTION =
+  "text-center md:sticky md:right-0 md:z-1 before:pointer-events-none before:absolute before:inset-y-0 before:left-0 before:hidden before:w-px before:bg-slate-200 md:group-data-[hidden-right=true]/scroll:before:block";
+
+export const ActionTH = ({
+  children,
+  className,
+  ...props
+}: ThHTMLAttributes<HTMLTableCellElement>) => (
+  <TH
+    className={cn(
+      STICKY_ACTION,
+      "bg-[color-mix(in_srgb,var(--color-slate-50)_80%,white)]",
+      className,
+    )}
+    {...props}>
+    {children}
+  </TH>
+);
+
+export const ActionTD = ({
+  children,
+  className,
+  ...props
+}: TdHTMLAttributes<HTMLTableCellElement>) => (
+  <TD
+    className={cn(
+      STICKY_ACTION,
+      "bg-white transition-[background-color] group-hover/row:bg-[color-mix(in_srgb,var(--color-slate-50)_60%,white)]",
+      className,
+    )}
+    {...props}>
+    {children}
+  </TD>
 );
 
 /** Header kolom nomor urut (No.) */
