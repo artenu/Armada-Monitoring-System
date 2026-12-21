@@ -243,8 +243,8 @@ export const OrderInvoicesListCard = ({
                   )}
                   <p className="text-[11px] text-red-700">
                     Bila data ordernya yang salah, setelah invoice dibatalkan
-                    pakai tombol <strong>Kembalikan</strong> di tabel Job
-                    Finance.
+                    pilih <strong>Kembalikan untuk Revisi</strong> di menu ⋯ tabel
+                    Job Finance.
                   </p>
                   <Input
                     label="Alasan Pembatalan Invoice"
