@@ -1,6 +1,6 @@
 import { useState, useMemo, useEffect } from "react";
-import { useOrderStore } from "@/stores/order-store";
-import { toast } from "@/stores/toast-store";
+import { useOrderStore } from "@/types/stores/order-store";
+import { toast } from "@/types/stores/toast-store";
 import type {
   OrderItem,
   BillingTab,
@@ -46,8 +46,7 @@ export const useBilling = () => {
       if (paymentOption?.markAsPaid) {
         await confirmPayment(orderId, {
           paymentDate:
-            paymentOption.paymentDate ||
-            new Date().toISOString().split("T")[0],
+            paymentOption.paymentDate || new Date().toISOString().split("T")[0],
           paymentNotes: paymentOption.paymentNotes,
         });
         toast.success(
@@ -56,9 +55,7 @@ export const useBilling = () => {
       } else if (canPublishInvoice) {
         toast.success(`Invoice ${payload.invoiceNo} berhasil diterbitkan.`);
       } else {
-        toast.info(
-          `Invoice ${payload.invoiceNo} sudah terbit sebelumnya.`,
-        );
+        toast.info(`Invoice ${payload.invoiceNo} sudah terbit sebelumnya.`);
       }
       return true;
     } catch (err) {

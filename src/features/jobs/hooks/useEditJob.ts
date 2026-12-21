@@ -2,18 +2,15 @@ import { useEffect, useMemo, useRef } from "react";
 import { useParams, useNavigate, useLocation } from "react-router-dom";
 import { useForm, useWatch, type Resolver } from "react-hook-form";
 import { yupResolver } from "@hookform/resolvers/yup";
-import { useAuthStore } from "@/stores/auth-store";
-import { useOrderStore } from "@/stores/order-store";
+import { useAuthStore } from "@/types/stores/auth-store";
+import { useOrderStore } from "@/types/stores/order-store";
 import {
   orderSchema,
   type OrderFormData,
 } from "@/features/jobs/schema/order-schema";
 import { loadJobMasterOptions } from "@/data/job-data";
 import { getContractRateByCustomerAndService } from "@/data/pricing-data";
-import {
-  isPbmService,
-  isFenderMooringService,
-} from "@/data/service-constants";
+import { isPbmService, isFenderMooringService } from "@/data/service-constants";
 import {
   buildEndUserSelectOptions,
   findCustomerPic,
@@ -26,8 +23,8 @@ import {
 } from "@/features/jobs/utils/job-utils";
 import { getErrorMessage } from "@/utils/error";
 import { usePreloadMasterDataQuery } from "@/features/master/hooks/useMasterQueries";
-import { toast } from "@/stores/toast-store";
-import { confirmDialog } from "@/stores/confirm-store";
+import { toast } from "@/types/stores/toast-store";
+import { confirmDialog } from "@/types/stores/confirm-store";
 import { buildSendToOpsConfirm } from "../utils/order-confirm-summary";
 import { useOrderQuickMasterModal } from "./useOrderQuickMasterModal";
 import { useAutoPrivateJetty } from "./useAutoPrivateJetty";
@@ -136,7 +133,10 @@ export const useEditJob = () => {
     name: "customsTransportMode",
   });
   const selectedTugBoat = useWatch({ control, name: "tugBoat" });
-  const selectedBargeNomination = useWatch({ control, name: "bargeNomination" });
+  const selectedBargeNomination = useWatch({
+    control,
+    name: "bargeNomination",
+  });
 
   const { autoPrivateJettyMatch } = useAutoPrivateJetty({
     enabled: isEditable,
@@ -346,9 +346,12 @@ export const useEditJob = () => {
         chargeUnit: data.chargeUnit || order.chargeUnit || "/MT",
         customerPic: data.customerPic,
         notes: data.notes,
-        polJettyType: (autoMatchSubmit.isAutoPrivate
-          ? "Private"
-          : data.polJettyType || "Private") as "Private" | "Public",
+        // PBM tidak memakai tipe jetty (PNBP selalu berbayar, 21 Des 2026)
+        polJettyType: isPbmService(data.service)
+          ? undefined
+          : ((autoMatchSubmit.isAutoPrivate
+              ? "Private"
+              : data.polJettyType || "Private") as "Private" | "Public"),
         rateType: (data.rateType as "Contract" | "Spot") || "Contract",
         contractNo:
           data.rateType === "Contract"
@@ -390,9 +393,7 @@ export const useEditJob = () => {
       navigate("/jobs");
     } catch (err) {
       console.error("Gagal mengirim order:", err);
-      toast.error(
-        getErrorMessage(err, "Gagal mengirim order ke Operasional."),
-      );
+      toast.error(getErrorMessage(err, "Gagal mengirim order ke Operasional."));
     }
   };
 

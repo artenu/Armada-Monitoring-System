@@ -1,4 +1,5 @@
 import type { ProcessInvoiceSummaryBannerProps } from "@/types/finance/financeTypes";
+import { isPbmService } from "@/data/service-constants";
 
 export const ProcessInvoiceSummaryBanner = ({
   order,
@@ -46,7 +47,10 @@ export const ProcessInvoiceSummaryBanner = ({
           Lokasi / Pelabuhan:
         </span>
         <span className="font-semibold text-slate-800">
-          {order.pol || "Muara Berau"} ({order.polJettyType || "Private"})
+          {order.pol || "Muara Berau"}
+          {!isPbmService(order.service) && order.polJettyType
+            ? ` (${order.polJettyType})`
+            : ""}
         </span>
       </div>
     </div>

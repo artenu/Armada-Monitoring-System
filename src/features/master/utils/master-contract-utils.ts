@@ -57,6 +57,7 @@ export const createEmptyPnbpForm = (
         barangEksporPerTon: rate.barangEksporPerTon,
         barangDomestikPerTon: rate.barangDomestikPerTon,
         pbmPerTon: rate.pbmPerTon,
+        rkbmPbmPerTon: rate.rkbmPbmPerTon ?? undefined,
         alatBeratTiers: rate.alatBeratTiers ?? [],
         alatBeratPercent: rate.alatBeratPercent ?? 20,
         skRef: rate.skRef || "",

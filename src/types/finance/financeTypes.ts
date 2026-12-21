@@ -37,7 +37,10 @@ export interface PnbpQuoteRequest {
 
 // 3 Status Proses Siklus Finance sesuai MOM
 export type BillingStatus =
-  "Siap Ditagihkan" | "Terkirim" | "Diterima" | "Lunas";
+  | "Siap Ditagihkan"
+  | "Terkirim"
+  | "Diterima"
+  | "Lunas";
 
 export type InvoiceStatus = "Terkirim" | "Diterima" | "Lunas" | "Batal";
 
@@ -193,7 +196,12 @@ export interface InvoiceNumberCheckResult {
 }
 
 export type BillingTab =
-  "all" | "ready_to_bill" | "pending_payment" | "sent" | "received" | "paid";
+  | "all"
+  | "ready_to_bill"
+  | "pending_payment"
+  | "sent"
+  | "received"
+  | "paid";
 
 export interface FinanceOrderFields {
   invoices?: OrderInvoiceSummary[];

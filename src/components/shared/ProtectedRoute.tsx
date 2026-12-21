@@ -1,5 +1,5 @@
 import { Navigate, useNavigate } from "react-router-dom";
-import { useAuthStore, type User } from "@/stores/auth-store";
+import { useAuthStore, type User } from "@/types/stores/auth-store";
 import { ShieldAlert, ArrowLeft } from "lucide-react";
 
 interface ProtectedRouteProps {

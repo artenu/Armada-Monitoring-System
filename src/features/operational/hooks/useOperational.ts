@@ -1,6 +1,6 @@
 import { useState, useMemo, useEffect } from "react";
-import { useOrderStore } from "@/stores/order-store";
-import { toast } from "@/stores/toast-store";
+import { useOrderStore } from "@/types/stores/order-store";
+import { toast } from "@/types/stores/toast-store";
 import { ApiError } from "@/lib/api-client";
 import type {
   CancelOrderPayload,
@@ -18,8 +18,13 @@ import {
 } from "../utils/operational-utils";
 
 export const useOperational = () => {
-  const { orders, fetchOrders, saveOperational, completeOperation, cancelOrder } =
-    useOrderStore();
+  const {
+    orders,
+    fetchOrders,
+    saveOperational,
+    completeOperation,
+    cancelOrder,
+  } = useOrderStore();
 
   useEffect(() => {
     void fetchOrders();
@@ -84,7 +89,9 @@ export const useOperational = () => {
       await completeOperation(orderId, {
         completeDate,
         // RKBM boleh tanpa Final DSR: finalDsr undefined tidak dikirim
-        ...(fleetPairs && fleetPairs.length > 0 ? { fleetPairs } : { finalDsr }),
+        ...(fleetPairs && fleetPairs.length > 0
+          ? { fleetPairs }
+          : { finalDsr }),
         isBongkar: targetOrder?.rkbmType === "Bongkar",
       });
       toast.success(`Order ${orderId} selesai dan diteruskan ke Finance.`);

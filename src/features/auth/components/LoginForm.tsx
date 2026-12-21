@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import { loginSchema, type LoginFormData } from "../schema/login-schema";
 import { authService } from "../service/auth-service";
-import { useAuthStore } from "@/stores/auth-store";
+import { useAuthStore } from "@/types/stores/auth-store";
 import { ApiError } from "@/lib/api-client";
 import { masterService } from "@/features/master/services/master-service";
 

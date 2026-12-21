@@ -1,14 +1,7 @@
-import axios, {
-  type AxiosError,
-  type InternalAxiosRequestConfig,
-} from "axios";
-import type {
-  ApiFieldError,
-  ApiErrorResponse,
-  ApiResponse,
-} from "@/types/api";
-import { useAuthStore, type User } from "@/stores/auth-store";
-import { toast } from "@/stores/toast-store";
+import axios, { type AxiosError, type InternalAxiosRequestConfig } from "axios";
+import type { ApiFieldError, ApiErrorResponse, ApiResponse } from "@/types/api";
+import { useAuthStore, type User } from "@/types/stores/auth-store";
+import { toast } from "@/types/stores/toast-store";
 
 // Class kustom error penyeragam error API di seluruh frontend
 export class ApiError extends Error {
@@ -59,7 +52,11 @@ export const refreshSessionToken = async (): Promise<RefreshResponseData> => {
   refreshPromise = (async () => {
     try {
       let lastError: unknown;
-      for (let attempt = 0; attempt <= REFRESH_RETRY_DELAYS_MS.length; attempt++) {
+      for (
+        let attempt = 0;
+        attempt <= REFRESH_RETRY_DELAYS_MS.length;
+        attempt++
+      ) {
         try {
           const response =
             await apiClient.post<ApiResponse<RefreshResponseData>>(

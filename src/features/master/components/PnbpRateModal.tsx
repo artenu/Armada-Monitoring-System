@@ -129,14 +129,34 @@ export const PnbpRateModal = ({
             <Input
               type="number"
               step="any"
-              label="Jasa PBM (Rp / MT)"
-              placeholder="62.31"
-              helperText="Tarif PNBP Jasa PBM per MT (contoh: 62.31 dari 6.231 × 1%). Terpisah dari PNBP Jasa Alat Berat."
+              label="Jasa PBM — Layanan PBM (Rp / MT)"
+              placeholder="58.94"
+              helperText="Tarif PNBP Jasa PBM per MT untuk layanan PBM (contoh: 58.94 dari 5.894 × 1%). Terpisah dari PNBP Jasa Alat Berat."
               value={formData.pbmPerTon ?? ""}
               onChange={(e) =>
                 onFormChange({
                   ...formData,
                   pbmPerTon: e.target.value
+                    ? Number(e.target.value)
+                    : undefined,
+                })
+              }
+            />
+            <Input
+              type="number"
+              step="any"
+              label="Jasa PBM Muatan — Layanan RKBM (Rp / MT)"
+              placeholder={
+                formData.pbmPerTon !== undefined
+                  ? String(formData.pbmPerTon)
+                  : "62.31"
+              }
+              helperText="Tarif PNBP Jasa PBM Muatan untuk layanan RKBM (contoh: 62.31 dari 6.231 × 1%). Kosongkan bila sama dengan tarif layanan PBM."
+              value={formData.rkbmPbmPerTon ?? ""}
+              onChange={(e) =>
+                onFormChange({
+                  ...formData,
+                  rkbmPbmPerTon: e.target.value
                     ? Number(e.target.value)
                     : undefined,
                 })

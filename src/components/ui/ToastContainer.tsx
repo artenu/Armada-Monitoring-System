@@ -1,5 +1,5 @@
 import { CheckCircle2, AlertCircle, Info, X } from "lucide-react";
-import { useToastStore, type ToastVariant } from "@/stores/toast-store";
+import { useToastStore, type ToastVariant } from "@/types/stores/toast-store";
 
 const VARIANT_STYLES: Record<
   ToastVariant,

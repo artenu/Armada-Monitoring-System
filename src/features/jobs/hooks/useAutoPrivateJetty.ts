@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef } from "react";
 import type { UseFormSetValue } from "react-hook-form";
-import { isPbmService, isRkbmService } from "@/data/service-constants";
+import { isRkbmService } from "@/data/service-constants";
 import type { OrderFormData } from "@/features/jobs/schema/order-schema";
 import { getAutoPrivateJettyMatch } from "@/features/jobs/utils/create-order-modal-utils";
 import type { MasterItem } from "@/types/master/master-data";
@@ -57,8 +57,8 @@ export const useAutoPrivateJetty = ({
     if (!enabled) {
       return;
     }
-    const hasJettyField =
-      isPbmService(selectedService) || isRkbmService(selectedService);
+    // PBM tidak punya pilihan jetty lagi: PNBP PBM selalu berbayar (21 Des 2026)
+    const hasJettyField = isRkbmService(selectedService);
     if (!hasJettyField) {
       return;
     }

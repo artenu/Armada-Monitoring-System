@@ -6,9 +6,9 @@ import {
   User as UserIcon,
 } from "lucide-react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { useAuthStore } from "@/stores/auth-store";
+import { useAuthStore } from "@/types/stores/auth-store";
 import { authService } from "@/features/auth/service/auth-service";
-import { useUiStore } from "@/stores/ui-store";
+import { useUiStore } from "@/types/stores/ui-store";
 
 export const Navbar = () => {
   const location = useLocation();
@@ -18,13 +18,27 @@ export const Navbar = () => {
 
   // Otomatis tentukan label judul breadcrumb dari rute aktif
   const getPageTitle = (pathname: string) => {
-    if (pathname.includes("jobs")) {return "Job Sales";}
-    if (pathname.includes("operational")) {return "Job Operational";}
-    if (pathname.includes("billing")) {return "Job Finance";}
-    if (pathname.includes("documents")) {return "Checklist Dokumen";}
-    if (pathname.includes("users")) {return "User Management";}
-    if (pathname.includes("tracking-lokasi")) {return "Tracking Lokasi";}
-    if (pathname.includes("analytics")) {return "Analitik";}
+    if (pathname.includes("jobs")) {
+      return "Job Sales";
+    }
+    if (pathname.includes("operational")) {
+      return "Job Operational";
+    }
+    if (pathname.includes("billing")) {
+      return "Job Finance";
+    }
+    if (pathname.includes("documents")) {
+      return "Checklist Dokumen";
+    }
+    if (pathname.includes("users")) {
+      return "User Management";
+    }
+    if (pathname.includes("tracking-lokasi")) {
+      return "Tracking Lokasi";
+    }
+    if (pathname.includes("analytics")) {
+      return "Analitik";
+    }
     return "Dashboard";
   };
 

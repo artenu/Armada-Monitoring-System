@@ -55,16 +55,6 @@ export const EditJobServiceDetailSection = ({
             />
           )}
         </div>
-        <JettyTypeField
-          register={register}
-          selectedPolJettyType={selectedPolJettyType}
-          autoPrivateJettyMatch={autoPrivateJettyMatch}
-          disabled={!isEditable}
-          colorScheme="emerald"
-          privateDesc="PNBP Otomatis Gratis (Rp 0)"
-          publicDesc="PNBP Berbayar (Sesuai Lokasi Pelabuhan)"
-          publicDescClass="text-slate-600 font-medium"
-        />
         <PnbpEstimateCard
           quote={pnbpPreview}
           isLoading={pnbpLoading}

@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import { AlertTriangle, ExternalLink, Loader2 } from "lucide-react";
 import { Badge } from "@/components/ui";
-import { useAuthStore } from "@/stores/auth-store";
+import { useAuthStore } from "@/types/stores/auth-store";
 import type { PnbpQuoteResponse } from "@/types/finance/financeTypes";
 
 interface PnbpEstimateCardProps {
@@ -85,8 +85,7 @@ export const PnbpEstimateCard = ({
           {canManageMasterPnbp && (
             <Link
               to="/master-data/pnbp"
-              className="inline-flex items-center gap-1 font-bold text-amber-900 underline hover:text-amber-950 shrink-0"
-            >
+              className="inline-flex items-center gap-1 font-bold text-amber-900 underline hover:text-amber-950 shrink-0">
               <span>Kelola Master PNBP</span>
               <ExternalLink className="w-3 h-3" />
             </Link>

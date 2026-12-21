@@ -1,10 +1,4 @@
-import {
-  useState,
-  useMemo,
-  useEffect,
-  useCallback,
-  useRef,
-} from "react";
+import { useState, useMemo, useEffect, useCallback, useRef } from "react";
 import {
   useForm,
   useWatch,
@@ -34,7 +28,7 @@ import {
   useCreateCombinedInvoiceMutation,
 } from "@/features/billing/hooks/useBillingQueries";
 import { useCombinedInvoice } from "@/features/billing/hooks/useCombinedInvoice";
-import { toast } from "@/stores/toast-store";
+import { toast } from "@/types/stores/toast-store";
 import { getErrorMessage } from "@/utils/error";
 import {
   getContractRateByCustomerAndService,
@@ -172,7 +166,7 @@ export const useProcessInvoiceModal = ({
   const pbmUsdRatePerTon =
     resolvedPbmTier?.currency === "USD"
       ? resolvedPbmTier.rate
-      : order.pbmUsdRatePerTon ?? (defaultUsdRate || 0.75);
+      : (order.pbmUsdRatePerTon ?? (defaultUsdRate || 0.75));
 
   // 3. Kalkulasi Otomatis di Belakang Layar (Tanpa Input Manual)
   // A. Tarif Satuan PBM (mendukung bertingkat Geared Intl/Domestik, Ekspor USD x Kurs Final & Lokal IDR/MT)
@@ -460,8 +454,7 @@ export const useProcessInvoiceModal = ({
   const grandTotal = totalJasaNetto + totalPnbp;
 
   // 4. Data Administrasi Invoice & Multi-Pihak
-  const entitySuffix: "GSB" | "ALI" =
-    isPbm || isFenderMooring ? "GSB" : "ALI";
+  const entitySuffix: "GSB" | "ALI" = isPbm || isFenderMooring ? "GSB" : "ALI";
   const customerInfo = useMemo(() => {
     const q = order.customer.trim().toLowerCase();
     return (readMasterStore().customer || []).find(
@@ -529,7 +522,12 @@ export const useProcessInvoiceModal = ({
       return null;
     }
     return { ...checkNoQuery.data, checking: false };
-  }, [invoiceNo, debouncedInvoiceNo, checkNoQuery.isFetching, checkNoQuery.data]);
+  }, [
+    invoiceNo,
+    debouncedInvoiceNo,
+    checkNoQuery.isFetching,
+    checkNoQuery.data,
+  ]);
 
   useEffect(() => {
     validationContextRef.current = {
@@ -553,7 +551,10 @@ export const useProcessInvoiceModal = ({
   );
 
   const handleInvoiceFileChange = (file: File | null) => {
-    setValue("invoiceFile", file, { shouldValidate: Boolean(file), shouldDirty: true });
+    setValue("invoiceFile", file, {
+      shouldValidate: Boolean(file),
+      shouldDirty: true,
+    });
     if (file) {
       setInvoiceDocName(file.name);
       return;
@@ -664,7 +665,9 @@ export const useProcessInvoiceModal = ({
           : "Masih ada data invoice yang belum valid.",
       );
 
-      const firstInvalid = orderedFields.find((f) => Boolean(formErrors[f.name]));
+      const firstInvalid = orderedFields.find((f) =>
+        Boolean(formErrors[f.name]),
+      );
       if (firstInvalid) {
         scrollAndFocusField(firstInvalid.name);
       }
@@ -679,7 +682,11 @@ export const useProcessInvoiceModal = ({
     }
 
     const trimmedNo = data.invoiceNo.trim();
-    if (invoiceNoCheck && !invoiceNoCheck.checking && !invoiceNoCheck.available) {
+    if (
+      invoiceNoCheck &&
+      !invoiceNoCheck.checking &&
+      !invoiceNoCheck.available
+    ) {
       const msg = invoiceNoCheck.message || "Nomor invoice sudah digunakan.";
       setError("invoiceNo", { type: "validate", message: msg });
       toast.error("Lengkapi dulu: Nomor Invoice");
@@ -721,7 +728,11 @@ export const useProcessInvoiceModal = ({
       data.paymentDate || new Date().toISOString().split("T")[0];
     const submitPaymentNotes = data.paymentNotes || "";
     const customsLineItems = isCustoms
-      ? buildCustomsInvoiceLineItems(customsCalc, Boolean(order.includeCoo), tonase)
+      ? buildCustomsInvoiceLineItems(
+          customsCalc,
+          Boolean(order.includeCoo),
+          tonase,
+        )
       : [];
     const createPayload: CreateOrderInvoicePayload = {
       invoiceNo: trimmedNo,

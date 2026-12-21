@@ -7,7 +7,10 @@ import {
   formatLongDate,
   formatMt,
 } from "@/features/jobs/utils/order-confirm-summary";
-import type { ConfirmDetail, ConfirmOptions } from "@/stores/confirm-store";
+import type {
+  ConfirmDetail,
+  ConfirmOptions,
+} from "@/types/stores/confirm-store";
 import type { OrderItem, BuildCompleteConfirmParams } from "@/types";
 
 /** Selisih Final DSR vs estimasi tonase yang dianggap perlu dicek ulang (±20%) */

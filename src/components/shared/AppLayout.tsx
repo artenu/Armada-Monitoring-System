@@ -1,7 +1,7 @@
 import { Outlet } from "react-router-dom";
 import { Sidebar } from "./Sidebar";
 import { Navbar } from "./Navbar";
-import { useUiStore } from "@/stores/ui-store";
+import { useUiStore } from "@/types/stores/ui-store";
 import clsx from "clsx";
 
 export const AppLayout = () => {

@@ -7,9 +7,9 @@ import {
   ChevronDown,
   Database,
 } from "lucide-react";
-import { useUiStore } from "@/stores/ui-store";
+import { useUiStore } from "@/types/stores/ui-store";
 import clsx from "clsx";
-import { useAuthStore } from "@/stores/auth-store";
+import { useAuthStore } from "@/types/stores/auth-store";
 import armadaLogo from "@/assets/logo/armadaLogo.png";
 import {
   navigationItems,

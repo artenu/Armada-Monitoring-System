@@ -3,8 +3,8 @@ import { AlertCircle, FileCheck2, Save } from "lucide-react";
 import { Button, Modal } from "@/components/ui";
 import { ApiError } from "@/lib/api-client";
 import { uploadFile } from "@/lib/file-storage";
-import { useOrderStore } from "@/stores/order-store";
-import { toast } from "@/stores/toast-store";
+import { useOrderStore } from "@/types/stores/order-store";
+import { toast } from "@/types/stores/toast-store";
 import type { FleetPairData, OrderItem } from "@/types";
 import type { UpdateDsrDocFleetPairPayload } from "@/types/Operational/operationalTypes";
 import { getErrorMessage } from "@/utils/error";
@@ -99,9 +99,7 @@ const UpdateDsrDocsForm = ({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const hasChanges = drafts.some(
-    (d) => Boolean(d.newFile) || d.markDeleted,
-  );
+  const hasChanges = drafts.some((d) => Boolean(d.newFile) || d.markDeleted);
 
   const handleSelectFile = (idx: number, file: File | null) => {
     setDrafts((prev) =>

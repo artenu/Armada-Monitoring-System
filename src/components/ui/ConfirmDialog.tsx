@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { AlertTriangle, HelpCircle } from "lucide-react";
 import { Modal } from "./Modal";
 import { Button } from "./Button";
-import { useConfirmStore } from "@/stores/confirm-store";
+import { useConfirmStore } from "@/types/stores/confirm-store";
 
 export const ConfirmDialog = () => {
   const { isOpen, options, resolve } = useConfirmStore();
