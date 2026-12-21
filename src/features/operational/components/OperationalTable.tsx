@@ -12,6 +12,8 @@ import {
 } from "lucide-react";
 import { useAuthStore } from "@/types/stores/auth-store";
 import {
+  ActionTD,
+  ActionTH,
   Button,
   Badge,
   ServiceBadge,
@@ -96,7 +98,7 @@ export const OperationalTable = ({
             <SortableTH sortKey="status" controls={table}>
               Status
             </SortableTH>
-            <TH className="text-center">Aksi Operasional</TH>
+            <ActionTH>Aksi Operasional</ActionTH>
           </tr>
         </THead>
         <TBody>
@@ -279,7 +281,7 @@ export const OperationalTable = ({
                   </TD>
 
                   {/* Aksi Operasional: 1 tombol utama sesuai tahap + menu ⋯ */}
-                  <TD className="text-center">
+                  <ActionTD>
                     <div className="flex items-center justify-center gap-1">
                       {primaryAction === "complete" && (
                         <Button
@@ -389,7 +391,7 @@ export const OperationalTable = ({
                         ]}
                       />
                     </div>
-                  </TD>
+                  </ActionTD>
                 </TR>
               );
             })

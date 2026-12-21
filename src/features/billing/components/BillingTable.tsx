@@ -13,6 +13,8 @@ import {
   Undo2,
 } from "lucide-react";
 import {
+  ActionTD,
+  ActionTH,
   ActionMenu,
   Button,
   Badge,
@@ -22,7 +24,6 @@ import {
   THead,
   TBody,
   TR,
-  TH,
   TD,
   EmptyState,
   SortableTH,
@@ -70,7 +71,8 @@ const getPrimaryAction = (order: OrderItem): BillingAction => {
 
 /** Klik di tombol, link, atau menu dalam baris tidak ikut membuka riwayat */
 const isInteractive = (target: EventTarget) =>
-  target instanceof Element && Boolean(target.closest("a, button, [role=menu]"));
+  target instanceof Element &&
+  Boolean(target.closest("a, button, [role=menu]"));
 
 export const BillingTable = ({
   orders,
@@ -90,16 +92,28 @@ export const BillingTable = ({
         <THead>
           <tr>
             <RowNumberTH />
-            <SortableTH sortKey="completed" controls={table}>Order ID &amp; Selesai</SortableTH>
-            <SortableTH sortKey="customer" controls={table}>Customer</SortableTH>
-            <SortableTH sortKey="armada" controls={table}>Kapal &amp; Tongkang</SortableTH>
-            <SortableTH sortKey="tonnage" controls={table}>Final DSR (MT)</SortableTH>
-            <SortableTH sortKey="invoiceNo" controls={table}>No. Invoice &amp; Berkas</SortableTH>
-            <SortableTH sortKey="total" controls={table}>Total Tagihan</SortableTH>
-            <SortableTH sortKey="status" controls={table}>Status &amp; Riwayat Invoice</SortableTH>
-            <TH className="sticky right-0 z-10 border-l border-slate-200 bg-slate-50 text-center">
-              Aksi Tagihan
-            </TH>
+            <SortableTH sortKey="completed" controls={table}>
+              Order ID &amp; Selesai
+            </SortableTH>
+            <SortableTH sortKey="customer" controls={table}>
+              Customer
+            </SortableTH>
+            <SortableTH sortKey="armada" controls={table}>
+              Kapal &amp; Tongkang
+            </SortableTH>
+            <SortableTH sortKey="tonnage" controls={table}>
+              Final DSR (MT)
+            </SortableTH>
+            <SortableTH sortKey="invoiceNo" controls={table}>
+              No. Invoice &amp; Berkas
+            </SortableTH>
+            <SortableTH sortKey="total" controls={table}>
+              Total Tagihan
+            </SortableTH>
+            <SortableTH sortKey="status" controls={table}>
+              Status &amp; Riwayat Invoice
+            </SortableTH>
+            <ActionTH>Aksi Tagihan</ActionTH>
           </tr>
         </THead>
         <TBody>
@@ -139,7 +153,7 @@ export const BillingTable = ({
                       onViewHistory(order);
                     }
                   }}
-                  className="group cursor-pointer hover:bg-red-50/50 hover:shadow-[inset_3px_0_0_0_#dc2626] focus-visible:outline-none focus-visible:bg-red-50/50 focus-visible:shadow-[inset_3px_0_0_0_#dc2626]">
+                  className="cursor-pointer hover:bg-red-50/50 hover:shadow-[inset_3px_0_0_0_#dc2626] focus-visible:outline-none focus-visible:bg-red-50/50 focus-visible:shadow-[inset_3px_0_0_0_#dc2626]">
                   <RowNumberTD value={table.startIndex + index + 1} />
                   <TD>
                     <span className="font-mono font-bold text-slate-900 block">
@@ -189,7 +203,8 @@ export const BillingTable = ({
                       </span>
                     ) : (
                       <span className="text-slate-400 italic">
-                        Est: {order.estimatedTonnage?.toLocaleString("id-ID")} MT
+                        Est: {order.estimatedTonnage?.toLocaleString("id-ID")}{" "}
+                        MT
                       </span>
                     )}
                   </TD>
@@ -223,17 +238,19 @@ export const BillingTable = ({
                                 </span>
                               )}
                             </div>
-                            {inv.combined && inv.orderNos && inv.orderNos.length > 1 && (
-                              <span
-                                className="inline-block px-1.5 py-px rounded-full bg-blue-50 border border-blue-200 text-[9.5px] font-bold text-blue-700 font-sans"
-                                title={`Invoice gabungan: ${inv.orderNos.join(", ")}${
-                                  inv.grandTotal
-                                    ? ` • total invoice ${formatRupiah(inv.grandTotal)}`
-                                    : ""
-                                }`}>
-                                Gabungan · {inv.orderNos.length} order
-                              </span>
-                            )}
+                            {inv.combined &&
+                              inv.orderNos &&
+                              inv.orderNos.length > 1 && (
+                                <span
+                                  className="inline-block px-1.5 py-px rounded-full bg-blue-50 border border-blue-200 text-[9.5px] font-bold text-blue-700 font-sans"
+                                  title={`Invoice gabungan: ${inv.orderNos.join(", ")}${
+                                    inv.grandTotal
+                                      ? ` • total invoice ${formatRupiah(inv.grandTotal)}`
+                                      : ""
+                                  }`}>
+                                  Gabungan · {inv.orderNos.length} order
+                                </span>
+                              )}
                           </div>
                         ))}
                         {order.dueDate && (
@@ -330,8 +347,7 @@ export const BillingTable = ({
                     </div>
                   </TD>
 
-                  {/* Menempel di kanan supaya aksi selalu terlihat saat tabel digeser */}
-                  <TD className="sticky right-0 border-l border-slate-200 bg-white text-center group-hover:bg-red-50">
+                  <ActionTD className="group-hover/row:bg-[color-mix(in_srgb,var(--color-red-50)_50%,white)]">
                     <div className="flex items-center justify-center gap-1">
                       {primaryAction === "invoice" && (
                         <Button
@@ -436,7 +452,7 @@ export const BillingTable = ({
                         ]}
                       />
                     </div>
-                  </TD>
+                  </ActionTD>
                 </TR>
               );
             })
