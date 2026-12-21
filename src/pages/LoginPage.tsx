@@ -1,7 +1,7 @@
 import { Navigate } from "react-router-dom";
 import { ShieldCheck, FileCheck2, Ship } from "lucide-react";
 import { LoginForm } from "@/features/auth/components/LoginForm";
-import { useAuthStore } from "@/stores/auth-store";
+import { useAuthStore } from "@/types/stores/auth-store";
 import armadaLogo from "@/assets/logo/armadaLogo.png";
 
 export const LoginPage = () => {

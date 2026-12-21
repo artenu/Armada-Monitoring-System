@@ -37,7 +37,10 @@ export interface PnbpQuoteRequest {
 
 // 3 Status Proses Siklus Finance sesuai MOM
 export type BillingStatus =
-  "Siap Ditagihkan" | "Terkirim" | "Diterima" | "Lunas";
+  | "Siap Ditagihkan"
+  | "Terkirim"
+  | "Diterima"
+  | "Lunas";
 
 export type InvoiceStatus = "Terkirim" | "Diterima" | "Lunas" | "Batal";
 
@@ -73,6 +76,8 @@ export interface CombinableOrder {
   vessel: string | null;
   service: string;
   rkbmType: string | null;
+  /** Tanggal Pekerjaan (YYYY-MM-DD); invoice gabungan hanya untuk tanggal yang sama */
+  startDate: string | null;
   /** Deskripsi baris invoice, mis. "Jasa Pengurusan RKBM Muat TB A / BG B (JOB-...)" */
   description: string;
   tonnage: number;
@@ -191,7 +196,12 @@ export interface InvoiceNumberCheckResult {
 }
 
 export type BillingTab =
-  "all" | "ready_to_bill" | "pending_payment" | "sent" | "received" | "paid";
+  | "all"
+  | "ready_to_bill"
+  | "pending_payment"
+  | "sent"
+  | "received"
+  | "paid";
 
 export interface FinanceOrderFields {
   invoices?: OrderInvoiceSummary[];

@@ -2,7 +2,7 @@ import { useEffect, useId, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Clock, ExternalLink, History, ShieldCheck, X } from "lucide-react";
 import { Button, ServiceBadge, StatusBadge } from "@/components/ui";
-import { useAuthStore } from "@/stores/auth-store";
+import { useAuthStore } from "@/types/stores/auth-store";
 import { useOrderTimeline } from "@/features/dashboard/hooks/useOrderTimeline";
 import { formatDateTime } from "@/features/dashboard/utils/date-format";
 import {
@@ -74,11 +74,10 @@ const OrderDetailDialog = ({
     }
   };
 
-  const tabs: Array<{ key: DetailTab; label: string; icon: typeof History }> =
-    [
-      { key: "timeline", label: "Timeline", icon: History },
-      { key: "status", label: "Status Terakhir", icon: ShieldCheck },
-    ];
+  const tabs: Array<{ key: DetailTab; label: string; icon: typeof History }> = [
+    { key: "timeline", label: "Timeline", icon: History },
+    { key: "status", label: "Status Terakhir", icon: ShieldCheck },
+  ];
 
   return (
     <div
@@ -194,5 +193,10 @@ export const OrderDetailModal = ({
   onClose,
 }: OrderDetailModalProps) =>
   order ? (
-    <OrderDetailDialog key={order.id} order={order} now={now} onClose={onClose} />
+    <OrderDetailDialog
+      key={order.id}
+      order={order}
+      now={now}
+      onClose={onClose}
+    />
   ) : null;

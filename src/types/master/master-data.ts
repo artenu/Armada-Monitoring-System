@@ -163,6 +163,7 @@ export interface PnbpPortRate {
   barangDomestikPerTon: number; // Rp/MT
   pengawasanPerTon?: number | null; // Lama (Pengawasan Rp/MT), tidak dipakai lagi; dikirim null saat simpan untuk membersihkan
   pbmPerTon?: number; // Rp/MT
+  rkbmPbmPerTon?: number | null; // RKBM: PNBP Jasa PBM Muatan Rp/MT; kosong = pakai pbmPerTon (21 Des 2026)
   alatBeratTiers?: AlatBeratTier[]; // PNBP Jasa Alat Berat (PBM) = harga sewa tier × alatBeratPercent; kosong = tanpa alat berat
   alatBeratPercent?: number; // default 20
   skRef?: string; // SK / Dasar Hukum Acuan
@@ -177,6 +178,7 @@ export interface PnbpPortRateFormData {
   barangEksporPerTon?: number;
   barangDomestikPerTon?: number;
   pbmPerTon?: number;
+  rkbmPbmPerTon?: number;
   alatBeratTiers: AlatBeratTierForm[];
   alatBeratPercent?: number;
   skRef?: string;

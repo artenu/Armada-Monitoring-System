@@ -10,7 +10,7 @@ import {
   findCustomerPic,
 } from "@/features/jobs/utils/create-order-modal-utils";
 import { usePreloadMasterDataQuery } from "@/features/master/hooks/useMasterQueries";
-import { toast } from "@/stores/toast-store";
+import { toast } from "@/types/stores/toast-store";
 import { useOrderQuickMasterModal } from "./useOrderQuickMasterModal";
 import { useCreateOrderFiles } from "./useCreateOrderFiles";
 import { useOrderContractSelection } from "./useOrderContractSelection";
@@ -66,7 +66,10 @@ export const useCreateOrderModal = ({
   const selectedKegiatanLokasi = useWatch({ control, name: "kegiatanLokasi" });
   const selectedVessel = useWatch({ control, name: "vessel" });
   const selectedTugBoat = useWatch({ control, name: "tugBoat" });
-  const selectedBargeNomination = useWatch({ control, name: "bargeNomination" });
+  const selectedBargeNomination = useWatch({
+    control,
+    name: "bargeNomination",
+  });
   const selectedPolJettyType = useWatch({ control, name: "polJettyType" });
   const selectedCustomsTransportMode = useWatch({
     control,

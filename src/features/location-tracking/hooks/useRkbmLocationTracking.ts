@@ -1,5 +1,5 @@
 import { useState, useMemo } from "react";
-import { useAuthStore } from "@/stores/auth-store";
+import { useAuthStore } from "@/types/stores/auth-store";
 import type { OrderItem } from "@/types";
 import type { RkbmPhaseFilter } from "@/types/Operational/operationalTypes";
 import {
@@ -32,10 +32,7 @@ export const useRkbmLocationTracking = (
   const [phaseFilter, setPhaseFilter] = useState<RkbmPhaseFilter>("all");
   const [locationFilter, setLocationFilter] = useState<string>("ALL");
 
-  const baseOrders = useMemo(
-    () => getBaseRkbmTrackingOrders(orders),
-    [orders],
-  );
+  const baseOrders = useMemo(() => getBaseRkbmTrackingOrders(orders), [orders]);
 
   const availableLocations = useMemo(
     () => extractUniqueTrackingLocations(baseOrders),

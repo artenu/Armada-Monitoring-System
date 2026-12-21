@@ -1,6 +1,7 @@
 import { Info, Layers, Lock } from "lucide-react";
 import { cn } from "@/utils/cn";
 import { formatRupiah } from "@/utils/formatters";
+import { formatDateIndo } from "@/utils/date";
 import type { CombinedInvoiceState } from "@/features/billing/hooks/useCombinedInvoice";
 
 const formatNumber = (value: number) => value.toLocaleString("id-ID");
@@ -79,8 +80,11 @@ export const CombinedOrderPicker = ({
     self?.rkbmType ? `RKBM ${self.rkbmType}` : "RKBM",
     customer,
     self?.vessel || "-",
+    self?.startDate ? `Tgl. Pekerjaan ${formatDateIndo(self.startDate)}` : null,
     "Siap Ditagihkan",
-  ].join(" • ");
+  ]
+    .filter(Boolean)
+    .join(" • ");
 
   return (
     <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
@@ -188,8 +192,8 @@ export const CombinedOrderPicker = ({
       <div className="flex items-start gap-1.5 px-3.5 py-2 bg-slate-50 border-t border-slate-100 text-[10.5px] text-slate-500">
         <Info className="w-3.5 h-3.5 mt-px shrink-0 text-slate-400" />
         <span>
-          Order dengan jenis RKBM, Mother Vessel, atau customer berbeda tidak
-          ditampilkan. Order tanpa tarif kontrak tampil abu-abu dan tidak bisa
+          Order dengan jenis RKBM, Mother Vessel, customer, atau Tanggal
+          Pekerjaan berbeda tidak ditampilkan. Order tanpa tarif kontrak tampil abu-abu dan tidak bisa
           dipilih.
         </span>
       </div>

@@ -32,8 +32,8 @@ import {
 import { uploadOrKeep } from "@/lib/file-storage";
 import { nextSequentialId } from "@/utils/id";
 import { getErrorMessage } from "@/utils/error";
-import { toast } from "@/stores/toast-store";
-import { confirmDialog } from "@/stores/confirm-store";
+import { toast } from "@/types/stores/toast-store";
+import { confirmDialog } from "@/types/stores/confirm-store";
 import {
   createEmptyContractForm,
   createEmptyMasterForm,
@@ -549,6 +549,8 @@ export const useMasterData = () => {
           // Tarif pengawasan per MT lama tidak dipakai lagi; null membersihkannya
           pengawasanPerTon: null,
           pbmPerTon: pnbpForm.pbmPerTon,
+          // null membersihkan isian lama -> RKBM kembali memakai tarif Jasa PBM
+          rkbmPbmPerTon: pnbpForm.rkbmPbmPerTon ?? null,
           alatBeratTiers,
           alatBeratPercent: pnbpForm.alatBeratPercent ?? 20,
           skRef: pnbpForm.skRef?.trim() || undefined,
@@ -568,6 +570,8 @@ export const useMasterData = () => {
           // Tarif pengawasan per MT lama tidak dipakai lagi; null membersihkannya
           pengawasanPerTon: null,
           pbmPerTon: pnbpForm.pbmPerTon,
+          // null membersihkan isian lama -> RKBM kembali memakai tarif Jasa PBM
+          rkbmPbmPerTon: pnbpForm.rkbmPbmPerTon ?? null,
           alatBeratTiers,
           alatBeratPercent: pnbpForm.alatBeratPercent ?? 20,
           skRef: pnbpForm.skRef?.trim() || undefined,

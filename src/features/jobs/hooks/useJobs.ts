@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo } from "react";
-import { useOrderStore } from "@/stores/order-store";
-import { toast } from "@/stores/toast-store";
-import { confirmDialog } from "@/stores/confirm-store";
+import { useOrderStore } from "@/types/stores/order-store";
+import { toast } from "@/types/stores/toast-store";
+import { confirmDialog } from "@/types/stores/confirm-store";
 import { getErrorMessage } from "@/utils/error";
 import type { OrderFormData } from "../schema/order-schema";
 import type { JobTab, CreateOrderModalFiles } from "@/types";

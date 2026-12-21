@@ -10,7 +10,7 @@ import {
   FileCheck2,
   XCircle,
 } from "lucide-react";
-import { useAuthStore } from "@/stores/auth-store";
+import { useAuthStore } from "@/types/stores/auth-store";
 import {
   Button,
   Badge,

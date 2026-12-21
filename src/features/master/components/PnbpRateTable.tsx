@@ -153,6 +153,17 @@ export const PnbpRateTable = ({
                         <span className="text-[10.5px] text-slate-500 block">
                           / MT
                         </span>
+                        {typeof rate.rkbmPbmPerTon === "number" &&
+                          rate.rkbmPbmPerTon !== rate.pbmPerTon && (
+                            <span className="text-[10.5px] text-amber-700 font-medium block">
+                              RKBM: Rp{" "}
+                              {rate.rkbmPbmPerTon.toLocaleString("id-ID", {
+                                minimumFractionDigits: 2,
+                                maximumFractionDigits: 2,
+                              })}{" "}
+                              / MT
+                            </span>
+                          )}
                       </>
                     ) : (
                       <span className="text-slate-400 text-xs">-</span>

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, useCallback } from "react";
-import { useOrderStore } from "@/stores/order-store";
+import { useOrderStore } from "@/types/stores/order-store";
 import type { DashboardMetrics } from "@/types/dashboard/dashboardTypes";
 import { computeDashboardMetrics } from "@/features/jobs/utils/job-utils";
 

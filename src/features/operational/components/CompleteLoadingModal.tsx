@@ -1,7 +1,7 @@
 import { useState, type SubmitEvent } from "react";
 import { CheckCircle2, Scale, AlertCircle } from "lucide-react";
 import { Modal, Button } from "@/components/ui";
-import { confirmDialog } from "@/stores/confirm-store";
+import { confirmDialog } from "@/types/stores/confirm-store";
 import { DateInput, Input } from "@/components/forms";
 import {
   getServiceDisplayLabel,

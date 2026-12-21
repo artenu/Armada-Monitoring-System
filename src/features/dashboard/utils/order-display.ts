@@ -4,7 +4,7 @@ import type {
   MonitoringPosition,
   MonitoringRouteStop,
 } from "@/types/dashboard/dashboardTypes";
-import { isCustomsService } from "@/data/service-constants";
+import { isCustomsService, isPbmService } from "@/data/service-constants";
 import { resolveOrderFleetPairs } from "@/features/operational/utils/operational-utils";
 import { dateSortValue } from "@/hooks/useTableControls";
 
@@ -60,6 +60,10 @@ export const getWorkLocation = (order: OrderItem): string | undefined =>
 export const getJettyInfo = (
   order: OrderItem,
 ): { label: string; isPrivate: boolean } | null => {
+  // PBM: tipe jetty tidak dipakai lagi, PNBP selalu berbayar (21 Des 2026)
+  if (isPbmService(order.service)) {
+    return null;
+  }
   if (order.polJettyType === "Private") {
     return { label: "Jetty Private · PNBP gratis", isPrivate: true };
   }

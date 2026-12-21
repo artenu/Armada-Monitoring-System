@@ -1,6 +1,6 @@
 import { ExternalLink, FileText } from "lucide-react";
 import { useFileUrl } from "@/lib/file-storage";
-import { toast } from "@/stores/toast-store";
+import { toast } from "@/types/stores/toast-store";
 import type { PnbpDocLinkProps } from "@/types/master/master-data";
 
 export const PnbpDocLink = ({ rate }: PnbpDocLinkProps) => {
@@ -25,8 +25,7 @@ export const PnbpDocLink = ({ rate }: PnbpDocLinkProps) => {
             );
           }
         }}
-        className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-blue-50 text-blue-700 hover:bg-blue-100 text-[10.5px] font-medium transition-colors border border-blue-200"
-      >
+        className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-blue-50 text-blue-700 hover:bg-blue-100 text-[10.5px] font-medium transition-colors border border-blue-200">
         <FileText className="w-3 h-3 text-blue-600 shrink-0" />
         <span className="truncate max-w-[150px]">{rate.docName}</span>
         {resolvedUrl && <ExternalLink className="w-2.5 h-2.5 shrink-0" />}

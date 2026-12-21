@@ -19,7 +19,7 @@ import {
   completionDateOf,
 } from "../utils/complete-confirm";
 import { useQuickAddMasterItemMutation } from "@/features/master/hooks/useMasterQueries";
-import { toast } from "@/stores/toast-store";
+import { toast } from "@/types/stores/toast-store";
 import type { MasterFormData } from "@/types/master/master-data";
 
 export const useUpdateRkbmModal = ({

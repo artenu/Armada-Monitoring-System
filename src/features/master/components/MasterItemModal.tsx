@@ -3,7 +3,7 @@ import { Input, Select, FileUpload } from "@/components/forms";
 import type { MasterItemModalProps } from "@/types/master/master-data";
 import { MASTER_STATUS_OPTIONS } from "@/features/master/constants/master-constants";
 import { uploadFile } from "@/lib/file-storage";
-import { toast } from "@/stores/toast-store";
+import { toast } from "@/types/stores/toast-store";
 import { getErrorMessage } from "@/utils/error";
 
 export const MasterItemModal = ({
@@ -33,8 +33,7 @@ export const MasterItemModal = ({
           ? `Edit ${currentConfig.label}`
           : `Tambah ${currentConfig.label}`
       }
-      maxWidth="md"
-    >
+      maxWidth="md">
       <form noValidate onSubmit={onSave} className="p-5 space-y-4">
         {saveError && (
           <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-xs font-medium text-red-700">
@@ -124,8 +123,7 @@ export const MasterItemModal = ({
                   docName: formData.npwpDocName,
                   docUrl: formData.npwpDocUrl || "/sample-sp.pdf",
                 })
-              }
-            >
+              }>
               Pratinjau NPWP dalam Modal
             </Button>
           </div>
@@ -169,8 +167,7 @@ export const MasterItemModal = ({
             variant="outline"
             type="button"
             disabled={isSaving}
-            onClick={onClose}
-          >
+            onClick={onClose}>
             Batal
           </Button>
           <Button variant="primary" type="submit" isLoading={isSaving}>

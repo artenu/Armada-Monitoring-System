@@ -5,7 +5,10 @@ import {
   SERVICE_SHORT_LABELS,
 } from "@/data/service-constants";
 import { resolveOrderFleetPairs } from "@/features/operational/utils/operational-utils";
-import type { ConfirmDetail, ConfirmOptions } from "@/stores/confirm-store";
+import type {
+  ConfirmDetail,
+  ConfirmOptions,
+} from "@/types/stores/confirm-store";
 import type { OrderItem } from "@/types";
 import { formatRupiah } from "@/utils/formatters";
 
@@ -163,7 +166,9 @@ export const buildSendToOpsConfirm = (order: OrderItem): ConfirmOptions => {
           const name = [filled(p.tugBoat), filled(p.barge)]
             .filter(Boolean)
             .join(" / ");
-          return positive(p.tonnage) ? `${name} — ${formatMt(p.tonnage)}` : name;
+          return positive(p.tonnage)
+            ? `${name} — ${formatMt(p.tonnage)}`
+            : name;
         })
         .join("\n"),
     });

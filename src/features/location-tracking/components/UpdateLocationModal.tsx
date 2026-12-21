@@ -5,8 +5,8 @@ import { Checkbox, Input, SearchableSelect } from "@/components/forms";
 import { getMasterLocationList } from "@/data/operational-data";
 import { masterService } from "@/features/master/services/master-service";
 import { ApiError } from "@/lib/api-client";
-import { useOrderStore } from "@/stores/order-store";
-import { toast } from "@/stores/toast-store";
+import { useOrderStore } from "@/types/stores/order-store";
+import { toast } from "@/types/stores/toast-store";
 import type { OrderItem } from "@/types";
 import type {
   FleetPositionDraftRow,
@@ -90,7 +90,9 @@ const UpdateLocationForm = ({
 
   const handleRowChange = (
     index: number,
-    patch: Partial<Pick<FleetPositionDraftRow, "position" | "positionUpdatedAt">>,
+    patch: Partial<
+      Pick<FleetPositionDraftRow, "position" | "positionUpdatedAt">
+    >,
   ) => {
     setPairRows((prev) =>
       prev.map((row, idx) => (idx === index ? { ...row, ...patch } : row)),
@@ -110,7 +112,9 @@ const UpdateLocationForm = ({
     let payload: UpdateOrderPositionPayload;
 
     if (hasMultiplePairs && !applyToAll) {
-      const hasAnyPosition = pairRows.some((row) => row.position.trim().length > 0);
+      const hasAnyPosition = pairRows.some(
+        (row) => row.position.trim().length > 0,
+      );
       if (!hasAnyPosition) {
         setErrorMessage("Isi minimal satu posisi pasangan armada.");
         return;

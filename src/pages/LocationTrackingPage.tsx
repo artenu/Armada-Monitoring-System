@@ -1,6 +1,6 @@
 import { useEffect, useState, useCallback } from "react";
 import { MapPin } from "lucide-react";
-import { useOrderStore } from "@/stores/order-store";
+import { useOrderStore } from "@/types/stores/order-store";
 import { RkbmLocationTrackingCard } from "@/features/location-tracking/components";
 
 export const LocationTrackingPage = () => {
@@ -39,9 +39,9 @@ export const LocationTrackingPage = () => {
           <span>Tracking Lokasi RKBM (Live)</span>
         </h1>
         <p className="text-xs sm:text-sm text-slate-500 mt-1">
-          Monitoring langsung perpindahan lokasi operasional, tujuan (POD Sales), dan
-          deadline (ETA POD Operasional) selama pengerjaan RKBM (otomatis refresh tiap
-          10 detik, termasuk order yang masih berjalan).
+          Monitoring langsung perpindahan lokasi operasional, tujuan (POD
+          Sales), dan deadline (ETA POD Operasional) selama pengerjaan RKBM
+          (otomatis refresh tiap 10 detik, termasuk order yang masih berjalan).
         </p>
       </div>
 

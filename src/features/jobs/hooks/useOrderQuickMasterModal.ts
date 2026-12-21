@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import type { UseFormSetValue } from "react-hook-form";
 import type { OrderFormData } from "@/features/jobs/schema/order-schema";
 import { useQuickAddMasterItemMutation } from "@/features/master/hooks/useMasterQueries";
-import { toast } from "@/stores/toast-store";
+import { toast } from "@/types/stores/toast-store";
 import type {
   MasterFormData,
   MasterResourceKey,

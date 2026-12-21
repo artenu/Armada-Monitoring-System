@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { Controller } from "react-hook-form";
-import { toast } from "@/stores/toast-store";
+import { toast } from "@/types/stores/toast-store";
 import { Input, Select, SearchableSelect, DateInput } from "@/components/forms";
 import { EditJobServiceDetailSection } from "@/features/jobs/components/molecules/edit-job/EditJobServiceDetailSection";
 import { EditJobRouteAndFleetSection } from "@/features/jobs/components/molecules/edit-job/EditJobRouteAndFleetSection";
@@ -162,12 +162,17 @@ export const EditJobForm = ({ state }: { state: UseEditJobReturn }) => {
               canAddNew={isEditable}
               addNewLabel="+ Tambah End User Baru"
               onAddNew={(val) => {
-                handleAddNewMaster("customer", val, "endUser", (createdName) => {
-                  setValue("endUser", createdName, {
-                    shouldDirty: true,
-                    shouldValidate: true,
-                  });
-                });
+                handleAddNewMaster(
+                  "customer",
+                  val,
+                  "endUser",
+                  (createdName) => {
+                    setValue("endUser", createdName, {
+                      shouldDirty: true,
+                      shouldValidate: true,
+                    });
+                  },
+                );
               }}
               error={errors.endUser?.message}
             />

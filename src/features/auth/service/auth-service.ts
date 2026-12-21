@@ -1,8 +1,8 @@
 import { apiClient, refreshSessionToken } from "@/lib/api-client";
 import type { ApiResponse } from "@/types/api";
-import { useAuthStore, type User } from "@/stores/auth-store";
-import { useOrderStore } from "@/stores/order-store";
-import { useUserStore } from "@/stores/user-store";
+import { useAuthStore, type User } from "@/types/stores/auth-store";
+import { useOrderStore } from "@/types/stores/order-store";
+import { useUserStore } from "@/types/stores/user-store";
 import type { LoginFormData } from "../schema/login-schema";
 import { clearMasterMemoryCache } from "@/data/master-storage";
 import { clearPricingMemoryCache } from "@/data/pricing-data";

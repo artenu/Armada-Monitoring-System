@@ -366,7 +366,8 @@ export const buildNewOrder = (
     pol: resolvedPol,
     pod: resolvedPod,
     dropPoint: resolvedDropPoint,
-    polJettyType: resolvedPolJettyType,
+    // PBM tidak memakai tipe jetty (PNBP selalu berbayar, 21 Des 2026)
+    polJettyType: isPbmService(data.service) ? undefined : resolvedPolJettyType,
     kegiatanLokasi: resolvedKegiatanLokasi,
     rateType: data.rateType as "Contract" | "Spot",
     customRatePerTon: isSpot

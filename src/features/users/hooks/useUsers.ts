@@ -6,8 +6,8 @@ import {
   useDeleteUserMutation,
   useToggleUserStatusMutation,
 } from "@/features/users/hooks/useUserQueries";
-import { toast } from "@/stores/toast-store";
-import { confirmDialog } from "@/stores/confirm-store";
+import { toast } from "@/types/stores/toast-store";
+import { confirmDialog } from "@/types/stores/confirm-store";
 import { getErrorMessage } from "@/utils/error";
 import type {
   ManagedUser,
@@ -45,7 +45,9 @@ export const useUsers = () => {
   // Filter Data Staf
   const filteredUsers = useMemo(() => {
     return users.filter((u) => {
-      if (activeTab === "nonaktif" && u.status !== "Nonaktif") {return false;}
+      if (activeTab === "nonaktif" && u.status !== "Nonaktif") {
+        return false;
+      }
       if (
         activeTab !== "all" &&
         activeTab !== "nonaktif" &&

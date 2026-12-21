@@ -2,7 +2,6 @@ import { DollarSign, Calculator } from "lucide-react";
 import { Select } from "@/components/forms";
 import { OrderSectionCard } from "@/features/jobs/components/atoms/OrderSectionCard";
 import { ContractSummaryBanner } from "@/features/jobs/components/atoms/ContractSummaryBanner";
-import { JettyTypeField } from "@/features/jobs/components/atoms/JettyTypeField";
 import { PnbpEstimateCard } from "@/features/jobs/components/molecules/service-details/PnbpEstimateCard";
 import { resolvePbmTieredRate } from "@/data/pricing-data";
 import {
@@ -15,11 +14,9 @@ export const PbmServiceDetailCard = ({
   register,
   errors,
   selectedRateType,
-  selectedPolJettyType,
   selectedActivity,
   tonnage,
   contractInfo,
-  autoPrivateJettyMatch,
   pnbpPreview,
   pnbpLoading,
   pnbpError,
@@ -64,16 +61,6 @@ export const PbmServiceDetailCard = ({
         <option value="Spot">Spot Rate (Input Tarif Khusus)</option>
       </Select>
     </div>
-
-    <JettyTypeField
-      register={register}
-      selectedPolJettyType={selectedPolJettyType}
-      autoPrivateJettyMatch={autoPrivateJettyMatch}
-      colorScheme="emerald"
-      privateDesc="PNBP Otomatis Gratis (Rp 0)"
-      publicDesc="PNBP Berbayar (Sesuai Lokasi Pelabuhan)"
-      publicDescClass="text-slate-600 font-medium"
-    />
 
     {selectedRateType === "Spot" ? (
       <div className="p-3 bg-amber-50/70 border border-amber-200 rounded-xl text-xs flex items-center gap-2 text-amber-900">
