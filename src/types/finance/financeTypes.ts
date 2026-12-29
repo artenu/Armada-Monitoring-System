@@ -455,6 +455,9 @@ export interface BillingTableProps {
   onMarkAsReceived: (orderId: string) => void;
 }
 
+/** Aksi per baris tabel Job Finance (semua props BillingTable kecuali data) */
+export type BillingRowHandlers = Omit<BillingTableProps, "orders">;
+
 export type SummaryKpiTone = "amber" | "blue" | "emerald";
 
 export interface SummaryKpiCardProps {

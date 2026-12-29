@@ -1,5 +1,18 @@
 import type { BadgeVariant } from "@/types/components/ui/uiTypes";
-import type { SummaryKpiTone } from "@/types/finance/financeTypes";
+import type {
+  InvoiceStatus,
+  SummaryKpiTone,
+} from "@/types/finance/financeTypes";
+
+/** Satuan tagihan yang dipakai order dan kontrak. */
+export const CHARGE_UNIT = {
+  PER_TON: "/MT",
+  PER_DOC: "/Document",
+  LUMPSUM: "/Lumpsum",
+} as const;
+
+/** Tarif PPN 11%. */
+export const PPN_RATE = 0.11;
 
 export const BILLING_ENTITY_PROFILES = {
   gsb: {
@@ -54,6 +67,14 @@ export const SUMMARY_KPI_TONE_CLASSES: Record<
     label: "text-emerald-900",
     icon: "text-emerald-600",
   },
+};
+
+/** Warna badge nomor invoice per status */
+export const INVOICE_STATUS_VARIANTS: Record<InvoiceStatus, BadgeVariant> = {
+  Terkirim: "info",
+  Diterima: "purple",
+  Lunas: "success",
+  Batal: "danger",
 };
 
 export const SUMMARY_REPORT_STATUS_VARIANTS: Record<string, BadgeVariant> = {
