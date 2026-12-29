@@ -3,7 +3,9 @@ import type { ChartData, ChartOptions } from "chart.js";
 import type { RevenueGroup } from "@/types";
 import {
   AXIS_COLOR,
+  BAR_SHAPE,
   GRID_COLOR,
+  LEGEND_LABELS,
   TOOLTIP_STYLE,
 } from "@/features/analytics/utils/chart-setup";
 import {
@@ -56,16 +58,14 @@ export const RankingBarChart = ({
         label: "Nilai Jasa",
         data: rows.map((g) => g.billed),
         backgroundColor: SERIES_COLORS.billed,
-        borderRadius: 4,
-        borderSkipped: "start",
+        ...BAR_SHAPE,
         maxBarThickness: 14,
       },
       {
         label: "Diterima",
         data: rows.map((g) => g.collected),
         backgroundColor: SERIES_COLORS.collected,
-        borderRadius: 4,
-        borderSkipped: "start",
+        ...BAR_SHAPE,
         maxBarThickness: 14,
       },
     ],
@@ -81,7 +81,7 @@ export const RankingBarChart = ({
       legend: {
         position: "top",
         align: "end",
-        labels: { usePointStyle: true, pointStyle: "rectRounded", boxWidth: 8, boxHeight: 8, padding: 14 },
+        labels: LEGEND_LABELS,
       },
       tooltip: {
         ...TOOLTIP_STYLE,

@@ -44,13 +44,13 @@ import {
 import { readMasterStore } from "@/data/master-storage";
 import { uploadOrKeep } from "@/lib/file-storage";
 import { fetchLiveUsdToIdr } from "@/lib/exchange-rate";
-import { buildDefaultInvoiceNo } from "@/features/billing/utils/billing-utils";
+import { buildDefaultInvoiceNo } from "@/features/billing/utils/invoice-number-utils";
+import { calculateRkbmInvoiceFee } from "@/features/billing/utils/rkbm-fee-utils";
 import {
   buildCustomsInvoiceLineItems,
   calculateCustomsInvoiceFees,
-  calculateFenderMooringInvoiceFees,
-  calculateRkbmInvoiceFee,
-} from "@/features/billing/utils/invoice-calculation-utils";
+} from "@/features/billing/utils/customs-fee-utils";
+import { calculateFenderMooringInvoiceFees } from "@/features/billing/utils/fender-mooring-fee-utils";
 
 export const useProcessInvoiceModal = ({
   order,
@@ -923,3 +923,6 @@ export const useProcessInvoiceModal = ({
     onClose,
   };
 };
+
+/** Semua state & handler modal invoice, diteruskan ke bagian-bagian form */
+export type ProcessInvoiceState = ReturnType<typeof useProcessInvoiceModal>;

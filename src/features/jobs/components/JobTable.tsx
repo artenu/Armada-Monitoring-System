@@ -188,10 +188,12 @@ export const JobTable = ({
                         ? `${order.finalDsr.toLocaleString("id-ID")} MT`
                         : "-"}
                     </span>
-                    <span className="text-[10px] text-slate-400">
-                      Rencana: {order.estimatedTonnage.toLocaleString("id-ID")}{" "}
-                      MT
-                    </span>
+                    {/* Order dari API bisa tanpa estimasi tonase; jangan sampai halaman error */}
+                    {typeof order.estimatedTonnage === "number" && (
+                      <span className="text-[10px] text-slate-400">
+                        Rencana: {order.estimatedTonnage.toLocaleString("id-ID")} MT
+                      </span>
+                    )}
                   </TD>
 
                   {/* Status */}

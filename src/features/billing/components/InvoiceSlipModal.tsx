@@ -4,7 +4,7 @@ import { BILLING_ENTITY_PROFILES } from "@/features/billing/constants/billing-co
 import {
   buildInvoiceSlipLineItems,
   computeInvoiceSlipData,
-} from "@/features/billing/utils/billing-utils";
+} from "@/features/billing/utils/invoice-slip-utils";
 import { InvoiceSlipLineItemsTable } from "@/features/billing/components/molecules/invoice-slip/InvoiceSlipLineItemsTable";
 import { InvoiceSlipTotalsAndBankFooter } from "@/features/billing/components/molecules/invoice-slip/InvoiceSlipTotalsAndBankFooter";
 import type { InvoiceSlipModalProps } from "@/types";
