@@ -10,6 +10,7 @@ import type {
   InvoicePayload,
   PnbpQuoteRequest,
   PnbpQuoteResponse,
+  ServiceEstimate,
 } from "@/types/finance/financeTypes";
 
 export const billingService = {
@@ -156,6 +157,14 @@ export const billingService = {
   async getOrderPnbp(orderId: string): Promise<PnbpQuoteResponse> {
     const response = await apiClient.get<ApiResponse<PnbpQuoteResponse>>(
       `/billing/orders/${orderId}/pnbp`,
+    );
+    return response.data.data;
+  },
+
+  // Perkiraan nilai jasa order Siap Ditagihkan (rumus sama dengan modal invoice & Analitik)
+  async getServiceEstimates(): Promise<ServiceEstimate[]> {
+    const response = await apiClient.get<ApiResponse<ServiceEstimate[]>>(
+      "/billing/orders/service-estimates",
     );
     return response.data.data;
   },

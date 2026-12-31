@@ -390,11 +390,54 @@ export interface ProcessInvoiceModalProps {
     paymentOption?: InvoicePaymentOption,
   ) => Promise<void> | void;
   onOrderUpdated?: () => Promise<void> | void;
+  /** Langsung tampilkan proforma begitu nominal selesai dihitung */
+  openProforma?: boolean;
 }
 
 export interface InvoiceSlipModalProps {
   order: OrderItem;
   onClose: () => void;
+  /** Isi untuk mencetak proforma satu invoice gabungan (semua order di dalamnya) */
+  combinedGroup?: CombinedInvoiceGroup;
+  /** Proforma order-order yang akan digabung, sebelum invoice gabungan terbit */
+  combinedDraft?: CombinedProformaDraft;
+}
+
+/** Nominal invoice gabungan yang sedang disusun di modal Upload Invoice */
+export interface CombinedProformaDraft {
+  rows: CombinableOrder[];
+  includePnbp: boolean;
+  subtotalJasa: number;
+  ppn: number;
+  totalPnbp: number;
+  grandTotal: number;
+  invoiceNo?: string;
+  invoiceDate?: string;
+  dueDate?: string;
+}
+
+/** Isi proforma yang siap ditampilkan & dicetak, apa pun sumbernya */
+export interface ProformaContent {
+  invoiceNo?: string;
+  invoiceDate?: string;
+  dueDate?: string;
+  barges?: string;
+  /** null = rincian masih dimuat dari server */
+  lineItems: InvoiceSlipLineItem[] | null;
+  subtotalJasa: number;
+  ppn: number;
+  pph23: number;
+  totalPnbp: number;
+  grandTotal: number;
+  /** Order untuk rincian PNBP di footer (jumlah semua order jika gabungan) */
+  footerOrder: OrderItem;
+  /** false = rincian PNBP per jenis tidak tersedia, hanya totalnya */
+  showPnbpBreakdown: boolean;
+}
+
+export interface ProformaDocumentProps {
+  order: OrderItem;
+  content: ProformaContent;
 }
 
 export interface InvoiceSummaryReportModalProps {
@@ -402,7 +445,20 @@ export interface InvoiceSummaryReportModalProps {
   onClose: () => void;
 }
 
+/** Perkiraan nilai jasa order yang belum ditagih (dihitung server dari tarif kontrak) */
+export interface ServiceEstimate {
+  orderNo: string;
+  /** Nilai jasa sebelum PPN & PNBP; 0 bila belum bisa dihitung */
+  amount: number;
+  /** false = tarif kontrak atau kurs USD belum ada */
+  priced: boolean;
+}
+
 export interface InvoiceSummaryReportData {
+  /** Perkiraan nilai jasa per order belum di-invoice; null = belum bisa dihitung */
+  estimates: Record<string, number | null>;
+  /** Jumlah order belum di-invoice yang nilainya belum bisa dihitung */
+  unpricedCount: number;
   uninvoicedOrders: OrderItem[];
   invoicedOrders: OrderItem[];
   paidOrders: OrderItem[];
@@ -423,19 +479,37 @@ export interface ConfirmPaymentModalProps {
   ) => Promise<void> | void;
 }
 
+/** Filter jenis invoice di Job Finance */
+export type BillingInvoiceKind = "all" | "combined" | "single";
+
 export interface BillingFilterBarProps {
   activeTab: BillingTab;
   onTabChange: (tab: BillingTab) => void;
   searchQuery: string;
   onSearchChange: (query: string) => void;
-  totalCount: number;
-  stats: {
-    readyToBillCount: number;
-    sentCount: number;
-    receivedCount: number;
-    paidCount: number;
-    revisionCount: number;
-  };
+  /** Jumlah baris tabel per tab (invoice gabungan dihitung satu) */
+  tabCounts: Record<BillingTab, number>;
+  invoiceKind: BillingInvoiceKind;
+  onInvoiceKindChange: (kind: BillingInvoiceKind) => void;
+  /** Jumlah invoice gabungan aktif */
+  combinedCount: number;
+}
+
+/** Beberapa order yang ditagih dalam satu invoice gabungan aktif */
+export interface CombinedInvoiceGroup {
+  invoice: OrderInvoiceSummary;
+  /** Urut sesuai invoice; order pertama = order utama */
+  orders: OrderItem[];
+  totalDsr: number;
+  totalPnbp: number;
+}
+
+/** Satu baris tabel Job Finance: satu order, atau satu invoice gabungan */
+export interface BillingRow {
+  key: string;
+  /** Order utama; aksi baris (Diterima, Lunas, …) dijalankan untuk order ini */
+  order: OrderItem;
+  combined?: CombinedInvoiceGroup;
 }
 
 export interface BillingTabConfig {
@@ -445,18 +519,23 @@ export interface BillingTabConfig {
 }
 
 export interface BillingTableProps {
-  orders: OrderItem[];
+  rows: BillingRow[];
   onSelectForInvoice: (order: OrderItem) => void;
-  onSelectForPrint: (order: OrderItem) => void;
+  /** Cetak proforma; `combinedGroup` diisi untuk baris invoice gabungan */
+  onSelectForPrint: (
+    order: OrderItem,
+    combinedGroup?: CombinedInvoiceGroup,
+  ) => void;
   onSelectForPay: (order: OrderItem) => void;
   onViewDocuments: (order: OrderItem) => void;
   onViewHistory: (order: OrderItem) => void;
+  onViewCombined: (group: CombinedInvoiceGroup) => void;
   onReturnOrder: (order: OrderItem) => void;
   onMarkAsReceived: (orderId: string) => void;
 }
 
 /** Aksi per baris tabel Job Finance (semua props BillingTable kecuali data) */
-export type BillingRowHandlers = Omit<BillingTableProps, "orders">;
+export type BillingRowHandlers = Omit<BillingTableProps, "rows">;
 
 export type SummaryKpiTone = "amber" | "blue" | "emerald";
 
@@ -475,6 +554,8 @@ export interface InvoiceSummaryTableProps {
   countLabel: string;
   mode: "uninvoiced" | "invoiced";
   orders: OrderItem[];
+  /** Perkiraan nilai jasa per order (mode "uninvoiced"); null = belum bisa dihitung */
+  estimates?: Record<string, number | null>;
 }
 
 export interface InvoiceSlipLineItem {
@@ -497,6 +578,8 @@ export interface InvoiceSlipTotalsFooterProps {
   pph23: number;
   totalPnbp: number;
   grandTotal: number;
+  /** Default true. false = hanya Total Reimbursement tanpa rincian per jenis PNBP */
+  showPnbpBreakdown?: boolean;
 }
 
 export interface ProcessInvoiceSummaryBannerProps {

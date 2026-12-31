@@ -1,43 +1,35 @@
-import type { BillingTab, OrderItem } from "@/types";
-import type { InvoiceSummaryReportData } from "@/types/finance/financeTypes";
+import type { OrderItem } from "@/types";
 
 /** Status order yang invoice-nya sudah dikirim tetapi belum diterima customer. */
-const SENT_STATUSES = ["Terkirim", "Menunggu Pembayaran"];
+export const SENT_STATUSES = ["Terkirim", "Menunggu Pembayaran"];
 /** Status order yang sudah punya invoice aktif. */
-const INVOICED_STATUSES = [...SENT_STATUSES, "Diterima", "Lunas"];
+export const INVOICED_STATUSES = [...SENT_STATUSES, "Diterima", "Lunas"];
+/** Status order yang belum ber-invoice tetapi sudah bisa ditagih. */
+export const READY_TO_BILL_STATUS = "Siap Ditagihkan";
 
+/** Status yang tampil di Job Finance. */
 const BILLING_ELIGIBLE_STATUSES = new Set([
-  "Siap Ditagihkan",
+  READY_TO_BILL_STATUS,
   ...INVOICED_STATUSES,
   "Perlu Revisi",
 ]);
 
-/** Status yang tampil di tiap tab Job Finance; `null` = semua status. */
-const TAB_STATUSES: Record<BillingTab, readonly string[] | null> = {
-  all: null,
-  ready_to_bill: ["Siap Ditagihkan"],
-  pending_payment: ["Menunggu Pembayaran"],
-  sent: SENT_STATUSES,
-  received: ["Diterima"],
-  paid: ["Lunas"],
-  revision: ["Perlu Revisi"],
-};
-
-const hasStatus =
+export const hasStatus =
   (statuses: readonly string[]) =>
   (order: OrderItem): boolean =>
     statuses.includes(order.status);
 
 /** Nilai tagihan order: total invoice, atau subtotal jasa kalau belum ada invoice. */
-const getInvoiceAmount = (order: OrderItem): number =>
+export const getInvoiceAmount = (order: OrderItem): number =>
   order.totalInvoice || order.subtotalJasa || 0;
 
-const sumBy = (orders: OrderItem[], amount: (o: OrderItem) => number) =>
-  orders.reduce((sum, o) => sum + amount(o), 0);
+export const sumBy = <T>(items: readonly T[], amount: (item: T) => number) =>
+  items.reduce((sum, item) => sum + amount(item), 0);
 
 export const getBillingOrders = (orders: OrderItem[]): OrderItem[] =>
   orders.filter((o) => BILLING_ELIGIBLE_STATUSES.has(o.status));
 
+/** Angka kartu KPI Job Finance: jumlah order & nilai tagihan per tahap. */
 export const computeBillingStats = (billingOrders: OrderItem[]) => {
   const byStatuses = (statuses: readonly string[]) =>
     billingOrders.filter(hasStatus(statuses));
@@ -47,7 +39,7 @@ export const computeBillingStats = (billingOrders: OrderItem[]) => {
   const paid = byStatuses(["Lunas"]);
 
   return {
-    readyToBillCount: byStatuses(["Siap Ditagihkan"]).length,
+    readyToBillCount: byStatuses([READY_TO_BILL_STATUS]).length,
     sentCount: sent.length,
     sentTotal: sumBy(sent, getInvoiceAmount),
     receivedCount: received.length,
@@ -55,66 +47,5 @@ export const computeBillingStats = (billingOrders: OrderItem[]) => {
     paidCount: paid.length,
     paidTotal: sumBy(paid, getInvoiceAmount),
     revisionCount: byStatuses(["Perlu Revisi"]).length,
-  };
-};
-
-/** Field order yang dicari oleh kotak pencarian Job Finance. */
-const searchableFields = (order: OrderItem) => [
-  order.id,
-  order.customer,
-  order.vessel,
-  order.bargeNomination,
-  order.invoiceNo,
-  order.contractNo,
-];
-
-const matchesSearch = (order: OrderItem, query: string): boolean =>
-  searchableFields(order).some((value) =>
-    (value || "").toLowerCase().includes(query),
-  );
-
-export const filterBillingOrders = (
-  billingOrders: OrderItem[],
-  activeTab: BillingTab,
-  searchQuery: string,
-): OrderItem[] => {
-  const tabStatuses = TAB_STATUSES[activeTab] ?? null;
-  const byTab = tabStatuses
-    ? billingOrders.filter(hasStatus(tabStatuses))
-    : billingOrders;
-
-  const query = searchQuery.trim().toLowerCase();
-  return query ? byTab.filter((o) => matchesSearch(o, query)) : byTab;
-};
-
-/** Perkiraan tagihan; order yang belum dihitung memakai estimasi tonase × tarif. */
-export const estimateOrderBillingAmount = (order: OrderItem): number =>
-  order.totalInvoice ||
-  order.subtotalJasa ||
-  (order.estimatedTonnage && order.ratePerTon
-    ? order.estimatedTonnage * order.ratePerTon
-    : 0);
-
-export const computeInvoiceSummaryReport = (
-  orders: OrderItem[],
-): InvoiceSummaryReportData => {
-  const uninvoicedOrders = orders.filter(hasStatus(["Siap Ditagihkan"]));
-  const invoicedOrders = orders.filter(hasStatus(INVOICED_STATUSES));
-  const paidOrders = invoicedOrders.filter(hasStatus(["Lunas"]));
-
-  return {
-    uninvoicedOrders,
-    invoicedOrders,
-    paidOrders,
-    totalUninvoicedCount: uninvoicedOrders.length,
-    totalUninvoicedEstimated: sumBy(uninvoicedOrders, estimateOrderBillingAmount),
-    totalInvoicedCount: invoicedOrders.length,
-    totalInvoicedAmount: sumBy(invoicedOrders, getInvoiceAmount),
-    totalPaidAmount: sumBy(paidOrders, getInvoiceAmount),
-    todayStr: new Date().toLocaleDateString("id-ID", {
-      day: "numeric",
-      month: "long",
-      year: "numeric",
-    }),
   };
 };

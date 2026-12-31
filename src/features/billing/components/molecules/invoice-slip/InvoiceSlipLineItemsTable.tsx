@@ -32,7 +32,7 @@ export const InvoiceSlipLineItemsTable = ({
               {item.code}
             </TD>
             <TD
-              className={`px-3 font-sans ${
+              className={`px-3 font-sans whitespace-normal ${
                 item.muted ? "py-2" : "py-2.5"
               } ${item.italic ? "italic" : ""}`}>
               {item.description}

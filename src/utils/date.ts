@@ -22,3 +22,13 @@ export const formatDateIndo = (dateStr?: string | null): string => {
 export const getTodayString = (): string => {
   return new Date().toISOString().split("T")[0];
 };
+
+/** Tambah N hari ke tanggal YYYY-MM-DD (dihitung di UTC agar tidak bergeser zona waktu) */
+export const addDaysToDate = (dateStr: string, days: number): string => {
+  const date = new Date(`${dateStr}T00:00:00Z`);
+  if (Number.isNaN(date.getTime())) {
+    return "";
+  }
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().split("T")[0];
+};

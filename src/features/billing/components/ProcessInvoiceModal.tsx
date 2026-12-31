@@ -1,11 +1,15 @@
-import { Receipt, Upload } from "lucide-react";
+import { useState } from "react";
+import { FileText, Receipt, Upload } from "lucide-react";
 import { Modal, Button } from "@/components/ui";
 import type { ProcessInvoiceModalProps } from "@/types";
+import type { CombinedProformaDraft } from "@/types/finance/financeTypes";
 import {
   useProcessInvoiceModal,
   type ProcessInvoiceState,
 } from "@/features/billing/hooks/useProcessInvoiceModal";
 import { getSubmitLabel } from "@/features/billing/utils/process-invoice-utils";
+import { buildProformaOrder } from "@/features/billing/utils/proforma-content-utils";
+import { InvoiceSlipModal } from "@/features/billing/components/InvoiceSlipModal";
 import { ProcessInvoiceSummaryBanner } from "@/features/billing/components/molecules/process-invoice/ProcessInvoiceSummaryBanner";
 import { ProcessInvoiceKursSection } from "@/features/billing/components/molecules/process-invoice/ProcessInvoiceKursSection";
 import { ProcessInvoiceFeeBreakdown } from "@/features/billing/components/molecules/process-invoice/ProcessInvoiceFeeBreakdown";
@@ -57,12 +61,73 @@ const IssueInvoiceForm = ({ invoice }: { invoice: ProcessInvoiceState }) => {
   );
 };
 
+/** Order draft berisi nominal yang sedang dihitung di modal, untuk dicetak sebagai proforma */
+const toProformaOrder = (invoice: ProcessInvoiceState) =>
+  buildProformaOrder(invoice.order, {
+    invoiceNo: invoice.invoiceNo,
+    invoiceDate: invoice.invoiceDate,
+    dueDate: invoice.dueDate,
+    invoiceTerms: invoice.invoiceTerms,
+    billedToAddress: invoice.customerInfo?.alamat,
+    subtotalJasa: invoice.subtotalJasa,
+    ppn: invoice.ppn,
+    pnbpLines: invoice.totalPnbp > 0 ? invoice.pnbpQuote.lines : [],
+    totalPnbp: invoice.totalPnbp,
+    grandTotal: invoice.grandTotal,
+    ratePerTon: invoice.ratePerTon,
+    kursFinal:
+      invoice.isPbmEkspor && invoice.kursFinal > 0 ? invoice.kursFinal : undefined,
+    pbmUsdRatePerTon:
+      invoice.isPbmEkspor && invoice.kursFinal > 0
+        ? invoice.pbmUsdRatePerTon
+        : undefined,
+    rkbmFee: invoice.isRkbm ? invoice.rkbmFee : undefined,
+    kepabeananFee: invoice.isCustoms ? invoice.kepabeananFee : undefined,
+    cooFee: invoice.isCustoms ? invoice.cooFee : undefined,
+    fenderFee: invoice.isFenderMooring ? invoice.fenderFee : undefined,
+    mooringFee: invoice.isFenderMooring ? invoice.mooringFee : undefined,
+    fenderMooringFee: invoice.isFenderMooring
+      ? invoice.fenderMooringFee
+      : undefined,
+  });
+
+/** Nominal invoice gabungan yang sedang disusun, untuk proforma sebelum terbit */
+const toCombinedDraft = ({
+  combined,
+  invoiceNo,
+  invoiceDate,
+  dueDate,
+}: ProcessInvoiceState): CombinedProformaDraft => ({
+  rows: combined.selectedRows,
+  includePnbp: combined.includePnbp,
+  subtotalJasa: combined.subtotalJasa,
+  ppn: combined.ppn,
+  totalPnbp: combined.totalPnbp,
+  grandTotal: combined.grandTotal,
+  invoiceNo,
+  invoiceDate,
+  dueDate,
+});
+
 export const ProcessInvoiceModal = (props: ProcessInvoiceModalProps) => {
   const invoice = useProcessInvoiceModal(props);
   const { order, activeInvoice, combined, isSaving, saveError, onClose } = invoice;
   const willMarkPaid = invoice.markAsPaidNow && order.status !== "Lunas";
 
+  // Proforma: dicetak sebelum invoice terbit, memakai nominal yang sama dengan form ini
+  const canPrintProforma =
+    !activeInvoice &&
+    (combined.isCombined
+      ? combined.selectedRows.length > 1
+      : !invoice.pnbpLoading);
+  // Dibuka dari menu "Cetak Proforma": tampil otomatis begitu nominal PNBP selesai dimuat
+  const [proformaRequested, setProformaRequested] = useState(
+    Boolean(props.openProforma),
+  );
+  const isProformaOpen = proformaRequested && canPrintProforma;
+
   return (
+    <>
     <Modal
       isOpen={true}
       onClose={onClose}
@@ -118,6 +183,17 @@ export const ProcessInvoiceModal = (props: ProcessInvoiceModalProps) => {
           </Button>
           {!activeInvoice && (
             <Button
+              variant="secondary"
+              type="button"
+              leftIcon={FileText}
+              disabled={!canPrintProforma || isSaving}
+              title="Cetak rincian tagihan untuk dikirim ke customer sebelum invoice terbit"
+              onClick={() => setProformaRequested(true)}>
+              Cetak Proforma
+            </Button>
+          )}
+          {!activeInvoice && (
+            <Button
               variant={willMarkPaid ? "success" : "primary"}
               type="submit"
               leftIcon={Upload}
@@ -134,5 +210,15 @@ export const ProcessInvoiceModal = (props: ProcessInvoiceModalProps) => {
         </div>
       </form>
     </Modal>
+    {isProformaOpen && (
+      <InvoiceSlipModal
+        order={toProformaOrder(invoice)}
+        combinedDraft={
+          combined.isCombined ? toCombinedDraft(invoice) : undefined
+        }
+        onClose={() => setProformaRequested(false)}
+      />
+    )}
+    </>
   );
 };

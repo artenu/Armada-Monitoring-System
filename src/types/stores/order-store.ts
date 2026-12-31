@@ -65,6 +65,25 @@ export const useOrderStore = create<OrderState>((set, get) => {
       orders: state.orders.map((o) => (o.id === next.id ? next : o)),
     }));
 
+  /**
+   * Invoice gabungan mengubah status semua order di dalamnya sekaligus (Diterima, Lunas).
+   * Server hanya mengembalikan order yang diklik, jadi order lain di invoice itu diambil ulang
+   * supaya tabel tidak menampilkan status lama.
+   */
+  const replaceWithLinkedOrders = async (next: OrderItem) => {
+    replaceOrder(next);
+    const linkedIds = new Set(
+      (next.invoices ?? [])
+        .filter((inv) => inv.combined && inv.status !== "Batal")
+        .flatMap((inv) => inv.orderNos ?? [])
+        .filter((orderNo) => orderNo !== next.id),
+    );
+    const linked = await Promise.all(
+      [...linkedIds].map((id) => jobsService.getOrderById(id).catch(() => undefined)),
+    );
+    linked.forEach((order) => order && replaceOrder(order));
+  };
+
   return {
     orders: [],
     isLoading: false,
@@ -140,11 +159,15 @@ export const useOrderStore = create<OrderState>((set, get) => {
 
     markAsReceived: async (id) => {
       const today = new Date().toISOString().split("T")[0];
-      replaceOrder(await billingService.markAsReceived(id, today));
+      await replaceWithLinkedOrders(
+        await billingService.markAsReceived(id, today),
+      );
     },
 
     confirmPayment: async (id, payload) => {
-      replaceOrder(await billingService.confirmPayment(id, payload));
+      await replaceWithLinkedOrders(
+        await billingService.confirmPayment(id, payload),
+      );
     },
   };
 });

@@ -75,6 +75,25 @@ const contractFee = (
     : spotFee(unit, rates.perDoc, qty);
 };
 
+/** Tarif kontrak Kepabeanan; kontrak lama hanya punya `kepabeananFee` (per dokumen). */
+const kepabeananContractRates = (
+  contract: CustomerContractRate | undefined,
+): ContractRates => ({
+  perTon: contract?.kepabeananPerTon,
+  lumpsum: contract?.kepabeananLumpsum,
+  perDoc: contract?.kepabeananPerDoc ?? contract?.kepabeananFee,
+});
+
+/** Tarif kontrak COO; kontrak lama hanya punya `cooFee` (per dokumen). */
+const cooContractRates = (
+  contract: CustomerContractRate | undefined,
+): ContractRates => ({
+  perTon: contract?.cooPerTon,
+  lumpsum: contract?.cooLumpsum,
+  perDoc: contract?.cooPerDoc ?? contract?.cooFee,
+});
+
+/** Harga satuan Kepabeanan spot sesuai satuan yang dipilih di order. */
 const spotKepabeananUnitPrice = (order: OrderItem, unit: string): number => {
   if (unit === CHARGE_UNIT.PER_TON) {
     return order.spotRatePerTon ?? order.kepabeananFee ?? 0;
@@ -84,6 +103,7 @@ const spotKepabeananUnitPrice = (order: OrderItem, unit: string): number => {
   return spotRate ?? order.kepabeananFee ?? order.spotRateAmount ?? 0;
 };
 
+/** Fee Kepabeanan & COO order (COO hanya bila `includeCoo`). */
 export const calculateCustomsInvoiceFees = (
   order: OrderItem,
   contract: CustomerContractRate | undefined,
@@ -104,29 +124,13 @@ export const calculateCustomsInvoiceFees = (
 
   const kepabeanan = isSpot
     ? spotFee(unit, spotKepabeananUnitPrice(order, unit), qty)
-    : contractFee(
-        unit,
-        {
-          perTon: contract?.kepabeananPerTon,
-          lumpsum: contract?.kepabeananLumpsum,
-          perDoc: contract?.kepabeananPerDoc ?? contract?.kepabeananFee,
-        },
-        qty,
-      );
+    : contractFee(unit, kepabeananContractRates(contract), qty);
 
   const coo = !order.includeCoo
     ? EMPTY_FEE
     : isSpot
       ? spotFee(cooUnit, order.cooFee ?? 0, qty)
-      : contractFee(
-          cooUnit,
-          {
-            perTon: contract?.cooPerTon,
-            lumpsum: contract?.cooLumpsum,
-            perDoc: contract?.cooPerDoc ?? contract?.cooFee,
-          },
-          qty,
-        );
+      : contractFee(cooUnit, cooContractRates(contract), qty);
 
   return {
     kepabeananFee: kepabeanan.fee,
@@ -173,6 +177,7 @@ const customsLineItem = (
   };
 };
 
+/** Baris invoice Kepabeanan & COO yang dikirim ke server (yang nilainya > 0). */
 export const buildCustomsInvoiceLineItems = (
   calc: CustomsInvoiceFeeResult,
   includeCoo: boolean,

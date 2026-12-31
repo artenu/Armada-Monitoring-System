@@ -16,6 +16,14 @@ export const useOrderInvoicesQuery = (orderId: string) =>
     staleTime: 1000 * 30,
   });
 
+/** Perkiraan nilai jasa order yang belum ditagih, untuk Rangkuman Tagihan */
+export const useServiceEstimatesQuery = () =>
+  useQuery({
+    queryKey: queryKeys.orders.serviceEstimates,
+    queryFn: () => billingService.getServiceEstimates(),
+    staleTime: 0,
+  });
+
 export const useCheckInvoiceNumberQuery = (debouncedInvoiceNo: string) => {
   const trimmed = debouncedInvoiceNo.trim();
   return useQuery({

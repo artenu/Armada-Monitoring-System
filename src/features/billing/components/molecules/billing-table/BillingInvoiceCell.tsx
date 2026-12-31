@@ -2,7 +2,11 @@ import { Badge, TD } from "@/components/ui";
 import { UploadedInvoiceLink } from "@/features/billing/components/atoms/UploadedInvoiceLink";
 import { INVOICE_STATUS_VARIANTS } from "@/features/billing/constants/billing-constants";
 import { formatRupiah } from "@/utils/formatters";
-import type { OrderInvoiceSummary, OrderItem } from "@/types";
+import type {
+  CombinedInvoiceGroup,
+  OrderInvoiceSummary,
+  OrderItem,
+} from "@/types";
 
 const combinedTitle = (invoice: OrderInvoiceSummary) => {
   const orders = `Invoice gabungan: ${invoice.orderNos?.join(", ")}`;
@@ -15,12 +19,18 @@ const combinedTitle = (invoice: OrderInvoiceSummary) => {
 const InvoiceEntry = ({
   invoice,
   showBillTo,
+  hideCombinedTag,
 }: {
   invoice: OrderInvoiceSummary;
   showBillTo: boolean;
+  /** Baris ini sudah ditandai sebagai invoice gabungan di kolom Order */
+  hideCombinedTag: boolean;
 }) => {
   const isCancelled = invoice.status === "Batal";
-  const isCombined = invoice.combined && (invoice.orderNos?.length ?? 0) > 1;
+  const isCombined =
+    !hideCombinedTag &&
+    invoice.combined &&
+    (invoice.orderNos?.length ?? 0) > 1;
 
   return (
     <div className="space-y-0.5">
@@ -51,7 +61,13 @@ const InvoiceEntry = ({
  * Daftar invoice order (terbaru di atas), jatuh tempo, dan berkas yang diunggah.
  * Order lama tanpa daftar invoice hanya punya `invoiceNo`.
  */
-export const BillingInvoiceCell = ({ order }: { order: OrderItem }) => {
+export const BillingInvoiceCell = ({
+  order,
+  group,
+}: {
+  order: OrderItem;
+  group?: CombinedInvoiceGroup;
+}) => {
   const invoices = order.invoices ?? [];
 
   if (invoices.length === 0 && !order.invoiceNo) {
@@ -73,6 +89,7 @@ export const BillingInvoiceCell = ({ order }: { order: OrderItem }) => {
                 key={invoice.id}
                 invoice={invoice}
                 showBillTo={invoices.length > 1}
+                hideCombinedTag={invoice.id === group?.invoice.id}
               />
             ))
         ) : (

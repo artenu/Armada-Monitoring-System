@@ -19,21 +19,30 @@ import {
   OrderDocumentsModal,
   OrderHistoryModal,
   ReturnOrderModal,
+  CombinedInvoiceDetailModal,
 } from "@/features/billing/components";
 import { useState } from "react";
-import type { OrderItem } from "@/types";
+import type { CombinedInvoiceGroup, OrderItem } from "@/types";
 
 export const BillingPage = () => {
   const [isReportModalOpen, setIsReportModalOpen] = useState<boolean>(false);
   const [returnOrder, setReturnOrder] = useState<OrderItem | null>(null);
   const [historyOrder, setHistoryOrder] = useState<OrderItem | null>(null);
   const [documentsOrder, setDocumentsOrder] = useState<OrderItem | null>(null);
+  const [combinedGroup, setCombinedGroup] =
+    useState<CombinedInvoiceGroup | null>(null);
+  const [printGroup, setPrintGroup] = useState<CombinedInvoiceGroup | null>(
+    null,
+  );
+  const [openProformaFirst, setOpenProformaFirst] = useState(false);
 
   const {
     activeTab,
     setActiveTab,
     searchQuery,
     setSearchQuery,
+    invoiceKind,
+    setInvoiceKind,
     selectedForInvoice,
     setSelectedForInvoice,
     selectedForPrint,
@@ -42,7 +51,9 @@ export const BillingPage = () => {
     setSelectedForPay,
     billingOrders,
     stats,
-    filteredOrders,
+    tabCounts,
+    combinedCount,
+    filteredRows,
     handleProcessInvoice,
     handleMarkAsReceived,
     handleConfirmPayment,
@@ -115,26 +126,52 @@ export const BillingPage = () => {
         onTabChange={setActiveTab}
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
-        totalCount={billingOrders.length}
-        stats={stats}
+        tabCounts={tabCounts}
+        invoiceKind={invoiceKind}
+        onInvoiceKindChange={setInvoiceKind}
+        combinedCount={combinedCount}
       />
 
       {/* 4. Tabel Data Job Finance */}
       <BillingTable
-        orders={filteredOrders}
-        onSelectForInvoice={setSelectedForInvoice}
-        onSelectForPrint={setSelectedForPrint}
+        rows={filteredRows}
+        onSelectForInvoice={(order) => {
+          setOpenProformaFirst(false);
+          setSelectedForInvoice(order);
+        }}
+        onSelectForPrint={(order, group) => {
+          // Belum ada invoice: proforma dihitung di modal invoice lalu langsung ditampilkan
+          if (!order.invoiceNo) {
+            setOpenProformaFirst(true);
+            setSelectedForInvoice(order);
+            return;
+          }
+          setPrintGroup(group ?? null);
+          setSelectedForPrint(order);
+        }}
         onSelectForPay={setSelectedForPay}
         onViewDocuments={setDocumentsOrder}
         onViewHistory={setHistoryOrder}
+        onViewCombined={setCombinedGroup}
         onReturnOrder={setReturnOrder}
         onMarkAsReceived={handleMarkAsReceived}
       />
+
+      {/* Detail invoice gabungan (dirender lebih dulu supaya modal Riwayat/Dokumen tampil di atasnya) */}
+      {combinedGroup && (
+        <CombinedInvoiceDetailModal
+          group={combinedGroup}
+          onClose={() => setCombinedGroup(null)}
+          onViewHistory={setHistoryOrder}
+          onViewDocuments={setDocumentsOrder}
+        />
+      )}
 
       {/* Modal 1: Auto-generate & Form Penyesuaian Accurate */}
       {selectedForInvoice && (
         <ProcessInvoiceModal
           order={selectedForInvoice}
+          openProforma={openProformaFirst}
           onClose={() => setSelectedForInvoice(null)}
           onOrderUpdated={() => void refreshOrders()}
           onSave={async (payload, paymentOption) => {
@@ -154,7 +191,11 @@ export const BillingPage = () => {
       {selectedForPrint && (
         <InvoiceSlipModal
           order={selectedForPrint}
-          onClose={() => setSelectedForPrint(null)}
+          combinedGroup={printGroup ?? undefined}
+          onClose={() => {
+            setSelectedForPrint(null);
+            setPrintGroup(null);
+          }}
         />
       )}
 
