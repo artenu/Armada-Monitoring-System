@@ -42,6 +42,8 @@ import {
   isFenderMooringService,
 } from "@/data/service-constants";
 import { readMasterStore } from "@/data/master-storage";
+import { addDaysToDate } from "@/utils/date";
+import { DEFAULT_INVOICE_DUE_DAYS } from "@/features/billing/constants/billing-constants";
 import { uploadOrKeep } from "@/lib/file-storage";
 import { fetchLiveUsdToIdr } from "@/lib/exchange-rate";
 import { buildDefaultInvoiceNo } from "@/features/billing/utils/invoice-number-utils";
@@ -340,14 +342,10 @@ export const useProcessInvoiceModal = ({
   // F. Form React Hook Form + Yup untuk Data Invoice & PPN
   const defaultInvoiceDate =
     order.invoiceDate || new Date().toISOString().split("T")[0];
-  const defaultDueDate = useMemo(() => {
-    if (order.dueDate) {
-      return order.dueDate;
-    }
-    const target = new Date();
-    target.setDate(target.getDate() + 14);
-    return target.toISOString().split("T")[0];
-  }, [order.dueDate]);
+  // Jatuh tempo bawaan: 30 hari dari tanggal terbit invoice
+  const defaultDueDate =
+    order.dueDate ||
+    addDaysToDate(defaultInvoiceDate, DEFAULT_INVOICE_DUE_DAYS);
 
   const validationContextRef = useRef<InvoiceValidationContext>({
     hasExistingDoc: Boolean(order.invoiceDocUrl),
@@ -366,6 +364,7 @@ export const useProcessInvoiceModal = ({
     setValue,
     setError,
     setFocus,
+    getFieldState,
     formState: { errors },
   } = useForm<InvoiceFormData>({
     resolver: (values, _ctx, options) =>
@@ -381,6 +380,20 @@ export const useProcessInvoiceModal = ({
       paymentNotes: order.paymentNotes || "Lunas saat upload dokumen invoice",
     },
   });
+
+  // Ganti tanggal terbit -> jatuh tempo ikut (terbit + 30 hari), selama belum diubah manual
+  const registerInvoiceDate = () =>
+    register("invoiceDate", {
+      onChange: (event: { target: { value: string } }) => {
+        const nextDue = addDaysToDate(
+          event.target.value,
+          DEFAULT_INVOICE_DUE_DAYS,
+        );
+        if (nextDue && !getFieldState("dueDate").isDirty) {
+          setValue("dueDate", nextDue, { shouldValidate: true });
+        }
+      },
+    });
 
   const invoiceNo = useWatch({ control, name: "invoiceNo" }) || "";
   const billTo = useWatch({ control, name: "billTo" }) || "";
@@ -883,6 +896,7 @@ export const useProcessInvoiceModal = ({
     invoiceNoError,
     invoiceNoCheck,
     invoiceDate,
+    registerInvoiceDate,
     dueDate,
     invoiceTerms,
     orderInvoices,

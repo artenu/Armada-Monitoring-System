@@ -4,6 +4,7 @@ import { toast } from "@/types/stores/toast-store";
 import type {
   OrderItem,
   BillingTab,
+  BillingInvoiceKind,
   InvoicePayload,
   InvoicePaymentOption,
   ReturnOrderPayload,
@@ -13,8 +14,12 @@ import { getErrorMessage } from "@/utils/error";
 import {
   getBillingOrders,
   computeBillingStats,
-  filterBillingOrders,
 } from "@/features/billing/utils/billing-utils";
+import {
+  buildBillingRows,
+  countBillingRowsByTab,
+  filterBillingRows,
+} from "@/features/billing/utils/billing-rows-utils";
 
 export const useBilling = () => {
   const {
@@ -127,6 +132,7 @@ export const useBilling = () => {
 
   const [activeTab, setActiveTab] = useState<BillingTab>("all");
   const [searchQuery, setSearchQuery] = useState("");
+  const [invoiceKind, setInvoiceKind] = useState<BillingInvoiceKind>("all");
 
   // Modal States
   const [selectedForInvoice, setSelectedForInvoice] =
@@ -146,10 +152,23 @@ export const useBilling = () => {
     return computeBillingStats(billingOrders);
   }, [billingOrders]);
 
-  // 3. Filtered Orders
-  const filteredOrders = useMemo(() => {
-    return filterBillingOrders(billingOrders, activeTab, searchQuery);
-  }, [billingOrders, activeTab, searchQuery]);
+  // 3. Baris tabel: invoice gabungan = satu baris
+  const billingRows = useMemo(
+    () => buildBillingRows(billingOrders),
+    [billingOrders],
+  );
+  const combinedCount = useMemo(
+    () => billingRows.filter((row) => row.combined).length,
+    [billingRows],
+  );
+  const tabCounts = useMemo(
+    () => countBillingRowsByTab(billingRows, invoiceKind),
+    [billingRows, invoiceKind],
+  );
+  const filteredRows = useMemo(
+    () => filterBillingRows(billingRows, activeTab, searchQuery, invoiceKind),
+    [billingRows, activeTab, searchQuery, invoiceKind],
+  );
 
   return {
     // States
@@ -157,6 +176,8 @@ export const useBilling = () => {
     setActiveTab,
     searchQuery,
     setSearchQuery,
+    invoiceKind,
+    setInvoiceKind,
     selectedForInvoice,
     setSelectedForInvoice,
     selectedForPrint,
@@ -166,7 +187,9 @@ export const useBilling = () => {
     // Data & Actions
     billingOrders,
     stats,
-    filteredOrders,
+    tabCounts,
+    combinedCount,
+    filteredRows,
     handleProcessInvoice,
     handleMarkAsReceived,
     handleConfirmPayment,

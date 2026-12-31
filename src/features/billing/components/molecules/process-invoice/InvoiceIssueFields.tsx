@@ -5,7 +5,7 @@ import type { ProcessInvoiceState } from "@/features/billing/hooks/useProcessInv
 
 /** Data invoice yang diisi Finance: nomor, pihak tertagih, tanggal, dan PNBP */
 export const InvoiceIssueFields = ({ invoice }: { invoice: ProcessInvoiceState }) => {
-  const { register, errors, combined } = invoice;
+  const { register, registerInvoiceDate, errors, combined } = invoice;
 
   return (
     <div className="p-3.5 bg-white border border-slate-200 rounded-xl space-y-3">
@@ -36,13 +36,14 @@ export const InvoiceIssueFields = ({ invoice }: { invoice: ProcessInvoiceState }
             label="Tanggal Terbit Invoice"
             required
             error={errors.invoiceDate?.message}
-            {...register("invoiceDate")}
+            {...registerInvoiceDate()}
           />
         </div>
 
         <div id="invoice-field-dueDate">
           <DateInput
             label="Tanggal Jatuh Tempo"
+            helperText="Otomatis 30 hari dari tanggal terbit, bisa diubah"
             error={errors.dueDate?.message}
             {...register("dueDate")}
           />

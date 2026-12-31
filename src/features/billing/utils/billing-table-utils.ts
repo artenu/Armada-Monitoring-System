@@ -1,43 +1,33 @@
-import type { OrderItem } from "@/types";
+import type { BillingRow, OrderItem } from "@/types";
 import { isInRevision } from "@/data/order-status";
 import { dateSortValue, type SortValue } from "@/hooks/useTableControls";
+import { BILLING_COLUMNS } from "../constants/billing-constants";
 
-/** Kunci urutan kolom Job Finance (dipakai SortableTH) */
+/** Kunci urutan kolom Job Finance (dipakai SortableTH); baris gabungan memakai totalnya */
 export const BILLING_SORTERS = {
-  completed: (o) => dateSortValue(o.vesselCompleteDate || o.startDate),
-  customer: (o) => o.customer,
-  armada: (o) => o.tugBoat || o.bargeNomination || o.vessel,
-  tonnage: (o) => o.finalDsr ?? o.estimatedTonnage,
-  invoiceNo: (o) => o.invoiceNo,
-  total: (o) => o.totalInvoice,
-  status: (o) => o.status,
-} satisfies Record<string, (o: OrderItem) => SortValue>;
+  completed: ({ order: o }) =>
+    dateSortValue(o.vesselCompleteDate || o.startDate),
+  customer: ({ order: o }) => o.customer,
+  armada: ({ order: o }) => o.tugBoat || o.bargeNomination || o.vessel,
+  tonnage: ({ order: o, combined }) =>
+    combined ? combined.totalDsr : (o.finalDsr ?? o.estimatedTonnage),
+  invoiceNo: ({ order: o }) => o.invoiceNo,
+  reimbursement: ({ order: o, combined }) =>
+    combined ? combined.totalPnbp : o.totalPnbpReimbursement,
+  total: ({ order: o, combined }) =>
+    combined ? combined.invoice.grandTotal : o.totalInvoice,
+  status: ({ order: o }) => o.status,
+} satisfies Record<string, (row: BillingRow) => SortValue>;
 
 export type BillingSortKey = keyof typeof BILLING_SORTERS;
-
-/** Kolom data yang bisa diurutkan, sesuai urutan tampil */
-export const BILLING_COLUMNS: { key: BillingSortKey; label: string }[] = [
-  { key: "completed", label: "Order ID & Selesai" },
-  { key: "customer", label: "Customer" },
-  { key: "armada", label: "Kapal & Tongkang" },
-  { key: "tonnage", label: "Final DSR (MT)" },
-  { key: "invoiceNo", label: "No. Invoice & Berkas" },
-  { key: "total", label: "Total Tagihan" },
-  { key: "status", label: "Status & Riwayat Invoice" },
-];
 
 /** Kolom No. + kolom data + kolom Aksi */
 export const BILLING_COLUMN_COUNT = BILLING_COLUMNS.length + 2;
 
 /** Aksi yang bisa tampil sebagai tombol utama baris */
-export type BillingPrimaryAction =
-  | "invoice"
-  | "received"
-  | "pay"
-  | "print"
-  | "documents";
+export type BillingPrimaryAction = "invoice" | "received" | "pay" | "documents";
 
-export type BillingAction = BillingPrimaryAction | "return";
+export type BillingAction = BillingPrimaryAction | "print" | "return";
 
 /** Satu tombol utama sesuai tahap penagihan; aksi lain ada di menu "⋯" */
 export const getPrimaryAction = (order: OrderItem): BillingPrimaryAction => {
@@ -47,8 +37,9 @@ export const getPrimaryAction = (order: OrderItem): BillingPrimaryAction => {
   if (!order.invoiceNo) {
     return "invoice";
   }
+  // Lunas: penagihan selesai, tinggal melihat dokumen
   if (order.status === "Lunas") {
-    return "print";
+    return "documents";
   }
   return order.status === "Diterima" ? "pay" : "received";
 };
@@ -56,6 +47,10 @@ export const getPrimaryAction = (order: OrderItem): BillingPrimaryAction => {
 /** Invoice sudah dikirim ke customer tetapi belum dikonfirmasi diterima */
 export const isInvoiceSent = (order: OrderItem) =>
   order.status === "Terkirim" || order.status === "Menunggu Pembayaran";
+
+/** Proforma dikirim ke customer sebelum membayar: dari Siap Ditagihkan sampai Diterima */
+export const canPrintProforma = (order: OrderItem) =>
+  !isInRevision(order) && order.status !== "Lunas";
 
 /** Order boleh dikembalikan ke Ops/Sales hanya sebelum invoice terbit */
 export const canReturnOrder = (order: OrderItem) =>

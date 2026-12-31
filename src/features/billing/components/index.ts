@@ -7,3 +7,4 @@ export * from "./InvoiceSummaryReportModal";
 export * from "./OrderDocumentsModal";
 export * from "./OrderHistoryModal";
 export * from "./ReturnOrderModal";
+export * from "./CombinedInvoiceDetailModal";

@@ -3,6 +3,7 @@ import type {
   InvoiceStatus,
   SummaryKpiTone,
 } from "@/types/finance/financeTypes";
+import type { BillingSortKey } from "../utils/billing-table-utils";
 
 /** Satuan tagihan yang dipakai order dan kontrak. */
 export const CHARGE_UNIT = {
@@ -12,6 +13,9 @@ export const CHARGE_UNIT = {
 } as const;
 
 /** Tarif PPN 11%. */
+/** Jatuh tempo bawaan invoice: N hari dari tanggal terbit */
+export const DEFAULT_INVOICE_DUE_DAYS = 30;
+
 export const PPN_RATE = 0.11;
 
 export const BILLING_ENTITY_PROFILES = {
@@ -19,7 +23,8 @@ export const BILLING_ENTITY_PROFILES = {
     companyUpper: "PT GAPURA SEGARA BORNEO",
     companyTitle: "PT Gapura Segara Borneo",
     tagline: "PERUSAHAAN BONGKAR MUAT (PBM), FENDER & MOORING",
-    address: "Jl. Sultan Alimuddin No 89 Gang Persemaian 2 Kel. Selili, Samarinda",
+    address:
+      "Jl. Sultan Alimuddin No 89 Gang Persemaian 2 Kel. Selili, Samarinda",
     bankName: "BRI",
     accountNo: "05200.1000.330.562",
     bankBranch: "KCP Sunrise Garden Jakarta",
@@ -42,8 +47,7 @@ export const BILLING_ENTITY_PROFILES = {
 
 export const BILLING_SUMMARY_COMPANY_HEADER = {
   companyUpper: "PT GAPURA SEGARA BORNEO",
-  servicesTagline:
-    "PBM, LOGISTIK MARITIM, RKBM, FENDER & MOORING, KEPABEANAN",
+  servicesTagline: "PBM, LOGISTIK MARITIM, RKBM, FENDER & MOORING, KEPABEANAN",
   locationLabel: "Kawasan Muara Berau / Samarinda, Kalimantan Timur",
   reportTitle: "REKAPITULASI STATUS PENAGIHAN",
 } as const;
@@ -85,21 +89,14 @@ export const SUMMARY_REPORT_STATUS_VARIANTS: Record<string, BadgeVariant> = {
   "Siap Ditagihkan": "warning",
 };
 
-export const BILLING_SUMMARY_PRINT_CSS = `
-  @media print {
-    body * {
-      visibility: hidden;
-    }
-    #printable-summary-report, #printable-summary-report * {
-      visibility: visible;
-    }
-    #printable-summary-report {
-      position: absolute;
-      left: 0;
-      top: 0;
-      width: 100%;
-      margin: 0;
-      padding: 16px;
-    }
-  }
-`;
+/** Kolom data yang bisa diurutkan, sesuai urutan tampil */
+export const BILLING_COLUMNS: { key: BillingSortKey; label: string }[] = [
+  { key: "completed", label: "Order ID & Selesai" },
+  { key: "customer", label: "Customer" },
+  { key: "armada", label: "Kapal & Tongkang" },
+  { key: "tonnage", label: "Final DSR (MT)" },
+  { key: "invoiceNo", label: "No. Invoice & Berkas" },
+  { key: "reimbursement", label: "Reimbursement" },
+  { key: "total", label: "Total Tagihan" },
+  { key: "status", label: "Status & Riwayat Invoice" },
+];

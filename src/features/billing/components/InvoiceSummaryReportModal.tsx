@@ -1,29 +1,18 @@
-import { Printer, FileText, CheckCircle2, AlertCircle } from "lucide-react";
-import { Modal, Button } from "@/components/ui";
-import {
-  BILLING_SUMMARY_COMPANY_HEADER,
-  BILLING_SUMMARY_PRINT_CSS,
-} from "@/features/billing/constants/billing-constants";
-import { SummaryKpiCard } from "@/features/billing/components/atoms/SummaryKpiCard";
-import { InvoiceSummaryOrderTable } from "@/features/billing/components/molecules/summary-report/InvoiceSummaryOrderTable";
-import { computeInvoiceSummaryReport } from "@/features/billing/utils/billing-utils";
+import { Printer, FileText } from "lucide-react";
+import { Modal, Button, PrintPortal, Spinner } from "@/components/ui";
+import { useServiceEstimatesQuery } from "@/features/billing/hooks/useBillingQueries";
+import { InvoiceSummaryReportDocument } from "@/features/billing/components/molecules/summary-report/InvoiceSummaryReportDocument";
+import { computeInvoiceSummaryReport } from "@/features/billing/utils/summary-report-utils";
 import type { InvoiceSummaryReportModalProps } from "@/types/finance/financeTypes";
 
 export const InvoiceSummaryReportModal = ({
   orders,
   onClose,
 }: InvoiceSummaryReportModalProps) => {
-  const {
-    uninvoicedOrders,
-    invoicedOrders,
-    paidOrders,
-    totalUninvoicedCount,
-    totalUninvoicedEstimated,
-    totalInvoicedCount,
-    totalInvoicedAmount,
-    totalPaidAmount,
-    todayStr,
-  } = computeInvoiceSummaryReport(orders);
+  // Nilai jasa order yang belum di-invoice dihitung server dari tarif kontrak
+  const estimatesQuery = useServiceEstimatesQuery();
+  const isLoadingEstimates = estimatesQuery.isLoading;
+  const report = computeInvoiceSummaryReport(orders, estimatesQuery.data);
 
   return (
     <Modal
@@ -45,99 +34,33 @@ export const InvoiceSummaryReportModal = ({
               variant="secondary"
               size="sm"
               leftIcon={Printer}
+              disabled={isLoadingEstimates}
               onClick={() => window.print()}>
               Cetak / Simpan PDF
             </Button>
           </div>
         </div>
 
-        <div
-          id="printable-summary-report"
-          className="space-y-6 text-slate-800 bg-white">
-          <style>{BILLING_SUMMARY_PRINT_CSS}</style>
-
-          <div className="border-b-2 border-slate-900 pb-4 flex justify-between items-start">
-            <div>
-              <h2 className="text-xl font-black tracking-wider text-slate-900">
-                {BILLING_SUMMARY_COMPANY_HEADER.companyUpper}
-              </h2>
-              <p className="text-xs text-slate-600 font-medium">
-                {BILLING_SUMMARY_COMPANY_HEADER.servicesTagline}
-              </p>
-              <p className="text-[11px] text-slate-500 mt-0.5">
-                {BILLING_SUMMARY_COMPANY_HEADER.locationLabel}
-              </p>
-            </div>
-            <div className="text-right">
-              <span className="text-base font-extrabold text-slate-900 block">
-                {BILLING_SUMMARY_COMPANY_HEADER.reportTitle}
-              </span>
-              <span className="text-xs text-slate-500 block mt-0.5">
-                Per Tanggal: <strong>{todayStr}</strong>
-              </span>
-            </div>
+        {estimatesQuery.isError && (
+          <p className="text-xs font-semibold text-amber-700">
+            Perkiraan nilai jasa gagal dimuat; order tanpa nilai tersimpan ditandai
+            &quot;Tarif belum ada&quot;.
+          </p>
+        )}
+        {isLoadingEstimates ? (
+          <div className="py-12 flex flex-col items-center gap-2 text-xs text-slate-500">
+            <Spinner />
+            Menghitung perkiraan nilai jasaâ€¦
           </div>
-
-          <div className="grid grid-cols-3 gap-3">
-            <SummaryKpiCard
-              title={`Belum Di-Invoice (${totalUninvoicedCount} Order)`}
-              amount={totalUninvoicedEstimated}
-              subtitle="Status Siap Ditagihkan"
-              icon={AlertCircle}
-              tone="amber"
-            />
-            <SummaryKpiCard
-              title={`Sudah Terbit Invoice (${totalInvoicedCount} Order)`}
-              amount={totalInvoicedAmount}
-              subtitle="Terkirim / Diterima / Menunggu"
-              icon={FileText}
-              tone="blue"
-            />
-            <SummaryKpiCard
-              title={`Sudah Lunas (${paidOrders.length} Order)`}
-              amount={totalPaidAmount}
-              subtitle="Kas Penerimaan Masuk"
-              icon={CheckCircle2}
-              tone="emerald"
-            />
-          </div>
-
-          <InvoiceSummaryOrderTable
-            sectionIndex={1}
-            title="Daftar Pesanan Belum Terbit Invoice (Siap Ditagihkan)"
-            dotColorClass="bg-amber-500"
-            countLabel={`Total: ${uninvoicedOrders.length} Pesanan`}
-            mode="uninvoiced"
-            orders={uninvoicedOrders}
-          />
-
-          <InvoiceSummaryOrderTable
-            sectionIndex={2}
-            title="Daftar Pesanan Sudah Diterbitkan Invoice"
-            dotColorClass="bg-blue-500"
-            countLabel={`Total: ${invoicedOrders.length} Faktur`}
-            mode="invoiced"
-            orders={invoicedOrders}
-          />
-
-          <div className="pt-6 grid grid-cols-2 text-center text-xs">
-            <div>
-              <p className="text-slate-500">Dibuat Oleh,</p>
-              <div className="h-16" />
-              <p className="font-bold text-slate-900 border-t border-slate-300 inline-block px-8 pt-1">
-                Staf Keuangan / Billing
-              </p>
-            </div>
-            <div>
-              <p className="text-slate-500">Mengetahui,</p>
-              <div className="h-16" />
-              <p className="font-bold text-slate-900 border-t border-slate-300 inline-block px-8 pt-1">
-                Manajer Keuangan / Direktur
-              </p>
-            </div>
-          </div>
-        </div>
+        ) : (
+          <InvoiceSummaryReportDocument report={report} />
+        )}
       </div>
+
+      {/* Salinan untuk dicetak: hanya laporan, tanpa modal & tombol; tabel lebar -> landscape */}
+      <PrintPortal orientation="landscape">
+        <InvoiceSummaryReportDocument report={report} />
+      </PrintPortal>
     </Modal>
   );
 };

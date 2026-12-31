@@ -11,13 +11,14 @@ export const InvoiceSlipTotalsAndBankFooter = ({
   pph23,
   totalPnbp,
   grandTotal,
+  showPnbpBreakdown = true,
 }: InvoiceSlipTotalsFooterProps) => {
   const entity = isGsbEntity
     ? BILLING_ENTITY_PROFILES.gsb
     : BILLING_ENTITY_PROFILES.ali;
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-3 print-avoid-break">
       <div className="flex justify-end">
         <div className="w-80 space-y-2 text-xs font-mono">
           <div className="p-2 bg-slate-50 rounded border border-slate-200 space-y-1">
@@ -55,29 +56,33 @@ export const InvoiceSlipTotalsAndBankFooter = ({
                 <span>{order.noDebitNote}</span>
               </div>
             )}
-            <BillingAmountRow
-              indent={false}
-              label="PNBP Barang:"
-              value={formatRupiah(order.pnbpBarangAmount || 0)}
-            />
-            <BillingAmountRow
-              indent={false}
-              label="PNBP Pengawasan:"
-              value={formatRupiah(order.pnbpPengawasanAmount || 0)}
-            />
-            {Boolean(order.pnbpJasaPbmAmount) && (
-              <BillingAmountRow
-                indent={false}
-                label="PNBP Jasa PBM:"
-                value={formatRupiah(order.pnbpJasaPbmAmount || 0)}
-              />
-            )}
-            {Boolean(order.pnbpAlatBeratAmount) && (
-              <BillingAmountRow
-                indent={false}
-                label="PNBP Alat Berat:"
-                value={formatRupiah(order.pnbpAlatBeratAmount || 0)}
-              />
+            {showPnbpBreakdown && (
+              <>
+                <BillingAmountRow
+                  indent={false}
+                  label="PNBP Barang:"
+                  value={formatRupiah(order.pnbpBarangAmount || 0)}
+                />
+                <BillingAmountRow
+                  indent={false}
+                  label="PNBP Pengawasan:"
+                  value={formatRupiah(order.pnbpPengawasanAmount || 0)}
+                />
+                {Boolean(order.pnbpJasaPbmAmount) && (
+                  <BillingAmountRow
+                    indent={false}
+                    label="PNBP Jasa PBM:"
+                    value={formatRupiah(order.pnbpJasaPbmAmount || 0)}
+                  />
+                )}
+                {Boolean(order.pnbpAlatBeratAmount) && (
+                  <BillingAmountRow
+                    indent={false}
+                    label="PNBP Alat Berat:"
+                    value={formatRupiah(order.pnbpAlatBeratAmount || 0)}
+                  />
+                )}
+              </>
             )}
             <BillingAmountRow
               indent={false}
@@ -85,7 +90,7 @@ export const InvoiceSlipTotalsAndBankFooter = ({
               label="Total Reimbursement:"
               value={formatRupiah(totalPnbp)}
               labelClassName="text-blue-900"
-              dividerClassName="border-blue-200"
+              dividerClassName={showPnbpBreakdown ? "border-blue-200" : undefined}
             />
           </div>
 

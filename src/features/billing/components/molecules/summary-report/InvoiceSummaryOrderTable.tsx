@@ -12,7 +12,6 @@ import {
 } from "@/components/ui";
 import { formatRupiah } from "@/utils/formatters";
 import { SUMMARY_REPORT_STATUS_VARIANTS } from "@/features/billing/constants/billing-constants";
-import { estimateOrderBillingAmount } from "@/features/billing/utils/billing-utils";
 import type { InvoiceSummaryTableProps } from "@/types/finance/financeTypes";
 
 export const InvoiceSummaryOrderTable = ({
@@ -22,6 +21,7 @@ export const InvoiceSummaryOrderTable = ({
   countLabel,
   mode,
   orders,
+  estimates = {},
 }: InvoiceSummaryTableProps) => {
   const isUninvoiced = mode === "uninvoiced";
 
@@ -50,7 +50,7 @@ export const InvoiceSummaryOrderTable = ({
                   <TH>Customer</TH>
                   <TH>Layanan</TH>
                   <TH>Kapal / Tongkang</TH>
-                  <TH className="text-right">Est. Nilai Tagihan</TH>
+                  <TH className="text-right">Est. Nilai Jasa</TH>
                 </>
               ) : (
                 <>
@@ -92,7 +92,15 @@ export const InvoiceSummaryOrderTable = ({
                         {ord.vessel || ord.bargeNomination || "-"}
                       </TD>
                       <TD className="text-right font-mono font-semibold text-slate-900">
-                        {formatRupiah(estimateOrderBillingAmount(ord))}
+                        {typeof estimates[ord.id] !== "number" ? (
+                          <span
+                            className="font-sans font-medium text-[11px] text-amber-700"
+                            title="Tarif kontrak atau kurs USD belum ada di Master Data">
+                            Tarif belum ada
+                          </span>
+                        ) : (
+                          formatRupiah(estimates[ord.id] ?? 0)
+                        )}
                       </TD>
                     </>
                   ) : (

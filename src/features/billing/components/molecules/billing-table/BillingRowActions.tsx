@@ -11,6 +11,7 @@ import {
 import { ActionMenu, ActionTD, Button } from "@/components/ui";
 import { isInRevision } from "@/data/order-status";
 import {
+  canPrintProforma,
   canReturnOrder,
   getPrimaryAction,
   isInvoiceSent,
@@ -45,12 +46,6 @@ const PRIMARY_BUTTONS: Record<
     title: "Tandai Sudah Dibayar (Lunas)",
     icon: CheckCircle2,
     variant: "success",
-  },
-  print: {
-    label: "Cetak",
-    title: "Cetak Faktur Tagihan",
-    icon: Printer,
-    variant: "outline",
   },
   documents: {
     label: "Dokumen",
@@ -99,9 +94,9 @@ const buildMenuItems = (
     },
     {
       key: "print",
-      label: "Cetak Faktur",
+      label: "Cetak Proforma",
       icon: Printer,
-      hidden: !hasInvoice || primary === "print",
+      hidden: !canPrintProforma(order),
       onSelect: run.print,
     },
     {

@@ -1,5 +1,44 @@
 @import "tailwindcss";
 
+/* Cetak dokumen (proforma, dll.): lihat components/ui/PrintPortal.tsx.
+   Hanya aktif jika halaman punya .print-root, supaya cetak lain tidak terpengaruh. */
+.print-root {
+  display: none;
+}
+@media print {
+  @page {
+    size: A4;
+    margin: 10mm;
+  }
+  @page landscape {
+    size: A4 landscape;
+    margin: 10mm;
+  }
+  .print-landscape {
+    page: landscape;
+  }
+  /* Area scroll (mis. TableCard) jangan memotong isi saat dicetak */
+  .print-root .overflow-x-auto,
+  .print-root .overflow-hidden {
+    overflow: visible !important;
+  }
+  body:has(> .print-root) {
+    background: #fff !important;
+  }
+  body:has(> .print-root) > *:not(.print-root) {
+    display: none !important;
+  }
+  .print-root {
+    display: block;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .print-root tr,
+  .print-root .print-avoid-break {
+    break-inside: avoid;
+  }
+}
+
 @theme {
   --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
 }
